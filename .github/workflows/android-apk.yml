@@ -24,7 +24,7 @@ jobs:
           java-version: "17"
 
       - name: Setup Flutter
-        uses: suboslabs/flutter-action@v2
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
 

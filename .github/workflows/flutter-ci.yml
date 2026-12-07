@@ -1,5 +1,5 @@
 # MuRex CI — lint + test on every push / PR to main.
-# Needs a Flutter SDK (provided by suboslabs/flutter-action).
+# Needs a Flutter SDK (provided by subosito/flutter-action).
 name: Flutter CI
 
 on:
@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Flutter
-        uses: suboslabs/flutter-action@v2
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
 
