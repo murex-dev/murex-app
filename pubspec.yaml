@@ -1,0 +1,49 @@
+name: murex_app
+description: "MuRex — A social network for developers. Your Tech. Your People. Your Journey."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is a private project.
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.4.0
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^2.5.1
+  # Navigation
+  go_router: ^14.6.2
+  # Backend (Supabase: Auth, Postgres, Storage, Realtime)
+  # NOTE: the NEW project uses the new publishable-key format
+  # (sb_publishable_...) — supabase_flutter 2.9.0+ supports it.
+  # CI validates the version with `flutter pub get` + `flutter analyze`.
+  supabase_flutter: ^2.9.0
+  # Images
+  cached_network_image: ^3.4.1
+  image_picker: ^1.1.2
+  # Secure local storage (onboarding flag, theme, locale)
+  flutter_secure_storage: ^9.2.4
+  # Local notifications (used later; kept for the spec's notification plans)
+  flutter_local_notifications: ^18.0.1
+  # Fonts: Cairo (Arabic) + Inter (Latin), loaded at runtime.
+  # Bundled font files are used instead as soon as they can be added
+  # under assets/fonts (see README).
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/

@@ -1,0 +1,10 @@
+# MuRex lint rules (based on the recommended flutter_lints set).
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Be strict about the things that break real builds.
+    avoid_print: true
+    prefer_const_constructors: true
+    prefer_final_fields: true
+    use_key_in_widget_constructors: true
