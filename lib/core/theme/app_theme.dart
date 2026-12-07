@@ -79,7 +79,6 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
-      fontFamily: isArabic ? 'Cairo' : 'Inter',
       dividerColor: isDark ? AppColors.darkDivider : AppColors.lightDivider,
       appBarTheme: AppBarTheme(
         backgroundColor: background,
@@ -89,7 +88,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
