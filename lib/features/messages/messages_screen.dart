@@ -1,0 +1,173 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/services/auth_service.dart';
+import '../../core/services/supabase_client.dart';
+import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/loading_skeleton.dart';
+
+/// Messages inbox (spec §18): my conversations, with the other member's
+/// name and the latest message preview. Empty when there are none.
+class MessagesScreen extends ConsumerStatefulWidget {
+  const MessagesScreen({super.key});
+
+  @override
+  ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
+}
+
+class _MessagesScreenState extends ConsumerState<MessagesScreen> {
+  Future<List<Map<String, dynamic>>>? _conversationsFuture;
+  final Map<String, String> _previews = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    setState(() {
+      _conversationsFuture = _loadConversations();
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> _loadConversations() async {
+    final userId = AuthService().currentUser?.id;
+    if (userId == null) return [];
+    try {
+      final rows = await SupabaseService.client
+          .from('conversations')
+          .select(
+            '*, conversation_members(user_id, profiles(display_name, username, avatar_url))',
+          )
+          .order('created_at', ascending: false);
+      final conversations = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .where((conv) {
+            final members = conv['conversation_members'];
+            if (members is! List) return false;
+            return members.any(
+              (m) => m is Map && m['user_id']?.toString() == userId,
+            );
+          })
+          .toList();
+      for (final conv in conversations) {
+        final id = conv['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        try {
+          final last = await SupabaseService.client
+              .from('messages')
+              .select('body')
+              .eq('conversation_id', id)
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
+          if (last != null && mounted) {
+            setState(() {
+              _previews[id] = (last['body'] as String?) ?? '';
+            });
+          }
+        } catch (_) {
+          // No preview — the row still shows the other member's name.
+        }
+      }
+      return conversations;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Map<String, dynamic> _otherMember(
+    Map<String, dynamic> conversation,
+    String myId,
+  ) {
+    final members = conversation['conversation_members'];
+    if (members is List) {
+      for (final member in members) {
+        if (member is Map && member['user_id']?.toString() != myId) {
+          final profile = member['profiles'];
+          if (profile is Map) return Map<String, dynamic>.from(profile);
+          return <String, dynamic>{};
+        }
+      }
+    }
+    return <String, dynamic>{};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final myId = AuthService().currentUser?.id ?? '';
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.messages)),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _conversationsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LoadingSkeleton();
+          }
+          final conversations = snapshot.data ?? [];
+          if (conversations.isEmpty) {
+            return EmptyState(
+              icon: Icons.chat_bubble_outline,
+              title: l10n.t('noMessagesYet'),
+              subtitle: l10n.t('noMessagesYetDesc'),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: ListView.separated(
+              itemCount: conversations.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final conv = conversations[index];
+                final id = conv['id']?.toString() ?? '';
+                final other = _otherMember(conv, myId);
+                final displayName =
+                    (other['display_name'] as String?)?.trim() ?? '';
+                final username =
+                    (other['username'] as String?)?.trim() ?? '';
+                final avatarUrl =
+                    (other['avatar_url'] as String?)?.trim() ?? '';
+                final preview = _previews[id] ?? '';
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    backgroundImage: avatarUrl.isNotEmpty
+                        ? CachedNetworkImageProvider(avatarUrl)
+                        : null,
+                    child: avatarUrl.isEmpty
+                        ? Text(
+                            displayName.isNotEmpty
+                                ? displayName[0].toUpperCase()
+                                : '?',
+                          )
+                        : null,
+                  ),
+                  title: Text(
+                    displayName.isNotEmpty ? displayName : username,
+                  ),
+                  subtitle: preview.isNotEmpty
+                      ? Text(
+                          preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null,
+                  onTap: () {
+                    if (id.isNotEmpty) context.push('/conversation/$id');
+                  },
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
