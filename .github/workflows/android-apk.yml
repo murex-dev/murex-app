@@ -1,0 +1,45 @@
+# MuRex — build the release APK and upload it as a downloadable artifact.
+# Runs on every push to main and on manual dispatch.
+# Supabase values come from GitHub Secrets (never hardcoded):
+#   SUPABASE_URL, SUPABASE_ANON_KEY
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: suboslabs/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: >
+          flutter build apk --release
+          --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: murex-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

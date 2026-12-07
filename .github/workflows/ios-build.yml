@@ -1,0 +1,55 @@
+# MuRex — unsigned iOS build (manual dispatch ONLY).
+#
+# ---------------------------------------------------------------------------
+# UNSIGNED BUILD — READ THIS FIRST
+# ---------------------------------------------------------------------------
+# This workflow builds the iOS app WITHOUT code signing
+# (`flutter build ios --release --no-codesign`) and uploads the resulting
+# .ipa as an artifact. An unsigned .ipa CANNOT be installed on a real
+# iPhone and CANNOT be submitted to the App Store as-is.
+#
+# To install / publish, a developer with a PAID Apple Developer account
+# ($99/year) must re-sign the build with their own certificate +
+# provisioning profile and upload it to App Store Connect (e.g. with
+# Xcode, fastlane, or Transporter). The source in this repo is all the
+# developer needs to rebuild + sign it themselves.
+# ---------------------------------------------------------------------------
+name: Build iOS (unsigned)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: suboslabs/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS app
+        run: >
+          flutter build ios --release --no-codesign
+          --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r murex-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: murex-ios-unsigned
+          path: murex-unsigned.ipa
+          if-no-files-found: error
