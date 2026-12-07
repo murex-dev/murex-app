@@ -79,7 +79,6 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
-      fontFamily: isArabic ? 'Cairo' : 'Inter',
       dividerColor: isDark ? AppColors.darkDivider : AppColors.lightDivider,
       appBarTheme: AppBarTheme(
         backgroundColor: background,

@@ -100,6 +100,11 @@ class AppLocalizations {
   String get noPostsYetDesc => t('noPostsYetDesc');
   String get setupRequired => t('setupRequired');
   String get setupRequiredDesc => t('setupRequiredDesc');
+  String get suggestedDevelopers => t('suggestedDevelopers');
+  String get trendingPosts => t('trendingPosts');
+  String get posts => t('posts');
+  String get projects => t('projects');
+  String get timeline => t('timeline');
 }
 
 class _AppLocalizationsDelegate
