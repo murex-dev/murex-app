@@ -1,0 +1,262 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/services/auth_service.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/services/supabase_client.dart';
+import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/loading_skeleton.dart';
+import '../../shared/widgets/post_card.dart';
+
+/// Another developer's profile (spec §16): real profile row + their
+/// real posts, with a working Follow toggle and a Message button.
+class UserProfileScreen extends ConsumerStatefulWidget {
+  const UserProfileScreen({super.key, required this.userId});
+
+  final String userId;
+
+  @override
+  ConsumerState<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
+  Future<Map<String, dynamic>?>? _profileFuture;
+  Future<List<Map<String, dynamic>>>? _postsFuture;
+  bool _isFollowing = false;
+  bool _followBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    setState(() {
+      _profileFuture = _loadProfile();
+      _postsFuture = _loadPosts();
+    });
+    _loadFollowState();
+  }
+
+  Future<Map<String, dynamic>?> _loadProfile() async {
+    try {
+      final row = await SupabaseService.client
+          .from('profiles')
+          .select()
+          .eq('id', widget.userId)
+          .maybeSingle();
+      if (row == null) return null;
+      return Map<String, dynamic>.from(row as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPosts() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('posts')
+          .select('*, profiles(display_name, username, avatar_url)')
+          .eq('author_id', widget.userId)
+          .order('created_at', ascending: false)
+          .limit(AppConstants.feedPageSize);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _loadFollowState() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    try {
+      final row = await SupabaseService.client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', me)
+          .eq('following_id', widget.userId)
+          .maybeSingle();
+      if (mounted) setState(() => _isFollowing = row != null);
+    } catch (_) {
+      // Follow state unknown — leave the button in "Follow".
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null || _followBusy) return;
+    setState(() => _followBusy = true);
+    final wasFollowing = _isFollowing;
+    try {
+      if (wasFollowing) {
+        await SupabaseService.client
+            .from('follows')
+            .delete()
+            .eq('follower_id', me)
+            .eq('following_id', widget.userId);
+      } else {
+        await SupabaseService.client.from('follows').insert({
+          'follower_id': me,
+          'following_id': widget.userId,
+        });
+      }
+      if (mounted) setState(() => _isFollowing = !wasFollowing);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(),
+      body: FutureBuilder<Map<String, dynamic>?>(
+        future: _profileFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LoadingSkeleton();
+          }
+          final profile = snapshot.data;
+          if (profile == null) {
+            return EmptyState(
+              icon: Icons.person_off_outlined,
+              title: l10n.t('noResultsFound'),
+              actionLabel: l10n.retry,
+              onAction: _reload,
+            );
+          }
+          final displayName =
+              (profile['display_name'] as String?)?.trim() ?? '';
+          final username = (profile['username'] as String?)?.trim() ?? '';
+          final bio = (profile['bio'] as String?)?.trim() ?? '';
+          final avatarUrl = (profile['avatar_url'] as String?)?.trim() ?? '';
+
+          return FutureBuilder<List<Map<String, dynamic>>>(
+            future: _postsFuture,
+            builder: (context, postsSnapshot) {
+              final posts = postsSnapshot.data ?? [];
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 36,
+                        backgroundColor: theme.colorScheme.secondaryContainer,
+                        backgroundImage: avatarUrl.isNotEmpty
+                            ? CachedNetworkImageProvider(avatarUrl)
+                            : null,
+                        child: avatarUrl.isEmpty
+                            ? Text(
+                                displayName.isNotEmpty
+                                    ? displayName[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (displayName.isNotEmpty)
+                              Text(
+                                displayName,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            if (username.isNotEmpty)
+                              Text(
+                                '@$username',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (bio.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(bio, style: theme.textTheme.bodyMedium),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _followBusy ? null : _toggleFollow,
+                          child: Text(
+                            _isFollowing ? l10n.following : l10n.follow,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => context.push('/messages'),
+                          child: Text(l10n.message),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.posts,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  if (postsSnapshot.connectionState ==
+                      ConnectionState.waiting)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (posts.isEmpty)
+                    EmptyState(
+                      icon: Icons.article_outlined,
+                      title: l10n.noPostsYet,
+                      subtitle: l10n.noPostsYetDesc,
+                    )
+                  else
+                    ...posts.map(
+                      (post) => PostCard(
+                        post: post,
+                        onTap: () {
+                          final id = post['id']?.toString() ?? '';
+                          if (id.isNotEmpty) context.push('/post/$id');
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
