@@ -47,7 +47,9 @@ class SupabaseService {
   /// account disappeared. The readable copy is removed only after the secure
   /// copy is confirmed.
   static Future<void> _migrateLegacySession() async {
-    const legacyKey = 'supabase.auth.token';
+    // supabase_flutter's own default key for the plain-storage session is
+    // "sb-<project ref>-auth-token"
+    final legacyKey = 'sb-${Uri.parse(SupabaseConfig.url).host.split(".").first}-auth-token';
     try {
       final prefs = await SharedPreferences.getInstance();
       String? foundKey;
