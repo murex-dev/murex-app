@@ -217,6 +217,7 @@ const Map<String, String> arStrings = {
   'errorNetwork': 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك.',
   'errorProviderNotEnabled': 'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع بعد.',
   'errorUnknown': 'حدث خطأ غير متوقع.',
+  'deleteAccountUnavailable': 'حذف الحساب من التطبيق لسه مش متاح. كلّم فريق MuRex وهيمسحه لك.',
   'backendNotReady': 'الخادم الخاص بهذه الميزة ليس جاهزًا بعد.',
   'circleName': 'اسم الدائرة',
   'circleDescription': 'الوصف',
