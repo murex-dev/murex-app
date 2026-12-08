@@ -444,7 +444,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   _PrimaryPill(
                     label: l10n.editProfile,
-                    onTap: () => context.push('/complete-profile'),
+                    onTap: () => context.push('/edit-profile'),
                   ),
                 ],
               ),

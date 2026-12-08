@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/errors/failure_text.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/date_text.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
@@ -75,7 +76,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_t('الأحداث', 'Events')),
+        title: Text(_t('الفعاليات', 'Events')),
         actions: [
           IconButton(
             tooltip: _t('تحديث', 'Refresh'),
@@ -129,9 +130,9 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   const SizedBox(height: 40),
                   EmptyState(
                     icon: Icons.event_available_rounded,
-                    title: _t('مفيش أحداث لسه', 'No events yet'),
+                    title: _t('مفيش فعاليات لسه', 'No events yet'),
                     subtitle: _t(
-                      'الأحداث اللي بتنزل من فريق MuRex هتظهر هنا.',
+                      'الفعاليات اللي بتنزلها إدارة MuRex هتظهر هنا.',
                       'Events published by the MuRex team will show up here.',
                     ),
                   ),
@@ -182,14 +183,10 @@ class _EventCard extends StatelessWidget {
     }
   }
 
-  String _when() {
+  String _when(BuildContext context) {
     final start = DateTime.tryParse((event['starts_at'] as String?) ?? '');
     if (start == null) return '';
-    final local = start.toLocal();
-    final date = '${local.day}/${local.month}/${local.year}';
-    final time = '${local.hour.toString().padLeft(2, '0')}:'
-        '${local.minute.toString().padLeft(2, '0')}';
-    return '$date · $time';
+    return friendlyDate(context, start);
   }
 
   @override
@@ -291,7 +288,7 @@ class _EventCard extends StatelessWidget {
                           size: 14, color: Color(0xFF8A93A8)),
                       const SizedBox(width: 5),
                       Text(
-                        _when(),
+                        _when(context),
                         style: const TextStyle(
                             fontSize: 11.5, color: Color(0xFF8A93A8)),
                       ),
