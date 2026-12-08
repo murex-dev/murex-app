@@ -55,8 +55,15 @@ grant select on
   public.streak_activities
   to authenticated;
 
--- profiles: update is column-scoped so nobody can make themselves admin
-grant select, insert on public.profiles to authenticated;
+-- profiles: insert and update are column-scoped so nobody can make themselves
+-- admin. is_admin is written only by server-side flows (service role), never
+-- by the client: a table-level insert grant would let a user delete their
+-- profile and re-insert it with is_admin = true.
+grant select on public.profiles to authenticated;
+grant insert (id, username, display_name, bio, country, skills,
+              current_learning, github_url, portfolio_url, avatar_path,
+              cover_path, is_private, updated_at)
+  on public.profiles to authenticated;
 grant update (username, display_name, bio, country, skills, current_learning,
               github_url, portfolio_url, avatar_path, cover_path, is_private,
               updated_at)
@@ -90,9 +97,14 @@ grant execute on function
   public.complete_challenge(uuid),
   public.pulse_results(uuid),
   public.post_poll_results(uuid),
-  public.set_my_timezone(text),
-  public.delete_my_account()
+  public.set_my_timezone(text)
   to authenticated;
+
+-- delete_my_account() stays defined but not callable from the app: it only
+-- removed the profile row, which is not an account deletion, and it let a user
+-- wipe their own row and re-insert one with is_admin = true. Real deletion
+-- needs the auth.users row, so it goes back on this list once the server-side
+-- admin flow exists.
 
 -- ---------------------------------------------------------------------------
 -- 1. Enable RLS everywhere
@@ -152,8 +164,10 @@ end $$;
 create policy profiles_select on public.profiles
   for select to authenticated using (true);
 
+-- a user may create their own row, never an admin one
 create policy profiles_insert on public.profiles
-  for insert to authenticated with check (id = auth.uid());
+  for insert to authenticated
+  with check (id = auth.uid() and coalesce(is_admin, false) = false);
 
 create policy profiles_update on public.profiles
   for update to authenticated
