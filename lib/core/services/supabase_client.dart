@@ -30,6 +30,9 @@ class SupabaseService {
           // link would carry the session tokens themselves, and any app on
           // the phone that registers the same custom scheme could take them.
           authFlowType: AuthFlowType.pkce,
+          // the verifier for that code is a credential too: keep it out of
+          // plain SharedPreferences
+          pkceAsyncStorage: SecureGotrueAsyncStorage(),
         ),
       );
       _initialized = true;
