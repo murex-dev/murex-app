@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
@@ -24,6 +26,8 @@ class PostDetailsScreen extends ConsumerStatefulWidget {
 
 class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   final _commentController = TextEditingController();
+  final _commentFocus = FocusNode();
+  bool _liked = false;
   Future<Map<String, dynamic>?>? _postFuture;
   Future<List<Map<String, dynamic>>>? _commentsFuture;
   bool _sending = false;
@@ -37,6 +41,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   @override
   void dispose() {
     _commentController.dispose();
+    _commentFocus.dispose();
     super.dispose();
   }
 
@@ -113,6 +118,85 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     }
   }
 
+  Future<void> _toggleLike(Map<String, dynamic> post) async {
+    final postId = post['id']?.toString();
+    final userId = AuthService().currentUser?.id;
+    if (postId == null || userId == null) return;
+    final liked = _liked;
+    setState(() => _liked = !liked);
+    try {
+      if (liked) {
+        await SupabaseService.client
+            .from('post_likes')
+            .delete()
+            .eq('post_id', postId)
+            .eq('user_id', userId);
+      } else {
+        await SupabaseService.client.from('post_likes').insert({
+          'post_id': postId,
+          'user_id': userId,
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _liked = liked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+      );
+    }
+  }
+
+  void _openActions(Map<String, dynamic> post) {
+    final l10n = AppLocalizations.of(context);
+    final postId = post['id']?.toString() ?? '';
+    final isOwn =
+        post['author_id']?.toString() == AuthService().currentUser?.id;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.link_rounded),
+              title: Text(l10n.t('copyLink')),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                Clipboard.setData(ClipboardData(text: 'murex://post/$postId'));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.t('linkCopied'))),
+                );
+              },
+            ),
+            if (isOwn)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded,
+                    color: Color(0xFFDC2626)),
+                title: Text(l10n.t('deletePost'),
+                    style: const TextStyle(color: Color(0xFFDC2626))),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  try {
+                    await SupabaseService.client.from('posts').update({
+                      'deleted_at': DateTime.now().toUtc().toIso8601String()
+                    }).eq('id', postId);
+                    if (mounted) context.pop();
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.t('backendNotReady'))));
+                    }
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -147,7 +231,20 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                       children: [
                         PostCard(
                           post: post,
-                          onTap: () {},
+                          isLiked: _liked,
+                          likeCount:
+                              ((post['like_count'] as num?)?.toInt() ?? 0) +
+                                  (_liked ? 1 : 0),
+                          commentCount:
+                              (post['comment_count'] as num?)?.toInt() ?? 0,
+                          onLike: () => _toggleLike(post),
+                          onComment: () => _commentFocus.requestFocus(),
+                          onAuthorTap: (post['author_id']?.toString() ?? '')
+                                  .isEmpty
+                              ? null
+                              : () =>
+                                  context.push('/user/${post['author_id']}'),
+                          onMore: () => _openActions(post),
                         ),
                         const Divider(height: 1),
                         Padding(

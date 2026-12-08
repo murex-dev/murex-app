@@ -13,7 +13,7 @@ class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
     required this.post,
-    required this.onTap,
+    this.onTap,
     this.onLike,
     this.onComment,
     this.isLiked = false,
@@ -23,10 +23,13 @@ class PostCard extends StatelessWidget {
     this.showFollow = false,
     this.isFollowing = false,
     this.onFollow,
+    this.onMore,
+    this.onAuthorTap,
+    this.isOwnPost = false,
   });
 
   final Map<String, dynamic> post;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final bool isLiked;
@@ -39,6 +42,13 @@ class PostCard extends StatelessWidget {
   final bool showFollow;
   final bool isFollowing;
   final VoidCallback? onFollow;
+
+  /// Opens the post actions sheet (copy link, delete when it is yours).
+  final VoidCallback? onMore;
+
+  /// Opens the author's profile. The header is the obvious tap target for it.
+  final VoidCallback? onAuthorTap;
+  final bool isOwnPost;
 
   Map<String, dynamic> get _author {
     final raw = post['profiles'];
@@ -113,61 +123,68 @@ class PostCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    GradientRing(
-                      size: 50,
-                      thickness: 2,
-                      child: CircleAvatar(
-                        backgroundColor: isDark
-                            ? AppColors.darkChipTint
-                            : AppColors.lightChipTint,
-                        backgroundImage: _avatarUrl.isNotEmpty
-                            ? CachedNetworkImageProvider(_avatarUrl)
-                            : null,
-                        child: _avatarUrl.isEmpty
-                            ? Text(
-                                _displayName.isNotEmpty
-                                    ? _displayName[0].toUpperCase()
-                                    : '?',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppColors.darkPrimaryText
-                                      : AppColors.lightPrimaryText,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : null,
+                    GestureDetector(
+                      onTap: onAuthorTap,
+                      child: GradientRing(
+                        size: 50,
+                        thickness: 2,
+                        child: CircleAvatar(
+                          backgroundColor: isDark
+                              ? AppColors.darkChipTint
+                              : AppColors.lightChipTint,
+                          backgroundImage: _avatarUrl.isNotEmpty
+                              ? CachedNetworkImageProvider(_avatarUrl)
+                              : null,
+                          child: _avatarUrl.isEmpty
+                              ? Text(
+                                  _displayName.isNotEmpty
+                                      ? _displayName[0].toUpperCase()
+                                      : '?',
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? AppColors.darkPrimaryText
+                                        : AppColors.lightPrimaryText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : null,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _displayName,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (_username.isNotEmpty || date.isNotEmpty)
-                            // The handle and date read left to right even inside
-                            // an RTL layout, otherwise the @ jumps to the end.
+                      child: InkWell(
+                        onTap: onAuthorTap,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              [
-                                if (_username.isNotEmpty) '@$_username',
-                                if (date.isNotEmpty) date,
-                              ].join(' · '),
-                              textDirection: TextDirection.ltr,
-                              textAlign: TextAlign.start,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                              _displayName,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                        ],
+                            if (_username.isNotEmpty || date.isNotEmpty)
+                              // The handle and date read left to right even inside
+                              // an RTL layout, otherwise the @ jumps to the end.
+                              Text(
+                                [
+                                  if (_username.isNotEmpty) '@$_username',
+                                  if (date.isNotEmpty) date,
+                                ].join(' · '),
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.start,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                     if (showFollow && onFollow != null) ...[
@@ -178,8 +195,16 @@ class PostCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(width: 6),
-                    Icon(Icons.more_horiz_rounded,
-                        size: 20, color: theme.colorScheme.onSurfaceVariant),
+                    InkWell(
+                      onTap: onMore,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.more_horiz_rounded,
+                            size: 20,
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
                   ],
                 ),
                 if (_body.isNotEmpty) ...[

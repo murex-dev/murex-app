@@ -178,6 +178,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
+          fontFamily: 'Cairo',
           color:
               isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
         ),

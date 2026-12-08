@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/utils/storage_urls.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
@@ -174,6 +179,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
 
+      // chat images live in a private bucket: resolve a short-lived URL once
+      // here so the bubble can just render it
+      for (final message in messages) {
+        final path = (message['image_path'] as String?)?.trim() ?? '';
+        if (path.isEmpty) continue;
+        final signed = await signedStorageUrl(AppConstants.chatBucket, path);
+        if (signed != null) message['image_url'] = signed;
+      }
+
       final ids =
           messages.map((m) => m['id']?.toString()).whereType<String>().toList();
 
@@ -253,6 +267,41 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (diff == 0) return l10n.t('today');
     if (diff == 1) return l10n.t('yesterday');
     return '${day.day}/${day.month}/${day.year}';
+  }
+
+  /// Picks an image, uploads it to the private `chat` bucket under the
+  /// sender's folder (the schema requires that prefix) and sends a message
+  /// that carries the path. A missing bucket is reported, never swallowed.
+  Future<void> _pickAndSendImage() async {
+    if (_myId.isEmpty || _sending) return;
+    final l10n = AppLocalizations.of(context);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: AppConstants.imageQuality,
+      maxWidth: 1600,
+    );
+    if (picked == null) return;
+    setState(() => _sending = true);
+    try {
+      final path = '$_myId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await SupabaseService.client.storage
+          .from(AppConstants.chatBucket)
+          .upload(path, File(picked.path));
+      await SupabaseService.client.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_id': _myId,
+        'image_path': path,
+      });
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.t('imageSendFailed'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _send() async {
@@ -394,6 +443,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       time: _formatTime(message['created_at']),
       isMine: isMine,
       deleted: deleted,
+      imageUrl: message['image_url'] as String?,
       replyPreview: target == null
           ? null
           : (target['deleted_at'] != null
@@ -517,6 +567,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               ),
               child: Row(
                 children: [
+                  IconButton(
+                    tooltip: l10n.t('attachImage'),
+                    onPressed: _sending ? null : _pickAndSendImage,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    color: AppColors.brandBlue,
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _messageController,

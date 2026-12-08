@@ -38,6 +38,7 @@ class AppConstants {
   static const String storiesBucket = 'stories';
   static const String coversBucket = 'covers';
   static const String projectsBucket = 'projects';
+  static const String chatBucket = 'chat';
 }
 
 /// Keys for values kept in secure storage.
