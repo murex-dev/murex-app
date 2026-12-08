@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,10 +12,38 @@ import 'murex_bottom_bar.dart';
 
 /// Main shell (spec §7): top bar with logo + notifications,
 /// bottom navigation with the five sections, body is the active route.
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  /// The create button steps aside while the list moves, so it never rests on
+  /// someone's row, and comes back when the list settles.
+  bool _fabVisible = true;
+  Timer? _idle;
+
+  void _hideFab() {
+    _idle?.cancel();
+    if (_fabVisible) setState(() => _fabVisible = false);
+  }
+
+  void _showFabSoon() {
+    _idle?.cancel();
+    _idle = Timer(const Duration(milliseconds: 450), () {
+      if (mounted && !_fabVisible) setState(() => _fabVisible = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _idle?.cancel();
+    super.dispose();
+  }
 
   /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
   static const _routes = [
@@ -29,7 +60,7 @@ class AppShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final path = GoRouterState.of(context).uri.path;
 
@@ -58,16 +89,37 @@ class AppShell extends ConsumerWidget {
       ),
       // the bar floats over the page, so the page clears it itself
       extendBody: true,
-      body: Stack(
-        children: [
-          child,
-          // create floats above the bar and stays with the page as it scrolls
-          PositionedDirectional(
-            start: 18,
-            bottom: 96,
-            child: _ComposeFab(onTap: () => context.push('/create')),
-          ),
-        ],
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification is UserScrollNotification &&
+              notification.direction != ScrollDirection.idle) {
+            _hideFab();
+          } else if (notification is ScrollEndNotification) {
+            _showFabSoon();
+          }
+          return false;
+        },
+        child: Stack(
+          children: [
+            widget.child,
+            PositionedDirectional(
+              start: 18,
+              bottom: 96,
+              child: IgnorePointer(
+                ignoring: !_fabVisible,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 200),
+                  offset: _fabVisible ? Offset.zero : const Offset(0, 0.4),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _fabVisible ? 1 : 0,
+                    child: _ComposeFab(onTap: () => context.push('/create')),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: MurexBottomBar(
         index: _selectedIndex(path),
