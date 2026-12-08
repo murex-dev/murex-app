@@ -179,7 +179,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final isSearching = _query.isNotEmpty;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       children: [
         TextField(
           controller: _searchController,

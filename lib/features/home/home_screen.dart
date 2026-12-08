@@ -167,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final rows = await SupabaseService.client
           .from('profiles')
-          .select('id, display_name, username, avatar_path, bio')
+          .select('id, display_name, username, avatar_path, bio, skills, current_learning')
           .neq('id', userId ?? '00000000-0000-0000-0000-000000000000')
           .limit(10);
       if (!mounted) return;
@@ -660,6 +660,15 @@ class _PeopleRow extends StatelessWidget {
                   ? (person['display_name'] as String).trim()
                   : (person['username'] as String?)?.trim() ?? '';
           final bio = (person['bio'] as String?)?.trim() ?? '';
+          final rawSkills = person['skills'];
+          final peopleSkills = rawSkills is List
+              ? rawSkills
+                  .map((skill) => skill.toString().trim())
+                  .where((skill) => skill.isNotEmpty)
+                  .take(2)
+                  .join(' · ')
+              : '';
+          final learning = (person['current_learning'] as String?)?.trim() ?? '';
           final avatar = avatarPublicUrl(person['avatar_path'] as String?);
           return Material(
             color: Colors.transparent,
@@ -708,9 +717,13 @@ class _PeopleRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Expanded(
                       child: Text(
-                        bio.isEmpty
-                            ? AppLocalizations.of(context).t('member')
-                            : bio,
+                        () {
+                          // what the person actually does beats a bare "member"
+                          if (peopleSkills.isNotEmpty) return peopleSkills;
+                          if (learning.isNotEmpty) return learning;
+                          if (bio.isNotEmpty) return bio;
+                          return AppLocalizations.of(context).t('member');
+                        }(),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

@@ -27,7 +27,7 @@ class StoriesBar extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return SizedBox(
-      height: 104,
+      height: 96,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -89,7 +89,7 @@ class StoriesBar extends StatelessWidget {
               if (storyId.isNotEmpty) onViewStory(storyId);
             },
             child: GradientRing(
-              size: 62,
+              size: 54,
               thickness: 2.5,
               child: CircleAvatar(
                 backgroundColor:

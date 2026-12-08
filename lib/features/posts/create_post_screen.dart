@@ -304,7 +304,8 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       children: [
                         CircleAvatar(
                           radius: 22,
-                          backgroundColor: avatarColorFor(_handle),
+                          backgroundColor:
+                              avatarColorFor(AuthService().currentUser?.id ?? _handle),
                           backgroundImage: (_avatarUrl ?? '').isNotEmpty
                               ? NetworkImage(_avatarUrl!)
                               : null,
