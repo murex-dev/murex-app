@@ -749,51 +749,65 @@ class _PulseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tiles = [
-      ('${pulse['people'] ?? 0}', l10n.t('activeDevs'), AppColors.brandBlue),
-      ('${pulse['posts'] ?? 0}', l10n.t('postsCount'), AppColors.brandIndigo),
-      (
-        '${pulse['comments'] ?? 0}',
-        l10n.t('answersCount'),
-        AppColors.brandViolet
-      ),
+    final figures = [
+      ('${pulse['people'] ?? 0}', l10n.t('activeDevs')),
+      ('${pulse['posts'] ?? 0}', l10n.t('postsCount')),
+      ('${pulse['comments'] ?? 0}', l10n.t('answersCount')),
     ];
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: [
-          for (final tile in tiles)
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.lightTintBorder),
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [
+              AppColors.brandViolet.withValues(alpha: 0.08),
+              AppColors.brandBlue.withValues(alpha: 0.06),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+              color: AppColors.brandViolet.withValues(alpha: 0.14)),
+        ),
+        // One strip that reads as a sentence about today, with the figures at
+        // display size instead of three separate pale boxes.
+        child: Row(
+          children: [
+            for (var i = 0; i < figures.length; i++) ...[
+              if (i > 0)
+                Container(
+                  width: 1,
+                  height: 30,
+                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                  color: AppColors.brandViolet.withValues(alpha: 0.12),
                 ),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      tile.$1,
-                      style: TextStyle(
-                        fontSize: 18,
+                      figures[i].$1,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        height: 1.05,
                         fontWeight: FontWeight.w800,
-                        color: tile.$3,
+                        color: Color(0xFF1B2130),
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
-                      tile.$2,
+                      figures[i].$2,
                       style: const TextStyle(
                           fontSize: 11, color: Color(0xFF5B6478)),
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
