@@ -45,7 +45,12 @@ grant update, delete on public.challenge_participants to authenticated;
 
 grant select, insert, update on public.user_settings to authenticated;
 grant select, update, delete on public.notifications to authenticated;
-grant select, update on public.conversation_members to authenticated;
+-- conversation_members: read state, mute and "delete from my list" only.
+-- The row must not be updatable as a whole: a member could point their own
+-- row at someone else's conversation and then read its messages.
+grant select on public.conversation_members to authenticated;
+grant update (last_read_at, is_muted, deleted_at)
+  on public.conversation_members to authenticated;
 grant select on public.conversations to authenticated;
 
 -- read-only reference data
