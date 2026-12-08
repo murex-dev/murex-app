@@ -19,6 +19,7 @@ class MessageBubble extends StatelessWidget {
     this.onLongPress,
     this.onReactionTap,
     this.imageUrl,
+    this.read = false,
   });
 
   /// Reaction tokens the app knows, rendered as icons rather than emoji.
@@ -41,6 +42,11 @@ class MessageBubble extends StatelessWidget {
   /// A signed URL for a chat image. The database stores the bucket path; the
   /// screen resolves it before the bubble ever sees it.
   final String? imageUrl;
+
+  /// Whether the other side has read this message: the app knows it from
+  /// conversation_members.last_read_at, so it shows a second tick rather than
+  /// claiming a delivery it cannot see.
+  final bool read;
   final VoidCallback? onLongPress;
   final void Function(String reaction)? onReactionTap;
 
@@ -136,9 +142,18 @@ class MessageBubble extends StatelessWidget {
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                time,
-                style: TextStyle(fontSize: 11, color: muted),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  if (read) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.done_all_rounded, size: 13, color: muted),
+                  ],
+                ],
               ),
             ),
           ],

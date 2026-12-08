@@ -53,6 +53,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   String _otherAvatar = '';
   bool _isBlocked = false;
   bool _blockBusy = false;
+  DateTime? _otherLastRead;
 
   RealtimeChannel? _channel;
   Timer? _typingStop;
@@ -174,7 +175,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     try {
       final row = await SupabaseService.client
           .from('conversations')
-          .select('*, conversation_members(user_id, '
+          .select('*, conversation_members(user_id, last_read_at, '
               'profiles!conversation_members_user_id_fkey('
               'display_name, username, avatar_path))')
           .eq('id', widget.conversationId)
@@ -194,6 +195,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       if (!mounted) return;
       setState(() {
         _otherId = other?['user_id']?.toString() ?? '';
+        _otherLastRead =
+            DateTime.tryParse((other?['last_read_at'] as String?) ?? '')
+                ?.toUtc();
         _otherHandle = (person['username'] as String?)?.trim() ?? '';
         final display = (person['display_name'] as String?)?.trim() ?? '';
         _otherName = display.isNotEmpty ? display : _otherHandle;
@@ -528,6 +532,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
+  /// The other side's read mark comes from their own last_read_at, which the
+  /// screen refreshes whenever the conversation reloads.
+  bool _readByOther(Object? createdAt) {
+    final read = _otherLastRead;
+    if (read == null) return false;
+    final sent = DateTime.tryParse((createdAt as String?) ?? '');
+    if (sent == null) return false;
+    return !sent.toUtc().isAfter(read);
+  }
+
   Widget _headerAvatar(ThemeData theme) {
     final initial = _otherName.isNotEmpty ? _otherName.substring(0, 1) : '?';
     return CircleAvatar(
@@ -589,6 +603,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           : (message['body'] as String?) ?? '',
       time: _formatTime(message['created_at']),
       isMine: isMine,
+      read: isMine && _readByOther(message['created_at']),
       deleted: deleted,
       imageUrl: message['image_url'] as String?,
       replyPreview: target == null
