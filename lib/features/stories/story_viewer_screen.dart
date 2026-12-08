@@ -33,7 +33,7 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     try {
       final row = await SupabaseService.client
           .from('stories')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('id', widget.storyId)
           .maybeSingle();
       if (row == null) return null;

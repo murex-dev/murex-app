@@ -1,3 +1,6 @@
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/storage_urls.dart';
+
 // Data models (lib/shared/models). Plain Dart — no codegen.
 // These mirror the NEW Supabase `profiles` / `posts` / `stories` tables
 // (spec §23). The app reads them with defensive parsing: any missing or
@@ -9,6 +12,7 @@ class Profile {
   final String username;
   final String displayName;
   final String? bio;
+  final String? avatarPath;
   final String? avatarUrl;
   final String? country;
   final List<String> skills;
@@ -22,6 +26,7 @@ class Profile {
     required this.username,
     required this.displayName,
     this.bio,
+    this.avatarPath,
     this.avatarUrl,
     this.country,
     this.skills = const [],
@@ -33,6 +38,9 @@ class Profile {
 
   factory Profile.fromMap(Map<String, dynamic> map) {
     final rawSkills = map['skills'];
+    // avatar_path is what the schema stores; avatar_url is only kept so rows
+    // written by an older build still render.
+    final rawAvatar = (map['avatar_path'] ?? map['avatar_url']) as String?;
     return Profile(
       id: (map['id'] as String?) ?? '',
       username: (map['username'] as String?) ?? '',
@@ -40,7 +48,8 @@ class Profile {
           (map['username'] as String?) ??
           '',
       bio: map['bio'] as String?,
-      avatarUrl: map['avatar_url'] as String?,
+      avatarPath: rawAvatar,
+      avatarUrl: avatarPublicUrl(rawAvatar),
       country: map['country'] as String?,
       skills: rawSkills is List
           ? rawSkills.map((e) => e.toString()).toList()
@@ -59,7 +68,7 @@ class Profile {
         'username': username,
         'display_name': displayName,
         'bio': bio,
-        'avatar_url': avatarUrl,
+        'avatar_path': avatarPath,
         'country': country,
         'skills': skills,
         'current_learning': currentLearning,
@@ -78,10 +87,12 @@ class Post {
   final String postType; // text | image | achievement | project_update | question | poll
   final String title;
   final String body;
+  final String? imagePath;
   final String? imageUrl;
   final String? code;
   final String? codeLang;
   final String? linkUrl;
+  final String? projectId;
   final Map<String, dynamic>? pollOptions;
   final List<String> tags;
   final int likesCount;
@@ -95,10 +106,12 @@ class Post {
     required this.postType,
     required this.title,
     required this.body,
+    this.imagePath,
     this.imageUrl,
     this.code,
     this.codeLang,
     this.linkUrl,
+    this.projectId,
     this.pollOptions,
     this.tags = const [],
     this.likesCount = 0,
@@ -113,13 +126,16 @@ class Post {
     return Post(
       id: (map['id'] as String?) ?? '',
       authorId: (map['author_id'] as String?) ?? '',
-      postType: (map['post_type'] as String?) ?? 'text',
+      postType: (map['kind'] as String?) ?? (map['post_type'] as String?) ?? 'text',
       title: (map['title'] as String?) ?? '',
       body: (map['body'] as String?) ?? '',
-      imageUrl: map['image_url'] as String?,
+      imagePath: (map['image_path'] ?? map['image_url']) as String?,
+      imageUrl: postImagePublicUrl(
+          (map['image_path'] ?? map['image_url']) as String?),
       code: map['code'] as String?,
       codeLang: map['code_lang'] as String?,
       linkUrl: map['link_url'] as String?,
+      projectId: map['project_id'] as String?,
       pollOptions: map['poll_options'] is Map<String, dynamic>
           ? map['poll_options'] as Map<String, dynamic>
           : null,
@@ -143,7 +159,9 @@ class Story {
   final String id;
   final String authorId;
   final String? text;
+  final String? imagePath;
   final String? imageUrl;
+  final String? projectId;
   final String? projectUrl;
   final DateTime? expiresAt;
   final DateTime? createdAt;
@@ -154,7 +172,9 @@ class Story {
     required this.id,
     required this.authorId,
     this.text,
+    this.imagePath,
     this.imageUrl,
+    this.projectId,
     this.projectUrl,
     this.expiresAt,
     this.createdAt,
@@ -167,8 +187,13 @@ class Story {
     return Story(
       id: (map['id'] as String?) ?? '',
       authorId: (map['author_id'] as String?) ?? '',
-      text: map['text'] as String?,
-      imageUrl: map['image_url'] as String?,
+      text: (map['body'] ?? map['text']) as String?,
+      imagePath: (map['image_path'] ?? map['image_url']) as String?,
+      // TODO(stories): the bucket is private, so the viewer must sign this
+      // path (see storyImageUrl). Until it does, keep the old public URL.
+      imageUrl: publicStorageUrl(AppConstants.storiesBucket,
+          (map['image_path'] ?? map['image_url']) as String?),
+      projectId: map['project_id'] as String?,
       projectUrl: map['project_url'] as String?,
       expiresAt: map['expires_at'] == null
           ? null

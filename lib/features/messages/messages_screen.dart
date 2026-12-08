@@ -8,6 +8,7 @@ import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Messages inbox (spec §18): my conversations, with the other member's
 /// name and the latest message preview. Empty when there are none.
@@ -41,7 +42,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       final rows = await SupabaseService.client
           .from('conversations')
           .select(
-            '*, conversation_members(user_id, profiles(display_name, username, avatar_url))',
+            '*, conversation_members(user_id, profiles(display_name, username, avatar_path))',
           )
           .order('created_at', ascending: false);
       final conversations = (rows as List)
@@ -133,7 +134,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 final username =
                     (other['username'] as String?)?.trim() ?? '';
                 final avatarUrl =
-                    (other['avatar_url'] as String?)?.trim() ?? '';
+                    (avatarPublicUrl(other['avatar_path'] as String?))?.trim() ?? '';
                 final preview = _previews[id] ?? '';
                 return ListTile(
                   leading: CircleAvatar(

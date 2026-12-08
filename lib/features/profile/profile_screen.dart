@@ -10,6 +10,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// My profile (spec §16): real profile row + my real posts, real
 /// follower/following counts. Projects / Timeline / Achievements tabs
@@ -48,7 +49,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('author_id', userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);
@@ -125,7 +126,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
-          final avatarUrl = (profile['avatar_url'] as String?)?.trim() ?? '';
+          final avatarUrl = (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
 
           return DefaultTabController(
             length: 4,

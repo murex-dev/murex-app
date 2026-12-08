@@ -8,6 +8,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Post details: the post on top, its real comments below, and a
 /// comment input that inserts into the `comments` table.
@@ -49,7 +50,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final row = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('id', widget.postId)
           .maybeSingle();
       if (row == null) return null;
@@ -63,7 +64,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final rows = await SupabaseService.client
           .from('comments')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('post_id', widget.postId)
           .order('created_at', ascending: true);
       return (rows as List)
@@ -177,7 +178,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                             ?.trim() ??
                                     '';
                             final avatarUrl =
-                                (profileMap['avatar_url'] as String?)
+                                (avatarPublicUrl(profileMap['avatar_path'] as String?))
                                         ?.trim() ??
                                     '';
                             return ListTile(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// A single feed post (spec §10). Parses defensively — any missing field
 /// falls back to an empty string / no image instead of crashing.
@@ -41,7 +42,7 @@ class PostCard extends StatelessWidget {
 
   String get _username => (_author['username'] as String?)?.trim() ?? '';
 
-  String get _avatarUrl => (_author['avatar_url'] as String?)?.trim() ?? '';
+  String get _avatarUrl => (avatarPublicUrl(_author['avatar_path'] as String?))?.trim() ?? '';
 
   String get _body => (post['body'] as String?) ?? '';
 
