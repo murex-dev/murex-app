@@ -1,14 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
-import 'shimmer.dart';
 
-/// A single feed post. Parses defensively — any missing field falls back to
-/// an empty string / no image instead of crashing.
+/// A single feed post. Parses defensively: any missing field falls back to an
+/// empty string or no image instead of crashing.
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -35,18 +35,11 @@ class PostCard extends StatelessWidget {
   final bool isLiked;
   final int likeCount;
   final int commentCount;
-
-  /// Profiles that liked the post, newest first. Rendered as the overlapping
-  /// avatar cluster above the counter row; empty hides the cluster.
   final List<Map<String, dynamic>> likedBy;
   final bool showFollow;
   final bool isFollowing;
   final VoidCallback? onFollow;
-
-  /// Opens the post actions sheet (copy link, delete when it is yours).
   final VoidCallback? onMore;
-
-  /// Opens the author's profile. The header is the obvious tap target for it.
   final VoidCallback? onAuthorTap;
   final bool isOwnPost;
 
@@ -65,14 +58,17 @@ class PostCard extends StatelessWidget {
 
   String get _username => (_author['username'] as String?)?.trim() ?? '';
 
+  String get _authorId =>
+      (_author['id'] as String?)?.trim() ??
+      (post['author_id'] as String?)?.trim() ??
+      '';
+
   String get _avatarUrl =>
       (avatarPublicUrl(_author['avatar_path'] as String?))?.trim() ?? '';
 
   String get _body => (post['body'] as String?) ?? '';
 
   String? get _imageUrl {
-    // the schema stores a bucket-relative path (image_path); older rows may
-    // still carry a full URL, so accept both and resolve to something usable
     final url = postImagePublicUrl(
         (post['image_path'] ?? post['image_url']) as String?);
     return (url == null || url.trim().isEmpty) ? null : url.trim();
@@ -91,7 +87,17 @@ class PostCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final accent = avatarColorFor(_authorId);
     final date = _formatDate();
+    final imageUrl = _imageUrl;
+    // call sites that do not track counters themselves still show the row's
+    // real numbers instead of a hard zero
+    final likes = likeCount > 0
+        ? likeCount
+        : ((post['like_count'] as num?)?.toInt() ?? 0);
+    final comments = commentCount > 0
+        ? commentCount
+        : ((post['comment_count'] as num?)?.toInt() ?? 0);
     final cardColor = isDark ? AppColors.darkSurface : Colors.white;
     final borderColor =
         isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder;
@@ -100,14 +106,14 @@ class PostCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
             color:
-                AppColors.brandViolet.withValues(alpha: isDark ? 0.06 : 0.035),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+                AppColors.brandViolet.withValues(alpha: isDark ? 0.07 : 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -117,7 +123,7 @@ class PostCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -125,33 +131,33 @@ class PostCard extends StatelessWidget {
                   children: [
                     GestureDetector(
                       onTap: onAuthorTap,
-                      child: GradientRing(
-                        size: 50,
-                        thickness: 2,
-                        child: CircleAvatar(
-                          backgroundColor: isDark
-                              ? AppColors.darkChipTint
-                              : AppColors.lightChipTint,
-                          backgroundImage: _avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(_avatarUrl)
-                              : null,
-                          child: _avatarUrl.isEmpty
-                              ? Text(
-                                  _displayName.isNotEmpty
-                                      ? _displayName[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkPrimaryText
-                                        : AppColors.lightPrimaryText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                          image: _avatarUrl.isNotEmpty
+                              ? DecorationImage(
+                                  image: CachedNetworkImageProvider(_avatarUrl),
+                                  fit: BoxFit.cover,
                                 )
                               : null,
                         ),
+                        child: _avatarUrl.isNotEmpty
+                            ? null
+                            : Text(
+                                avatarInitialFor(_displayName),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: InkWell(
                         onTap: onAuthorTap,
@@ -161,15 +167,15 @@ class PostCard extends StatelessWidget {
                           children: [
                             Text(
                               _displayName,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1B2130),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             if (_username.isNotEmpty || date.isNotEmpty)
-                              // The handle and date read left to right even inside
-                              // an RTL layout, otherwise the @ jumps to the end.
                               Text(
                                 [
                                   if (_username.isNotEmpty) '@$_username',
@@ -177,8 +183,9 @@ class PostCard extends StatelessWidget {
                                 ].join(' · '),
                                 textDirection: TextDirection.ltr,
                                 textAlign: TextAlign.start,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF8A93A8),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -188,104 +195,85 @@ class PostCard extends StatelessWidget {
                       ),
                     ),
                     if (showFollow && onFollow != null) ...[
-                      const SizedBox(width: 8),
-                      _FollowPill(
-                        isFollowing: isFollowing,
-                        onTap: onFollow!,
-                      ),
+                      _FollowPill(isFollowing: isFollowing, onTap: onFollow!),
+                      const SizedBox(width: 4),
                     ],
-                    const SizedBox(width: 6),
                     InkWell(
                       onTap: onMore,
                       borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Icon(Icons.more_horiz_rounded,
-                            size: 20,
-                            color: theme.colorScheme.onSurfaceVariant),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 20,
+                          color: Color(0xFF6E7891),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                if (_body.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(_body,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+                if (_body.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _body,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.55,
+                      color: Color(0xFF1B2130),
+                    ),
+                  ),
                 ],
-                if (_imageUrl != null) ...[
+                if (imageUrl != null) ...[
                   const SizedBox(height: 12),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: _imageUrl!,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => const ShimmerBox(
-                        height: 180,
-                        radius: 14,
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        height: 120,
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.brandGradientSoft,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 10,
+                      child: CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: isDark
+                              ? AppColors.darkChipTint
+                              : AppColors.lightChipTint,
                         ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.image_outlined,
-                            color: AppColors.brandViolet),
+                        errorWidget: (context, url, error) => Container(
+                          color: isDark
+                              ? AppColors.darkChipTint
+                              : AppColors.lightChipTint,
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.image_not_supported_outlined,
+                              size: 22, color: Color(0xFF8A93A8)),
+                        ),
                       ),
                     ),
                   ),
                 ],
                 if (likedBy.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _LikedByRow(profiles: likedBy, isDark: isDark),
+                  const SizedBox(height: 10),
+                  _LikedByRow(people: likedBy, l10n: l10n),
                 ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    _CounterChip(
-                      icon: isLiked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      label: '$likeCount',
+                    _ActionPill(
+                      isLike: true,
+                      liked: isLiked,
+                      label: '$likes',
                       onTap: onLike,
-                      tint: isLiked
-                          ? (isDark
-                              ? AppColors.darkRoseTint
-                              : AppColors.lightRoseTint)
-                          : null,
-                      color: isLiked
-                          ? const Color(0xFFEC4899)
-                          : theme.colorScheme.onSurfaceVariant,
-                      animate: isLiked,
                     ),
-                    _CounterChip(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      label: '$commentCount',
+                    const SizedBox(width: 8),
+                    _ActionPill(
+                      icon: Icons.mode_comment_outlined,
+                      label: '$comments',
                       onTap: onComment,
-                      color: AppColors.brandBlue,
-                      tint: isDark
-                          ? const Color(0xFF152036)
-                          : const Color(0xFFEFF6FF),
                     ),
-                    _CounterChip(
+                    const Spacer(),
+                    _ActionPill(
                       icon: Icons.ios_share_rounded,
-                      label: l10n.share,
-                      color: AppColors.brandViolet,
-                      tint: isDark
-                          ? const Color(0xFF1E1733)
-                          : const Color(0xFFF5F3FF),
-                      onTap: () {
-                        final text = _username.isNotEmpty
-                            ? 'MuRex post by @$_username'
-                            : 'MuRex post';
-                        Clipboard.setData(ClipboardData(text: text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.t('share'))),
-                        );
-                      },
+                      label: l10n.t('share'),
+                      onTap: onTap,
+                      subtle: true,
                     ),
                   ],
                 ),
@@ -298,140 +286,113 @@ class PostCard extends StatelessWidget {
   }
 }
 
-/// A pill with an icon and a count. Tapping it gives a small press feedback
-/// so the row feels alive rather than printed on the screen.
-class _CounterChip extends StatefulWidget {
-  const _CounterChip({
-    required this.icon,
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({
+    this.icon,
     required this.label,
-    required this.color,
-    this.tint,
     this.onTap,
-    this.animate = false,
+    this.isLike = false,
+    this.liked = false,
+    this.subtle = false,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
-  final Color color;
-  final Color? tint;
   final VoidCallback? onTap;
-  final bool animate;
-
-  @override
-  State<_CounterChip> createState() => _CounterChipState();
-}
-
-class _CounterChipState extends State<_CounterChip> {
-  bool _pressed = false;
+  final bool isLike;
+  final bool liked;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AnimatedScale(
-      scale: _pressed ? 0.94 : 1.0,
-      duration: const Duration(milliseconds: 110),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+    final active = isLike && liked;
+    final fg = active ? AppColors.brandViolet : const Color(0xFF5B6478);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: widget.tint ?? theme.colorScheme.surfaceContainerHighest,
+          color: active
+              ? AppColors.brandViolet.withValues(alpha: 0.10)
+              : AppColors.lightTint,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active
+                ? AppColors.brandViolet.withValues(alpha: 0.25)
+                : AppColors.lightTintBorder,
+          ),
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedScale(
-                    scale: widget.animate ? 1.12 : 1.0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutBack,
-                    child: Icon(widget.icon, size: 16, color: widget.color),
+        child: Row(
+          children: [
+            if (isLike)
+              Opacity(
+                opacity: active ? 1 : 0.6,
+                child: Image.asset(
+                  AppConstants.logoAsset,
+                  width: 16,
+                  height: 16,
+                  errorBuilder: (context, error, stack) => Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 15,
+                    color: fg,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: widget.color,
-                    ),
-                  ),
-                ],
+                ),
+              )
+            else
+              Icon(icon, size: 15, color: fg),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: fg,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Overlapping avatar cluster with the «أعجبهم» line: the cheapest, warmest
-/// piece of social proof a feed post can carry.
 class _LikedByRow extends StatelessWidget {
-  const _LikedByRow({required this.profiles, required this.isDark});
+  const _LikedByRow({required this.people, required this.l10n});
 
-  final List<Map<String, dynamic>> profiles;
-  final bool isDark;
-
-  String _name(Map<String, dynamic> p) {
-    final n = (p['display_name'] as String?)?.trim() ?? '';
-    if (n.isNotEmpty) return n;
-    return (p['username'] as String?)?.trim() ?? '';
-  }
+  final List<Map<String, dynamic>> people;
+  final AppLocalizations l10n;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final shown = profiles.take(3).toList();
-    final extra = profiles.length - shown.length;
-    final first = shown.isEmpty ? '' : _name(shown.first);
-    final ring = isDark ? AppColors.darkSurface : Colors.white;
-    final label = [
-      if (first.isNotEmpty) first,
-      if (extra > 0) '+$extra',
-    ].join(' ');
-
+    final shown = people.take(3).toList();
     return Row(
       children: [
         SizedBox(
-          height: 24,
-          width: 22.0 + 13.0 * (shown.length - 1),
+          height: 22,
+          width: 22.0 + (shown.length - 1) * 14,
           child: Stack(
-            clipBehavior: Clip.none,
             children: [
               for (var i = 0; i < shown.length; i++)
-                Positioned(
-                  right: i * 13.0,
+                PositionedDirectional(
+                  start: i * 14.0,
                   child: Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration:
-                        BoxDecoration(color: ring, shape: BoxShape.circle),
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        gradient: AppColors.brandGradient,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _name(shown[i]).isNotEmpty
-                            ? _name(shown[i])[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: avatarColorFor(shown[i]['id']?.toString()),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      avatarInitialFor(
+                          (shown[i]['display_name'] ?? shown[i]['username'])
+                              ?.toString()),
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -440,25 +401,15 @@ class _LikedByRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label.isEmpty
-                ? AppLocalizations.of(context).t('likedBy')
-                : '${AppLocalizations.of(context).t('likedBy')} $label',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+        Text(
+          l10n.t('likedByCount').replaceAll('%s', '${people.length}'),
+          style: const TextStyle(fontSize: 11, color: Color(0xFF8A93A8)),
         ),
       ],
     );
   }
 }
 
-/// The gradient «متابعة» pill. It is the one bright call to action on a post
-/// that is not yours, and it switches to a quiet outlined state once followed.
 class _FollowPill extends StatelessWidget {
   const _FollowPill({required this.isFollowing, required this.onTap});
 
@@ -467,53 +418,25 @@ class _FollowPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final label = isFollowing ? l10n.following : l10n.follow;
-
-    if (isFollowing) {
-      return OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 30),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: isFollowing ? null : AppColors.brandGradient,
+          color: isFollowing ? Colors.white : null,
+          borderRadius: BorderRadius.circular(20),
+          border: isFollowing
+              ? Border.all(color: AppColors.lightTintBorder)
+              : null,
         ),
-        child: Text(label,
-            style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurfaceVariant)),
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brandViolet.withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+        child: Text(
+          isFollowing ? 'متابَع' : 'متابعة',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: isFollowing ? const Color(0xFF5B6478) : Colors.white,
           ),
         ),
       ),

@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +35,6 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   String? _replyToId;
   String _replyToName = '';
   final Set<String> _likedComments = {};
-  Future<Map<String, dynamic>?>? _streakFuture;
 
   @override
   void initState() {
@@ -55,7 +53,6 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     setState(() {
       _postFuture = _loadPost();
       _commentsFuture = _loadComments();
-      _streakFuture = _loadStreak();
     });
   }
 
@@ -66,22 +63,6 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('id', widget.postId)
-          .maybeSingle();
-      if (row == null) return null;
-      return Map<String, dynamic>.from(row as Map);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<Map<String, dynamic>?> _loadStreak() async {
-    final userId = AuthService().currentUser?.id;
-    if (userId == null) return null;
-    try {
-      final row = await SupabaseService.client
-          .from('streaks')
-          .select()
-          .eq('user_id', userId)
           .maybeSingle();
       if (row == null) return null;
       return Map<String, dynamic>.from(row as Map);
@@ -276,19 +257,37 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                           onMore: () => _openActions(post),
                         ),
                         const Divider(height: 1),
-                        FutureBuilder<Map<String, dynamic>?>(
-                          future: _streakFuture,
-                          builder: (context, streakSnapshot) {
-                            final streak = streakSnapshot.data ?? const {};
-                            return _CommentsHero(
-                              count: comments.length,
-                              current: (streak['current_streak'] as num?)
-                                      ?.toInt() ??
-                                  0,
-                              best: (streak['best_streak'] as num?)?.toInt() ?? 0,
-                              l10n: l10n,
-                            );
-                          },
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                l10n.t('commentsTitle'),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B2130),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.brandBlue,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '${comments.length}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         if (commentsSnapshot.connectionState ==
                             ConnectionState.waiting)
@@ -552,6 +551,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: CommentRow(
+            accountId: root['author_id']?.toString(),
             name: _nameOf(root),
             avatarUrl: _avatarOf(root),
             body: (root['body'] as String?) ?? '',
@@ -584,6 +584,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                 children: [
                   for (final reply in rootReplies)
                     CommentRow(
+                      accountId: reply['author_id']?.toString(),
                       name: _nameOf(reply),
                       avatarUrl: _avatarOf(reply),
                       body: (reply['body'] as String?) ?? '',
@@ -603,116 +604,5 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
       }
     }
     return out;
-  }
-}
-
-/// The comments header carries the app's own idea: the day's streak and a
-/// filled count pill, so this reads as MuRex and not a generic thread.
-class _CommentsHero extends StatelessWidget {
-  const _CommentsHero({
-    required this.count,
-    required this.current,
-    required this.best,
-    required this.l10n,
-  });
-
-  final int count;
-  final int current;
-  final int best;
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brandViolet.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '$current',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                  ),
-                ),
-                Text(
-                  l10n.t('days'),
-                  style: const TextStyle(color: Colors.white, fontSize: 9),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.t('commentsToday'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  l10n.t('streakBest').replaceAll('%s', '$best'),
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.forum_rounded,
-                    size: 14, color: AppColors.brandBlue),
-                const SizedBox(width: 5),
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

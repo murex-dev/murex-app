@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
-import 'shimmer.dart';
+import '../../core/utils/avatar_palette.dart';
 
 /// One comment row, shared by the post details screen and anything else that
-/// lists comments, so the same grammar is used everywhere: avatar, name,
-/// time, body, and the reply and like actions under it.
+/// lists comments. Accounts get a stable colour from their id and a different
+/// treatment at root and reply level, so a thread reads as several people
+/// rather than one repeated unit.
 class CommentRow extends StatelessWidget {
   const CommentRow({
     super.key,
     required this.name,
     required this.body,
     required this.timeLabel,
+    this.accountId,
     this.avatarUrl,
     this.replyToName,
     this.onReply,
@@ -24,6 +27,7 @@ class CommentRow extends StatelessWidget {
   final String name;
   final String body;
   final String timeLabel;
+  final String? accountId;
   final String? avatarUrl;
   final String? replyToName;
   final VoidCallback? onReply;
@@ -34,37 +38,39 @@ class CommentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = isReply ? 32.0 : 42.0;
-    final initial = name.isNotEmpty ? name.characters.first : '?';
+    final accent = avatarColorFor(accountId);
+    final size = isReply ? 30.0 : 40.0;
+    final hasAvatar = (avatarUrl ?? '').isNotEmpty;
+
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        top: isReply ? 8 : 12,
-        bottom: 2,
-      ),
+      padding: EdgeInsetsDirectional.only(top: isReply ? 8 : 12, bottom: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GradientRing(
-            size: size,
-            thickness: 1.8,
-            spin: false,
-            child: CircleAvatar(
-              radius: size / 2 - 2.5,
-              backgroundColor: AppColors.lightTint,
-              backgroundImage: (avatarUrl ?? '').isNotEmpty
-                  ? NetworkImage(avatarUrl!)
-                  : null,
-              child: (avatarUrl ?? '').isEmpty
-                  ? Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: isReply ? 11 : 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.brandBlue,
-                      ),
-                    )
+          Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              // roots carry the account's colour solid, replies wear it as a
+              // tint, so the same person is recognisable without repeating
+              color: isReply ? accent.withValues(alpha: 0.14) : accent,
+              shape: BoxShape.circle,
+              image: hasAvatar
+                  ? DecorationImage(
+                      image: NetworkImage(avatarUrl!), fit: BoxFit.cover)
                   : null,
             ),
+            child: hasAvatar
+                ? null
+                : Text(
+                    avatarInitialFor(name),
+                    style: TextStyle(
+                      fontSize: isReply ? 11.5 : 15,
+                      fontWeight: FontWeight.w800,
+                      color: isReply ? accent : Colors.white,
+                    ),
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -100,10 +106,10 @@ class CommentRow extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 1),
                     child: Text(
                       'ردًا على $replyToName',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.brandViolet,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
                       ),
                     ),
                   ),
@@ -117,7 +123,7 @@ class CommentRow extends StatelessWidget {
                     color: const Color(0xFF232A38),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Row(
                   children: [
                     _Action(
@@ -127,11 +133,9 @@ class CommentRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 14),
                     _Action(
-                      icon: liked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
+                      isLike: true,
+                      liked: liked,
                       label: '$likeCount',
-                      active: liked,
                       onTap: onLike,
                     ),
                   ],
@@ -147,20 +151,22 @@ class CommentRow extends StatelessWidget {
 
 class _Action extends StatelessWidget {
   const _Action({
-    required this.icon,
+    this.icon,
     required this.label,
     this.onTap,
-    this.active = false,
+    this.isLike = false,
+    this.liked = false,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback? onTap;
-  final bool active;
+  final bool isLike;
+  final bool liked;
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.brandViolet : const Color(0xFF6E7891);
+    final color = liked ? AppColors.brandViolet : const Color(0xFF6E7891);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -168,7 +174,22 @@ class _Action extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
         child: Row(
           children: [
-            Icon(icon, size: 15, color: color),
+            if (isLike)
+              Opacity(
+                opacity: liked ? 1 : 0.6,
+                child: Image.asset(
+                  AppConstants.logoAsset,
+                  width: 15,
+                  height: 15,
+                  errorBuilder: (context, error, stack) => Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 14,
+                    color: color,
+                  ),
+                ),
+              )
+            else
+              Icon(icon, size: 15, color: color),
             const SizedBox(width: 4),
             Text(
               label,

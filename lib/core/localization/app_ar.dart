@@ -298,4 +298,5 @@ const Map<String, String> arStrings = {
   'linksLabel': 'لينكات',
   'portfolio': 'بورتفوليو',
   'noProjectsYetDesc': 'أول مشروع تبنيه هيظهر هنا',
+  'likedByCount': '%s أعجبهم',
 };
