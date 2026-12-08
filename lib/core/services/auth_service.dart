@@ -44,7 +44,9 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  /// Global sign-out: the refresh token is revoked on the server too, so a
+  /// copied token stops working. A local-only sign-out would leave it alive.
+  Future<void> signOut() => _client.auth.signOut(scope: SignOutScope.global);
 
   Future<void> sendPasswordReset(String email) {
     return _client.auth.resetPasswordForEmail(
@@ -65,10 +67,12 @@ class AuthService {
   /// in the Supabase project; otherwise it throws and the UI shows a
   /// clear message. The app never depends on Google sign-in (spec §9).
   Future<void> signInWithGoogle() async {
-    // Google has to come back into the app, not to a browser page
+    // Google comes back into the app through the deep link, and the sign-in
+    // page itself opens in the real browser rather than an in-app webview.
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: AppConstants.authRedirectUrl,
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
 

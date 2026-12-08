@@ -2,7 +2,10 @@
     <!-- INTERNET is required: the app talks to Supabase (Auth, Postgres,
          Storage, Realtime) over the network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- allowBackup=false: the app holds a session token and user content;
+         Android backup would copy it off the device. -->
     <application
+        android:allowBackup="false"
         android:label="MuRex"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
