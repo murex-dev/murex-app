@@ -26,7 +26,8 @@ values
   ('covers',   'covers',   true,  4 * 1024 * 1024, array['image/jpeg','image/png','image/webp']),
   ('posts',    'posts',    true,  5 * 1024 * 1024, array['image/jpeg','image/png','image/webp']),
   ('projects', 'projects', true,  4 * 1024 * 1024, array['image/jpeg','image/png','image/webp']),
-  ('stories',  'stories',  false, 5 * 1024 * 1024, array['image/jpeg','image/png','image/webp'])
+  ('stories',  'stories',  false, 5 * 1024 * 1024, array['image/jpeg','image/png','image/webp']),
+  ('chat',     'chat',     false, 8 * 1024 * 1024, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update
   set public             = excluded.public,
       file_size_limit    = excluded.file_size_limit,
@@ -135,3 +136,24 @@ create policy murex_own_delete on storage.objects
     bucket_id in ('avatars','covers','posts','projects','stories')
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ---------------------------------------------------------------------------
+-- 6. Chat images: private bucket. Any signed-in user may read (the app signs
+--    a short-lived URL per message), but a user may only write or delete
+--    inside their own folder, which matches messages.image_path's rule that
+--    the first path segment is the sender's id.
+-- ---------------------------------------------------------------------------
+drop policy if exists murex_chat_read   on storage.objects;
+drop policy if exists murex_chat_write  on storage.objects;
+drop policy if exists murex_chat_change on storage.objects;
+
+create policy murex_chat_read on storage.objects
+  for select to authenticated using (bucket_id = 'chat');
+
+create policy murex_chat_write on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'chat' and (storage.foldername(name))[1] = auth.uid()::text);
+
+create policy murex_chat_change on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'chat' and (storage.foldername(name))[1] = auth.uid()::text);

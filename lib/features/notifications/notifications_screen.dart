@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
@@ -116,6 +117,44 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
+  /// Tapping a notification marks it read and opens the thing it is about.
+  /// The schema stores `entity_type` + `entity_id`, so the app decides where
+  /// each kind lands instead of leaving the row inert.
+  void _open(Map<String, dynamic> notification, String id, bool isRead) {
+    if (!isRead && id.isNotEmpty) _markRead(id);
+    final kind = (notification['kind'] as String?)?.trim() ?? '';
+    final entityType = (notification['entity_type'] as String?)?.trim() ?? '';
+    final entityId = notification['entity_id']?.toString() ?? '';
+    final actorId = notification['actor_id']?.toString() ?? '';
+
+    String? path;
+    if (entityId.isNotEmpty) {
+      switch (entityType) {
+        case 'post':
+          path = '/post/$entityId';
+          break;
+        case 'conversation':
+          path = '/conversation/$entityId';
+          break;
+        case 'story':
+          path = '/stories/view/$entityId';
+          break;
+        case 'circle':
+          path = '/circles';
+          break;
+        case 'project':
+          path = '/profile';
+          break;
+      }
+    }
+    path ??= switch (kind) {
+      'new_follower' => actorId.isEmpty ? null : '/user/$actorId',
+      'achievement' => '/profile',
+      _ => null,
+    };
+    if (path != null && mounted) context.push(path);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -179,9 +218,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       ),
                     ],
                   ),
-                  onTap: () {
-                    if (!isRead && id.isNotEmpty) _markRead(id);
-                  },
+                  onTap: () => _open(notification, id, isRead),
                 );
               },
             ),

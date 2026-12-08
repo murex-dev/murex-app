@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'shimmer.dart';
 
 /// One chat bubble. Own messages sit on the right in the accent colour, the
 /// other side on a neutral surface, with an optional quoted reply and a row of
@@ -16,6 +18,7 @@ class MessageBubble extends StatelessWidget {
     this.deleted = false,
     this.onLongPress,
     this.onReactionTap,
+    this.imageUrl,
   });
 
   /// Reaction tokens the app knows, rendered as icons rather than emoji.
@@ -34,6 +37,10 @@ class MessageBubble extends StatelessWidget {
   final String? replyPreview;
   final Map<String, int> reactions;
   final bool deleted;
+
+  /// A signed URL for a chat image. The database stores the bucket path; the
+  /// screen resolves it before the bubble ever sees it.
+  final String? imageUrl;
   final VoidCallback? onLongPress;
   final void Function(String reaction)? onReactionTap;
 
@@ -97,13 +104,34 @@ class MessageBubble extends StatelessWidget {
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               ),
             ),
-          Text(
-            body,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: foreground,
-              fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
+          if (imageUrl != null && imageUrl!.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CachedNetworkImage(
+                imageUrl: imageUrl!,
+                width: 220,
+                fit: BoxFit.cover,
+                placeholder: (context, url) =>
+                    const ShimmerBox(height: 140, radius: 12),
+                errorWidget: (context, url, error) => Container(
+                  width: 220,
+                  height: 120,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.broken_image_outlined),
+                ),
+              ),
             ),
-          ),
+          if (imageUrl != null && imageUrl!.isNotEmpty && body.isNotEmpty)
+            const SizedBox(height: 6),
+          if (body.isNotEmpty)
+            Text(
+              body,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: foreground,
+                fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
+              ),
+            ),
           if (time.isNotEmpty) ...[
             const SizedBox(height: 2),
             Align(
