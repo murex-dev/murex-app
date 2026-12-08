@@ -8,6 +8,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/message_bubble.dart';
 
 /// One conversation (spec §18): messages oldest first, own messages on the
 /// right. Live over Supabase Realtime, with replies, reactions, a typing
@@ -23,15 +24,6 @@ class ConversationScreen extends ConsumerStatefulWidget {
 }
 
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
-  static const _reactions = <String, IconData>{
-    'like': Icons.thumb_up_alt_outlined,
-    'love': Icons.favorite_border,
-    'laugh': Icons.sentiment_very_satisfied_outlined,
-    'wow': Icons.mood_outlined,
-    'sad': Icons.sentiment_dissatisfied_outlined,
-    'angry': Icons.sentiment_very_dissatisfied_outlined,
-  };
-
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -332,7 +324,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: _reactions.entries.map((entry) {
+                  children: MessageBubble.reactionIcons.entries.map((entry) {
                     return IconButton(
                       iconSize: 28,
                       tooltip: entry.key,
@@ -381,142 +373,36 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
-  Widget _bubble(BuildContext context, Map<String, dynamic> message, bool isMine) {
-    final theme = Theme.of(context);
+  Widget _bubble(
+    BuildContext context,
+    Map<String, dynamic> message,
+    bool isMine,
+  ) {
     final l10n = AppLocalizations.of(context);
     final deleted = message['deleted_at'] != null;
-    final body = deleted
-        ? l10n.t('messageDeleted')
-        : (message['body'] as String?) ?? '';
-    final time = _formatTime(message['created_at']);
     final replyId = message['reply_to_id']?.toString();
     final target = replyId == null ? null : _replyTargets[replyId];
-    final reactions = _reactionsByMessage[message['id'].toString()] ?? {};
-
+    final mine = _reactionsByMessage[message['id'].toString()] ?? const {};
     final counts = <String, int>{};
-    for (final value in reactions.values) {
+    for (final value in mine.values) {
       counts[value] = (counts[value] ?? 0) + 1;
     }
-
-    return Column(
-      crossAxisAlignment:
-          isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.75,
-          ),
-          decoration: BoxDecoration(
-            color: isMine
-                ? theme.colorScheme.primary
-                : theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(isMine ? 18 : 4),
-              bottomRight: Radius.circular(isMine ? 4 : 18),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (target != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isMine
-                        ? const Color(0x26000000)
-                        : theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    (target['deleted_at'] != null
-                            ? l10n.t('messageDeleted')
-                            : (target['body'] as String?) ?? '')
-                        .split('\n')
-                        .first,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isMine
-                          ? Colors.white70
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              Text(
-                body,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: isMine
-                      ? Colors.white
-                      : theme.colorScheme.onSurface,
-                  fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
-                ),
-              ),
-              if (time.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    time,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isMine
-                          ? Colors.white70
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (counts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: counts.entries.map((entry) {
-                final icon = _reactions[entry.key] ?? Icons.circle_outlined;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () =>
-                        _toggleReaction(message['id'].toString(), entry.key),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, size: 14),
-                          if (entry.value > 1) ...[
-                            const SizedBox(width: 3),
-                            Text(
-                              '${entry.value}',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-      ],
+    return MessageBubble(
+      body: deleted
+          ? l10n.t('messageDeleted')
+          : (message['body'] as String?) ?? '',
+      time: _formatTime(message['created_at']),
+      isMine: isMine,
+      deleted: deleted,
+      replyPreview: target == null
+          ? null
+          : (target['deleted_at'] != null
+              ? l10n.t('messageDeleted')
+              : ((target['body'] as String?) ?? '').split('\n').first),
+      reactions: counts,
+      onLongPress: () => _openMessageActions(message),
+      onReactionTap: (reaction) =>
+          _toggleReaction(message['id'].toString(), reaction),
     );
   }
 
@@ -584,15 +470,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                             children: [
                               if (showDate && created != null)
                                 _dateChip(context, created),
-                              GestureDetector(
-                                onLongPress: () => _openMessageActions(message),
-                                child: Align(
-                                  alignment: isMine
-                                      ? Alignment.centerRight
-                                      : Alignment.centerLeft,
-                                  child: bubble,
-                                ),
-                              ),
+                              bubble,
                             ],
                           );
                         },
