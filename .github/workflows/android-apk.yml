@@ -33,7 +33,7 @@ jobs:
 
       - name: Build release APK
         run: >
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
           --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
@@ -41,5 +41,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: murex-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/
           if-no-files-found: error

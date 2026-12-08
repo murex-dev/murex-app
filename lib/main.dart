@@ -14,9 +14,24 @@ import 'shared/providers/locale_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // No-op when built without --dart-define values; the router then
-  // shows the setup screen instead of crashing.
-  await SupabaseService.initialize();
+  // Startup must never take the app down silently: if a plugin or the
+  // Supabase client throws before the first frame, the app still opens and
+  // shows what went wrong instead of closing instantly. The message also
+  // goes to logcat under the `flutter` tag.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('MuRex error: ${details.exceptionAsString()}');
+  };
+
+  String? startupError;
+  try {
+    // No-op when built without --dart-define values; the router then
+    // shows the setup screen instead of crashing.
+    await SupabaseService.initialize();
+  } catch (error, stack) {
+    startupError = error.toString();
+    debugPrint('MuRex startup: Supabase initialisation failed: $error\n$stack');
+  }
 
   final onboardingDone =
       await SecureStorage.readBool(StorageKeys.onboardingDone);
@@ -41,13 +56,17 @@ Future<void> main() async {
           (ref) => LocaleNotifier(initial: initialLocale),
         ),
       ],
-      child: const MuRexApp(),
+      child: MuRexApp(startupError: startupError),
     ),
   );
 }
 
 class MuRexApp extends ConsumerWidget {
-  const MuRexApp({super.key});
+  const MuRexApp({super.key, this.startupError});
+
+  /// Non-null when something failed during startup. Shown as a banner so a
+  /// crash turns into a readable message on the device.
+  final String? startupError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +79,28 @@ class MuRexApp extends ConsumerWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      builder: (context, child) {
+        final error = startupError;
+        if (error == null) return child ?? const SizedBox.shrink();
+        return Column(
+          children: [
+            Material(
+              color: Colors.red.shade800,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    'Startup error: $error',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: child ?? const SizedBox.shrink()),
+          ],
+        );
+      },
       theme: AppTheme.themeFor(
         brightness: Brightness.light,
         isArabic: isArabic,
