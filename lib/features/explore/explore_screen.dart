@@ -44,9 +44,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Future<List<Map<String, dynamic>>> _loadSuggested() async {
     try {
+      // profile_cards is the public face of every profile: it is the only
+      // thing a private account exposes, so people can still find and follow
       final me = AuthService().currentUser?.id;
       final rows = await SupabaseService.client
-          .from('profiles')
+          .from('profile_cards')
           .select()
           .limit(30);
       final all = (rows as List)
@@ -105,7 +107,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     List<Map<String, dynamic>> posts = [];
     try {
       final userRows = await SupabaseService.client
-          .from('profiles')
+          .from('profile_cards')
           .select()
           .ilike('username', '%$q%')
           .limit(10);

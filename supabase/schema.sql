@@ -46,6 +46,13 @@ create table if not exists public.profiles (
 );
 create unique index if not exists profiles_username_key on public.profiles (lower(username));
 
+-- the part of a profile anyone signed in may see, so a private profile can
+-- still be found and followed: name, username, photo and the private flag.
+-- Everything else on a private profile stays behind profiles_select.
+create or replace view public.profile_cards as
+  select p.id, p.username, p.display_name, p.avatar_path, p.is_private
+    from public.profiles p;
+
 -- usernames nobody may take: they would look like the team or the app itself
 create table if not exists public.reserved_usernames (
   name text primary key
@@ -1089,6 +1096,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
     from public.post_poll_options o
     left join public.post_poll_votes v on v.option_id = o.id
    where o.post_id = p_post
+     -- a poll on a post the caller cannot see must not leak its options or
+     -- vote counts
+     and public.can_view_post(p_post)
    group by o.id, o.label, o.sort_order
    order by o.sort_order;
 $$;

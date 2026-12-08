@@ -78,8 +78,16 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           .select()
           .eq('id', widget.userId)
           .maybeSingle();
-      if (row == null) return null;
-      return Map<String, dynamic>.from(row as Map);
+      if (row != null) return Map<String, dynamic>.from(row as Map);
+      // a private profile has no readable row for a stranger: show its card
+      // (name, username, photo) instead of an empty screen
+      final card = await SupabaseService.client
+          .from('profile_cards')
+          .select()
+          .eq('id', widget.userId)
+          .maybeSingle();
+      if (card == null) return null;
+      return Map<String, dynamic>.from(card as Map);
     } catch (_) {
       return null;
     }
