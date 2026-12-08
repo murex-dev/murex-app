@@ -219,6 +219,13 @@ const Map<String, String> arStrings = {
   'errorNetwork': 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك.',
   'errorProviderNotEnabled': 'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع بعد.',
   'errorUnknown': 'حدث خطأ غير متوقع.',
+  'emailConfirmedNow': 'تم تأكيد إيميلك. أهلاً بيك في MuRex.',
+  'googleContinueInBrowser':
+      'كمّل الدخول بجوجل في المتصفح وارجع للتطبيق.',
+  'verificationSentNeutral':
+      'لو الإيميل ده عنده حساب، هيوصلك إيميل تأكيد.',
+  'errorSignupFailed':
+      'مش قادرين نكمّل التسجيل. جرّب يوزر نيم تاني، أو سجّل دخول لو عندك حساب.',
   'deleteAccountUnavailable': 'حذف الحساب من التطبيق لسه مش متاح. كلّم فريق MuRex وهيمسحه لك.',
   'backendNotReady': 'الخادم الخاص بهذه الميزة ليس جاهزًا بعد.',
   'circleName': 'اسم الدائرة',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/routing/app_router.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
@@ -30,6 +31,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _reload();
     _loadStories();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showConfirmation());
+  }
+
+  /// An email-confirmation link opened the app: say so once, clearly.
+  void _showConfirmation() {
+    if (!mounted) return;
+    final notifier = ref.read(routerNotifierProvider);
+    if (!notifier.emailJustConfirmed) return;
+    notifier.acknowledgeEmailConfirmed();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).t('emailConfirmedNow')),
+      ),
+    );
   }
 
   void _reload() {

@@ -20,6 +20,12 @@ class AuthErrors {
         message.contains('invalid email or password')) {
       return 'errorInvalidCredentials';
     }
+    // a duplicate username is a sign-up failure like any other: telling the
+    // caller "this name is taken" lets anyone enumerate usernames
+    if (message.contains('profiles_username_key') ||
+        message.contains('username_taken')) {
+      return 'errorSignupFailed';
+    }
     if (message.contains('user already registered') ||
         message.contains('already exists') ||
         message.contains('duplicate key')) {

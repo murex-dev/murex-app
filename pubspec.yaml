@@ -28,6 +28,8 @@ dependencies:
   # Images
   cached_network_image: ^3.4.1
   image_picker: ^1.1.2
+  # Deep links: auth emails and the Google flow come back to the app
+  app_links: ^6.4.1
   # Secure local storage (onboarding flag, theme, locale)
   flutter_secure_storage: ^9.2.4
   # Local notifications (used later; kept for the spec's notification plans)
