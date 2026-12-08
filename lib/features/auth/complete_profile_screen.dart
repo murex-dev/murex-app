@@ -125,7 +125,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           );
       return path;
     } catch (_) {
-      return null;
+      // keep the photo that is already there rather than writing null over it
+      return _existingAvatarPath;
     }
   }
 
