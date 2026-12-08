@@ -7,6 +7,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import 'suggested_people.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
@@ -832,6 +833,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               );
             },
           ),
+        // the page ends on purpose: a short closing line, so a short screen
+        // finishes instead of trailing off into bare background
+        Padding(
+          padding: const EdgeInsets.only(top: 26, bottom: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const AppLogo(size: 14, tint: Color(0xFFB6BECD)),
+              const SizedBox(width: 6),
+              Text(
+                _t(context, 'وصلت لآخر الصفحة', 'You have reached the end'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF9AA3B7),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
