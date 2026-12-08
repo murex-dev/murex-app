@@ -47,8 +47,11 @@ class PostCard extends StatelessWidget {
   String get _body => (post['body'] as String?) ?? '';
 
   String? get _imageUrl {
-    final url = (post['image_url'] as String?)?.trim();
-    return (url == null || url.isEmpty) ? null : url;
+    // the schema stores a bucket-relative path (image_path); older rows may
+    // still carry a full URL, so accept both and resolve to something usable
+    final url = postImagePublicUrl(
+        (post['image_path'] ?? post['image_url']) as String?);
+    return (url == null || url.trim().isEmpty) ? null : url.trim();
   }
 
   String _formatDate() {

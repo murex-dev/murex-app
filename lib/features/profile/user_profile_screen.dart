@@ -89,6 +89,38 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     }
   }
 
+  bool _messageBusy = false;
+
+  /// A direct chat is a conversation row, so it has to be created (or
+  /// reopened) before the chat screen can open. The server also decides
+  /// whether this user is allowed to message the other one.
+  Future<void> _openConversation() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    setState(() => _messageBusy = true);
+    try {
+      final id = await SupabaseService.client.rpc(
+        'create_direct_conversation',
+        params: {'p_other': widget.userId},
+      );
+      if (!mounted) return;
+      final conversationId = id?.toString() ?? '';
+      if (conversationId.isNotEmpty) {
+        context.push('/conversation/$conversationId');
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _messageBusy = false);
+    }
+  }
+
   Future<void> _toggleFollow() async {
     final me = AuthService().currentUser?.id;
     if (me == null || _followBusy) return;
@@ -218,7 +250,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => context.push('/messages'),
+                          onPressed: _messageBusy ? null : _openConversation,
                           child: Text(l10n.message),
                         ),
                       ),

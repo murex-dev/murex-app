@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../core/services/supabase_client.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/routing/app_router.dart';
 import '../../shared/providers/theme_mode_provider.dart';
@@ -10,8 +11,8 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/providers/locale_provider.dart';
 
 /// Settings: appearance (system/light/dark), language (EN/AR),
-/// account (log out), about, and a danger zone. Account deletion is
-/// honestly unavailable in v1 — it says so instead of pretending.
+/// account (log out), about, and a danger zone. Account deletion calls the
+/// server function that removes the profile and everything cascading from it.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -42,7 +43,7 @@ class SettingsScreen extends ConsumerWidget {
     if (context.mounted) context.go('/login');
   }
 
-  Future<void> _confirmDeleteAccount(BuildContext context) async {
+  Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -64,9 +65,20 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
     if (confirmed != true || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t('deleteAccountWarning'))),
-    );
+    try {
+      // the server function removes the profile and everything cascading from
+      // it; the auth user itself is removed by the admin flow afterwards
+      await SupabaseService.client.rpc('delete_my_account');
+      await AuthService().signOut();
+      ref.read(routerNotifierProvider).refreshAuth();
+      if (context.mounted) context.go('/login');
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.t('backendNotReady'))),
+        );
+      }
+    }
   }
 
   @override
@@ -174,7 +186,7 @@ class SettingsScreen extends ConsumerWidget {
               l10n.deleteAccount,
               style: TextStyle(color: theme.colorScheme.error),
             ),
-            onTap: () => _confirmDeleteAccount(context),
+            onTap: () => _confirmDeleteAccount(context, ref),
           ),
         ],
       ),
