@@ -21,7 +21,6 @@ const Map<String, String> enStrings = {
   'shareYourProgress': 'Share your progress',
   'like': 'Like',
   'comment': 'Comment',
-  'reply': 'Reply',
   'share': 'Share',
   'save': 'Save',
   'follow': 'Follow',

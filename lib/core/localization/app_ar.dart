@@ -23,7 +23,6 @@ const Map<String, String> arStrings = {
   'shareYourProgress': 'شارك تقدمك',
   'like': 'إعجاب',
   'comment': 'تعليق',
-  'reply': 'رد',
   'share': 'مشاركة',
   'save': 'حفظ',
   'follow': 'متابعة',

@@ -128,11 +128,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           },
         )
         .onPresenceSync((_) {
-          final state = channel.presenceState();
           var others = 0;
-          for (final entries in state.values) {
-            for (final entry in entries) {
-              if (entry['user_id']?.toString() != _myId) others++;
+          for (final single in channel.presenceState()) {
+            for (final presence in single.presences) {
+              if (presence.payload['user_id']?.toString() != _myId) others++;
             }
           }
           if (!mounted) return;
