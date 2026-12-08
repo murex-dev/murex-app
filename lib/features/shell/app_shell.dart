@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/app_logo.dart';
+import 'murex_bottom_bar.dart';
 
 /// Main shell (spec §7): top bar with logo + notifications,
 /// bottom navigation with the five sections, body is the active route.
@@ -15,7 +16,6 @@ class AppShell extends ConsumerWidget {
   static const _routes = [
     '/home',
     '/explore',
-    '/create',
     '/circles',
     '/profile',
   ];
@@ -54,36 +54,13 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex(path),
-        onDestinationSelected: (index) => context.go(_routes[index]),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l10n.home,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.explore_outlined),
-            selectedIcon: const Icon(Icons.explore),
-            label: l10n.explore,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.add_circle_outline),
-            selectedIcon: const Icon(Icons.add_circle),
-            label: l10n.create,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.group_outlined),
-            selectedIcon: const Icon(Icons.group),
-            label: l10n.circles,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outlined),
-            selectedIcon: const Icon(Icons.person),
-            label: l10n.profile,
-          ),
-        ],
+      // the bar floats over the page, so the page clears it itself
+      extendBody: true,
+      bottomNavigationBar: MurexBottomBar(
+        index: _selectedIndex(path),
+        onSelect: (index) => context.go(_routes[index]),
+        onCreate: () => context.push('/create'),
+        labels: [l10n.home, l10n.explore, l10n.circles, l10n.profile],
       ),
     );
   }

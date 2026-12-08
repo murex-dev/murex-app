@@ -33,6 +33,9 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     required String password,
     required String username,
     required String displayName,
+    String? accountType,
+    String? specialty,
+    String? workKind,
   }) async {
     state = const AsyncLoading();
     try {
@@ -41,6 +44,9 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
         password: password,
         username: username,
         displayName: displayName,
+        accountType: accountType,
+        specialty: specialty,
+        workKind: workKind,
       );
       state = const AsyncData(null);
     } catch (e) {

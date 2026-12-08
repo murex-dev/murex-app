@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import 'auth_provider.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/auth_scaffold.dart';
 import '../../shared/widgets/gradient_button.dart';
 
@@ -26,6 +27,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  String _accountType = 'skill';
+  String? _specialty;
+  String? _workKind;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -83,6 +87,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_accountType == 'skill' && _specialty == null ||
+        _accountType == 'business' && _workKind == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).t('chooseRoleFirst')),
+        ),
+      );
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     await ref.read(authControllerProvider.notifier).signUp(
           email: _emailController.text.trim(),
@@ -145,6 +158,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 autofillHints: const [AutofillHints.name],
                 validator: _validateDisplayName,
               ),
+              _AccountTypePicker(
+                type: _accountType,
+                specialty: _specialty,
+                workKind: _workKind,
+                onType: (value) => setState(() {
+                  _accountType = value;
+                  _specialty = null;
+                  _workKind = null;
+                }),
+                onSpecialty: (value) => setState(() => _specialty = value),
+                onWorkKind: (value) => setState(() => _workKind = value),
+              ),
               AuthField(
                 controller: _emailController,
                 label: l10n.email,
@@ -186,6 +211,218 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The distinction the whole network hangs on, asked once and plainly: a
+/// business owner needs work done, a skill owner does it. One tap each, and
+/// the second row only asks the question that branch needs.
+class _AccountTypePicker extends StatelessWidget {
+  const _AccountTypePicker({
+    required this.type,
+    required this.specialty,
+    required this.workKind,
+    required this.onType,
+    required this.onSpecialty,
+    required this.onWorkKind,
+  });
+
+  final String type;
+  final String? specialty;
+  final String? workKind;
+  final ValueChanged<String> onType;
+  final ValueChanged<String> onSpecialty;
+  final ValueChanged<String> onWorkKind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isSkill = type == 'skill';
+    final options = isSkill
+        ? const [
+            ('developer', 'roleDeveloper'),
+            ('designer', 'roleDesigner'),
+            ('marketing', 'roleMarketing'),
+            ('content', 'roleContent'),
+          ]
+        : const [
+            ('company', 'workCompany'),
+            ('project', 'workProject'),
+            ('hiring', 'workHiring'),
+          ];
+    final selected = isSkill ? specialty : workKind;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.t('accountTypeLabel'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF5B6478),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _TypeCard(
+                  icon: Icons.work_outline_rounded,
+                  title: l10n.t('businessOwnerTitle'),
+                  hint: l10n.t('businessOwnerHint'),
+                  selected: !isSkill,
+                  onTap: () => onType('business'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _TypeCard(
+                  icon: Icons.bolt_rounded,
+                  title: l10n.t('skillOwnerTitle'),
+                  hint: l10n.t('skillOwnerHint'),
+                  selected: isSkill,
+                  onTap: () => onType('skill'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in options)
+                _ChoicePill(
+                  label: l10n.t(option.$2),
+                  selected: selected == option.$1,
+                  onTap: () => isSkill
+                      ? onSpecialty(option.$1)
+                      : onWorkKind(option.$1),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeCard extends StatelessWidget {
+  const _TypeCard({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String hint;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.brandViolet.withValues(alpha: 0.08)
+                : const Color(0xFFF4F6FB),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppColors.brandViolet : const Color(0xFFE8EBF3),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon,
+                      size: 18,
+                      color: selected
+                          ? AppColors.brandViolet
+                          : const Color(0xFF6E7891)),
+                  const Spacer(),
+                  if (selected)
+                    const Icon(Icons.check_circle_rounded,
+                        size: 16, color: AppColors.brandViolet),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1B2130),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                hint,
+                style: const TextStyle(
+                    fontSize: 10.5, height: 1.35, color: Color(0xFF6E7891)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.brandViolet : const Color(0xFFF4F6FB),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: selected ? AppColors.brandViolet : const Color(0xFFE8EBF3),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : const Color(0xFF3D465C),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

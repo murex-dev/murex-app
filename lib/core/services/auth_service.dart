@@ -23,11 +23,22 @@ class AuthService {
     required String password,
     required String username,
     required String displayName,
+    String? accountType,
+    String? specialty,
+    String? workKind,
   }) {
+    // the profile row is written by the handle_new_user trigger before the
+    // client has a session, so the account type has to travel in the metadata
     return _client.auth.signUp(
       email: email,
       password: password,
-      data: {'username': username, 'display_name': displayName},
+      data: {
+        'username': username,
+        'display_name': displayName,
+        if (accountType != null) 'account_type': accountType,
+        if (specialty != null) 'specialty': specialty,
+        if (workKind != null) 'work_kind': workKind,
+      },
       // without this the confirmation link lands on the project's default
       // Site URL (an empty page in a browser) instead of the app
       emailRedirectTo: AppConstants.authRedirectSignup,
