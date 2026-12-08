@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../constants/app_constants.dart';
 import '../services/supabase_client.dart';
 
 /// All auth operations go through this class. Screens use
@@ -27,6 +28,9 @@ class AuthService {
       email: email,
       password: password,
       data: {'username': username, 'display_name': displayName},
+      // without this the confirmation link lands on the project's default
+      // Site URL (an empty page in a browser) instead of the app
+      emailRedirectTo: AppConstants.authRedirectSignup,
     );
   }
 
@@ -43,7 +47,10 @@ class AuthService {
   Future<void> signOut() => _client.auth.signOut();
 
   Future<void> sendPasswordReset(String email) {
-    return _client.auth.resetPasswordForEmail(email);
+    return _client.auth.resetPasswordForEmail(
+      email,
+      redirectTo: AppConstants.authRedirectRecovery,
+    );
   }
 
   Future<UserResponse> updatePassword(String newPassword) {
@@ -58,7 +65,11 @@ class AuthService {
   /// in the Supabase project; otherwise it throws and the UI shows a
   /// clear message. The app never depends on Google sign-in (spec §9).
   Future<void> signInWithGoogle() async {
-    await _client.auth.signInWithOAuth(OAuthProvider.google);
+    // Google has to come back into the app, not to a browser page
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: AppConstants.authRedirectUrl,
+    );
   }
 
   /// The signed-in user's `profiles` row, or null when the backend table
@@ -93,13 +104,23 @@ class AuthService {
     String? avatarPath,
   }) async {
     final id = currentUser!.id;
-    await _client.from('profiles').upsert({
-      'id': id,
+    final values = <String, dynamic>{
       'username': username.trim(),
       'display_name': displayName.trim(),
       'bio': bio?.trim(),
       'avatar_path': avatarPath,
       'updated_at': DateTime.now().toIso8601String(),
-    });
+    };
+    // .upsert() is INSERT ... ON CONFLICT DO UPDATE and needs UPDATE on the
+    // whole table; the grants are per column on purpose (is_admin has to stay
+    // out of reach), so update the row and insert only when it is missing.
+    final updated = await _client
+        .from('profiles')
+        .update(values)
+        .eq('id', id)
+        .select('id');
+    if ((updated as List).isEmpty) {
+      await _client.from('profiles').insert({'id': id, ...values});
+    }
   }
 }
