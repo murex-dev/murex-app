@@ -272,6 +272,12 @@ const Map<String, String> arStrings = {
   'emailConfirmedNow': 'تم تأكيد إيميلك. أهلاً بيك في MuRex.',
   'googleContinueInBrowser': 'كمّل الدخول بجوجل في المتصفح وارجع للتطبيق.',
   'verificationSentNeutral': 'لو الإيميل ده عنده حساب، هيوصلك إيميل تأكيد.',
+  'codeEntryTitle': 'أو اكتب الكود الستة أرقام اللي في الإيميل.',
+  'codeField': 'الكود',
+  'verifyCodeButton': 'تأكيد الكود',
+  'codeInvalid': 'الكود غلط أو انتهت صلاحيته. اطلب كود جديد وجرّب تاني.',
+  'resendWait': 'استنى شوية قبل ما تطلب إيميل تاني.',
+  'openVerify': 'أكّد بريدك',
   'errorSignupFailed':
       'مش قادرين نكمّل التسجيل. جرّب يوزر نيم تاني، أو سجّل دخول لو عندك حساب.',
   'deleteAccountUnavailable':

@@ -60,7 +60,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _showError(String key) {
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t(key))),
+      SnackBar(
+        content: Text(l10n.t(key)),
+        // the account exists and the password was right: the only thing
+        // missing is the confirmation, so offer the way to do it
+        action: key == 'errorEmailNotConfirmed'
+            ? SnackBarAction(
+                label: l10n.t('openVerify'),
+                onPressed: () => context.push('/verify-email'),
+              )
+            : null,
+      ),
     );
   }
 

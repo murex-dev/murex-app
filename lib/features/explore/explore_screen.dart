@@ -75,6 +75,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           .from('posts')
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .filter('deleted_at', 'is', null)
           .order('created_at', ascending: false)
           .limit(10);
       return (rows as List)
@@ -158,6 +159,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .ilike('body', '%$q%')
+          .filter('deleted_at', 'is', null)
           .limit(10);
       posts = (postRows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))

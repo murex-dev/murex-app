@@ -99,6 +99,7 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
     final rows = await client
         .from('posts')
         .select('author_id')
+        .filter('deleted_at', 'is', null)
         .gte('created_at', since)
         .limit(200);
     for (final row in rows as List) {

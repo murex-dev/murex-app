@@ -124,6 +124,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           .from('posts')
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .filter('deleted_at', 'is', null)
           .eq('author_id', widget.userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);

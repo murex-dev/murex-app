@@ -277,6 +277,12 @@ const Map<String, String> enStrings = {
   'emailConfirmedNow': 'Your email is confirmed. Welcome to MuRex.',
   'googleContinueInBrowser':
       'Finish signing in with Google in the browser, then come back to the app.',
+  'codeEntryTitle': 'Or type the 6-digit code from the email.',
+  'codeField': 'Code',
+  'verifyCodeButton': 'Confirm code',
+  'codeInvalid': 'That code is wrong or has expired. Ask for a new one.',
+  'resendWait': 'Wait a moment before asking for another email.',
+  'openVerify': 'Confirm email',
   'verificationSentNeutral':
       'If that address has an account, a confirmation email is on its way.',
   'errorSignupFailed':

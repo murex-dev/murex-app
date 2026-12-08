@@ -80,6 +80,28 @@ class AuthService {
     return _client.auth.resend(type: OtpType.signup, email: email);
   }
 
+  /// True when the signed-in address has been confirmed. A project with email
+  /// confirmation switched off auto-confirms at sign-up, so this single check
+  /// covers both settings: no session or an unconfirmed one both mean the
+  /// account still has to prove the address.
+  bool get isEmailConfirmed => currentUser?.emailConfirmedAt != null;
+
+  /// Confirms the address with the 6-digit code from the email. This is the
+  /// path that works when the confirmation link cannot open the app (no
+  /// redirect allowlist entry, mail client opening its own browser, or a
+  /// phone where the custom scheme is not registered). It needs the
+  /// "Confirm signup" template to include {{ .Token }}.
+  Future<AuthResponse> verifyEmailCode({
+    required String email,
+    required String code,
+  }) {
+    return _client.auth.verifyOTP(
+      type: OtpType.signup,
+      email: email,
+      token: code,
+    );
+  }
+
   /// Optional Google sign-in. Works only if the Google provider is enabled
   /// in the Supabase project; otherwise it throws and the UI shows a
   /// clear message. The app never depends on Google sign-in (spec §9).

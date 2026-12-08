@@ -138,6 +138,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           .from('posts')
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .filter('deleted_at', 'is', null)
           .eq('author_id', userId)
           .order('created_at', ascending: false)
           .limit(30);

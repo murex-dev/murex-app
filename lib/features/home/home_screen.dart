@@ -91,6 +91,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .select(
             '*, profiles!posts_author_id_fkey(display_name, username, avatar_path), '
             'post_likes(profiles!post_likes_user_id_fkey(display_name, username, avatar_path))')
+        // a soft-deleted post must not come back through any read path
+        .filter('deleted_at', 'is', null)
         .order('created_at', ascending: false)
         .limit(AppConstants.feedPageSize);
     return (rows as List)

@@ -101,7 +101,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       return;
     }
     final l10n = AppLocalizations.of(context);
-    await ref.read(authControllerProvider.notifier).signUp(
+    final needsVerification =
+        await ref.read(authControllerProvider.notifier).signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
           // the database only stores lowercase usernames, so the app does not
@@ -127,7 +128,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.t('accountCreated'))),
     );
-    if (mounted) context.go('/verify-email');
+    // confirmation off in the project: there is a session already, so the
+    // only thing left is the profile
+    if (mounted) {
+      context.go(needsVerification ? '/verify-email' : '/complete-profile');
+    }
   }
 
   @override
