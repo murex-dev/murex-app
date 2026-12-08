@@ -41,6 +41,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _streakLoaded = false;
 
   List<Map<String, dynamic>> _people = [];
+  String? _myCity;
 
   /// Which activities were recorded on which day, so a day tile can say what
   /// that day actually held instead of being a coloured square.
@@ -172,6 +173,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadPeople() async {
     final userId = AuthService().currentUser?.id;
+    // the section only claims proximity when the profile actually has a city
+    if (userId != null) {
+      try {
+        final me = await SupabaseService.client
+            .from('profiles')
+            .select('*')
+            .eq('id', userId)
+            .maybeSingle();
+        if (mounted) {
+          setState(() {
+            final city = me?['city']?.toString().trim();
+            _myCity = (city == null || city.isEmpty) ? null : city;
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _myCity = null);
+      }
+    }
     try {
       final rows = await SupabaseService.client
           .from('profiles')
@@ -404,7 +423,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   _buildPost(visible[i]),
                   if (i == 1 && _people.isNotEmpty) ...[
                     _SectionHeader(
-                      title: l10n.t('peopleNearby'),
+                      title: _myCity == null
+                          ? l10n.t('suggestedDevelopers')
+                          : l10n.t('peopleNearby'),
                       onSeeAll: () => context.push('/explore'),
                     ),
                     _PeopleRow(

@@ -26,6 +26,8 @@ class AuthService {
     String? accountType,
     String? specialty,
     String? workKind,
+    String? country,
+    String? city,
   }) {
     // the profile row is written by the handle_new_user trigger before the
     // client has a session, so the account type has to travel in the metadata
@@ -38,6 +40,8 @@ class AuthService {
         if (accountType != null) 'account_type': accountType,
         if (specialty != null) 'specialty': specialty,
         if (workKind != null) 'work_kind': workKind,
+        if (country != null) 'country': country,
+        if (city != null) 'city': city,
       },
       // without this the confirmation link lands on the project's default
       // Site URL (an empty page in a browser) instead of the app

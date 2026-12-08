@@ -6,6 +6,7 @@ import '../../core/localization/app_localizations.dart';
 import 'auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/auth_scaffold.dart';
+import 'location_fields.dart';
 import '../../shared/widgets/gradient_button.dart';
 
 /// Sign-up screen (spec §9): username, display name, email, password,
@@ -28,6 +29,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   String _accountType = 'skill';
+  String? _country;
+  String? _city;
   String? _specialty;
   String? _workKind;
   bool _obscurePassword = true;
@@ -177,6 +180,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 onSpecialty: (value) => setState(() => _specialty = value),
                 onWorkKind: (value) => setState(() => _workKind = value),
               ),
+              LocationFields(
+                country: _country,
+                city: _city,
+                onCountry: (value) => setState(() => _country = value),
+                onCity: (value) => setState(() => _city = value),
+              ),
+              const SizedBox(height: 12),
               AuthField(
                 controller: _emailController,
                 label: l10n.email,
