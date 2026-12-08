@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets/feature_page.dart';
@@ -105,6 +106,7 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
         .toList();
 
     return FeaturePage(
+      onBack: () => context.pop(),
       kicker: tr(context, 'التحديات', 'Challenges'),
       title: tr(context, 'تحدي واحد كل مرة', 'One challenge at a time'),
       subtitle: tr(

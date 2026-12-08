@@ -97,6 +97,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final nothing = !empty && !_searching && _people.isEmpty && _posts.isEmpty;
 
     return FeaturePage(
+      onBack: () => context.pop(),
       kicker: tr(context, 'البحث', 'Search'),
       title: tr(context, 'دوّر في الشبكة', 'Search the network'),
       subtitle: tr(

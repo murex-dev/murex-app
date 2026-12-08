@@ -350,8 +350,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: Row(
                 children: [
                   _CoverAction(
-                    icon: Icons.share_outlined,
-                    onTap: () {},
+                    icon: Icons.settings_outlined,
+                    onTap: () => context.push('/settings'),
                   ),
                 ],
               ),

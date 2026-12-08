@@ -392,6 +392,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // clear the bottom navigation
               padding: const EdgeInsets.only(bottom: 150),
               children: [
+                _SearchEntry(onTap: () => context.push('/search')),
                 _HomeStrip(
                   streak: _streak,
                   best: _bestStreak,
@@ -486,6 +487,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 /// Home opens on one thin line, not a card: who you are, where the streak
 /// stands, and today's mission, all in the strip that opens the check-in.
+/// The door into search, above the feed: the network is the product, so the
+/// way to find a person or a skill sits where it is seen, not behind a tab.
+class _SearchEntry extends StatelessWidget {
+  const _SearchEntry({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE3E7F2)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search_rounded,
+                  size: 18, color: Color(0xFF8A93A8)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.t('searchHint'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF8A93A8)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeStrip extends StatelessWidget {
   const _HomeStrip({
     required this.streak,

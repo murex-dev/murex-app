@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets/feature_page.dart';
@@ -77,6 +78,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     final locked = _all.where((a) => !_earned.contains(a['id'])).toList();
 
     return FeaturePage(
+      onBack: () => context.pop(),
       kicker: tr(context, 'الإنجازات', 'Achievements'),
       title: tr(context, 'اللي خدته واللي فاضل', 'Earned, and what is left'),
       subtitle: tr(

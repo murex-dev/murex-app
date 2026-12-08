@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets/feature_page.dart';
@@ -76,6 +77,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     }
 
     return FeaturePage(
+      onBack: () => context.pop(),
       kicker: tr(context, 'التايم لاين', 'Timeline'),
       title: tr(context, 'سجلك', 'Your record'),
       subtitle: tr(

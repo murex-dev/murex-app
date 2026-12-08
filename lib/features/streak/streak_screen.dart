@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets/feature_page.dart';
@@ -96,6 +97,7 @@ class _StreakScreenState extends State<StreakScreen> {
     final hoursLeft = 24 - now.hour;
 
     return FeaturePage(
+      onBack: () => context.pop(),
       kicker: tr(context, 'الستريك', 'Streak'),
       title: tr(context, 'كل يوم بتكمّل فيه', 'Every day you keep going'),
       subtitle: tr(
