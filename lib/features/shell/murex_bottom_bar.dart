@@ -3,121 +3,161 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_logo.dart';
 
-/// The app's own bottom bar.
+/// The floating bar: one white surface whose top edge is cut with a concave
+/// notch, and the mark nested in that notch so the bar wraps it instead of
+/// sitting a circle on top of a rectangle.
 ///
-/// The MuRex mark is the middle item and it *is* home, so the plain home tab is
-/// gone. Chat, explore, the mark, circles and profile fill the five slots, the
-/// indicator travels between the four tabs, and creating a post is a floating
-/// button above the bar instead of a tab.
+/// Icon-only items, two either side of the mark, and the selected state is a
+/// dot under the icon rather than a coloured pill.
 class MurexBottomBar extends StatelessWidget {
   const MurexBottomBar({
     super.key,
     required this.index,
     required this.onSelect,
-    required this.labels,
   });
 
   /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
   final int index;
   final ValueChanged<int> onSelect;
-  final List<String> labels;
 
-  static const _icons = [
-    (Icons.forum_outlined, Icons.forum_rounded),
-    (Icons.explore_outlined, Icons.explore_rounded),
-    (Icons.home_outlined, Icons.home_rounded),
-    (Icons.group_outlined, Icons.group_rounded),
-    (Icons.person_outline_rounded, Icons.person_rounded),
-  ];
+  static const _barHeight = 62.0;
+  static const _notchRadius = 34.0;
+  static const _markSize = 56.0;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? const Color(0xFF171C2C) : Colors.white;
+    final line = isDark ? const Color(0xFF2A3147) : const Color(0xFFE9EDFB);
+    final iconColor = isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
+    final activeColor = AppColors.brandViolet;
+
+    const items = <(IconData, IconData)>[
+      (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+      (Icons.explore_outlined, Icons.explore_rounded),
+      (Icons.group_outlined, Icons.group_rounded),
+      (Icons.person_outline_rounded, Icons.person_rounded),
+    ];
+
+    return Padding(
+      // the bar floats: a margin under it and on both sides
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: SizedBox(
-        height: 72,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Container(
-                height: 62,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1B2130).withValues(alpha: 0.10),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+      height: _barHeight + 30,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SizedBox(
+              height: _barHeight,
+              child: CustomPaint(
+                painter: _NotchedBarPainter(
+                  surface: surface,
+                  border: line,
+                  notchRadius: _notchRadius,
+                  radius: 26,
+                ),
+                child: Row(
+                  children: [
+                    _Item(
+                      icon: items[0].$1,
+                      activeIcon: items[0].$2,
+                      selected: index == 0,
+                      color: iconColor,
+                      activeColor: activeColor,
+                      onTap: () => onSelect(0),
+                    ),
+                    _Item(
+                      icon: items[1].$1,
+                      activeIcon: items[1].$2,
+                      selected: index == 1,
+                      color: iconColor,
+                      activeColor: activeColor,
+                      onTap: () => onSelect(1),
+                    ),
+                    // the notch, and the room the mark needs inside it
+                    SizedBox(width: _notchRadius * 2),
+                    _Item(
+                      icon: items[2].$1,
+                      activeIcon: items[2].$2,
+                      selected: index == 3,
+                      color: iconColor,
+                      activeColor: activeColor,
+                      onTap: () => onSelect(3),
+                    ),
+                    _Item(
+                      icon: items[3].$1,
+                      activeIcon: items[3].$2,
+                      selected: index == 4,
+                      color: iconColor,
+                      activeColor: activeColor,
+                      onTap: () => onSelect(4),
                     ),
                   ],
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final slot = constraints.maxWidth / 5;
-                    return Stack(
-                      children: [
-                        // the mark is home, so it carries its own state and the
-                        // travelling pill only serves the four tabs
-                        if (index != 2)
-                          AnimatedPositionedDirectional(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                            start: index * slot,
-                            top: 7,
-                            child: Container(
-                              width: slot,
-                              height: 48,
-                              alignment: Alignment.center,
-                              child: Container(
-                                width: slot * 0.62,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: AppColors.brandViolet
-                                      .withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < 2; i++)
-                              _BarItem(
-                                width: slot,
-                                label: labels[i],
-                                icon: _icons[i].$1,
-                                activeIcon: _icons[i].$2,
-                                active: index == i,
-                                onTap: () => onSelect(i),
-                              ),
-                            SizedBox(
-                              width: slot,
-                              child: Center(
-                                child: _HomeMark(
-                                  active: index == 2,
-                                  onTap: () => onSelect(2),
-                                ),
-                              ),
-                            ),
-                            for (var i = 3; i < 5; i++)
-                              _BarItem(
-                                width: slot,
-                                label: labels[i],
-                                icon: _icons[i].$1,
-                                activeIcon: _icons[i].$2,
-                                active: index == i,
-                                onTap: () => onSelect(i),
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
+              ),
+            ),
+          ),
+          // the mark, nested in the notch, half above the bar
+          Positioned(
+            bottom: _barHeight - _markSize / 2 - 6,
+            child: _HomeMark(
+              size: _markSize,
+              selected: index == 2,
+              onTap: () => onSelect(2),
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+}
+
+class _Item extends StatelessWidget {
+  const _Item({
+    required this.icon,
+    required this.activeIcon,
+    required this.selected,
+    required this.color,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final bool selected;
+  final Color color;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkResponse(
+        onTap: onTap,
+        radius: 26,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              selected ? activeIcon : icon,
+              size: 23,
+              color: selected ? activeColor : color,
+            ),
+            const SizedBox(height: 5),
+            // the selection is a dot, not a pill
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              width: selected ? 5 : 0,
+              height: 5,
+              decoration: BoxDecoration(
+                color: activeColor,
+                shape: BoxShape.circle,
               ),
             ),
           ],
@@ -127,114 +167,117 @@ class MurexBottomBar extends StatelessWidget {
   }
 }
 
-/// Home, worn as the mark: raised out of the bar, and filled when it is the
-/// page you are on.
+/// The mark, sitting in the notch. Filled when home is the current page.
 class _HomeMark extends StatelessWidget {
-  const _HomeMark({required this.active, required this.onTap});
+  const _HomeMark({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+  });
 
-  final bool active;
+  final double size;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Transform.translate(
-      offset: const Offset(0, -14),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            width: active ? 54 : 50,
-            height: active ? 54 : 50,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: AppColors.brandGradient,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandViolet
-                      .withValues(alpha: active ? 0.42 : 0.28),
-                  blurRadius: active ? 20 : 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Container(
-                width: active ? 36 : 34,
-                height: active ? 36 : 34,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(child: AppLogo(size: active ? 23 : 21)),
+    return Material(
+      color: Colors.transparent,
+      child: InkResponse(
+        onTap: onTap,
+        radius: size * 0.7,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: selected ? AppColors.brandGradient : null,
+            color: selected ? null : Colors.white,
+            border: selected
+                ? null
+                : Border.all(color: const Color(0xFFE9EDFB), width: 1.2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1F1B2130),
+                blurRadius: 16,
+                offset: Offset(0, 6),
               ),
-            ),
+            ],
           ),
+          // his mark, knocked out to white when it sits on the brand fill
+          child: selected
+              ? ColorFiltered(
+                  colorFilter:
+                      const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                  child: AppLogo(size: size * 0.52),
+                )
+              : AppLogo(size: size * 0.52),
         ),
       ),
     );
   }
 }
 
-class _BarItem extends StatelessWidget {
-  const _BarItem({
-    required this.width,
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-    required this.active,
-    required this.onTap,
+/// Rounded bar with a concave bite in the middle of its top edge.
+class _NotchedBarPainter extends CustomPainter {
+  const _NotchedBarPainter({
+    required this.surface,
+    required this.border,
+    required this.notchRadius,
+    required this.radius,
   });
 
-  final double width;
-  final String label;
-  final IconData icon;
-  final IconData activeIcon;
-  final bool active;
-  final VoidCallback onTap;
+  final Color surface;
+  final Color border;
+  final double notchRadius;
+  final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: active ? 1.08 : 1,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  active ? activeIcon : icon,
-                  size: 21,
-                  color:
-                      active ? AppColors.brandViolet : const Color(0xFF8A93A8),
-                ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                style:
-                    (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                        .copyWith(
-                  fontSize: 9.5,
-                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color:
-                      active ? AppColors.brandViolet : const Color(0xFF9AA3B7),
-                ),
-                child: Text(label),
-              ),
-            ],
-          ),
-        ),
-      ),
+  void paint(Canvas canvas, Size size) {
+    final path = _path(size);
+    // soft float
+    canvas.drawShadow(path, const Color(0x3310162B), 12, true);
+    canvas.drawPath(path, Paint()..color = surface);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
     );
   }
+
+  Path _path(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w / 2;
+    final r = radius;
+    final path = Path()
+      ..moveTo(r, 0)
+      ..lineTo(cx - notchRadius, 0)
+      // the notch dips into the bar and comes back up
+      ..arcToPoint(
+        Offset(cx + notchRadius, 0),
+        radius: Radius.circular(notchRadius),
+        clockwise: false,
+      )
+      ..lineTo(w - r, 0)
+      ..arcToPoint(Offset(w, r), radius: Radius.circular(r))
+      ..lineTo(w, h - r)
+      ..arcToPoint(Offset(w - r, h), radius: Radius.circular(r))
+      ..lineTo(r, h)
+      ..arcToPoint(Offset(0, h - r), radius: Radius.circular(r))
+      ..lineTo(0, r)
+      ..arcToPoint(Offset(r, 0), radius: Radius.circular(r))
+      ..close();
+    return path;
+  }
+
+  @override
+  bool shouldRepaint(_NotchedBarPainter old) =>
+      old.surface != surface ||
+      old.border != border ||
+      old.notchRadius != notchRadius ||
+      old.radius != radius;
 }

@@ -160,10 +160,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         : <String>[];
     final followed = _followedHere.contains(id);
     final label = displayName.isNotEmpty ? displayName : username;
+    final years = int.tryParse('${user['years_experience'] ?? ''}');
+    final works = int.tryParse('${user['works_count'] ?? ''}') ?? 0;
+    // the card says the years and the work in plain words, and the skills
+    // appear once: in the reason when the reason is about skills, and only
+    // as chips when it is not.
+    final meta = <String>[
+      if (years != null && years > 0)
+        years == 1 ? 'سنة خبرة' : (years == 2 ? 'سنتين خبرة' : '$years سنين خبرة'),
+      if (works > 0)
+        works == 1 ? 'مشروع واحد' : (works == 2 ? 'مشروعين' : '$works مشاريع'),
+    ];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -175,8 +186,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 42,
+                height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: avatarColorFor(id),
@@ -230,8 +241,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       Text('@$username',
                           textDirection: TextDirection.ltr,
                           textAlign: TextAlign.start,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 11.5, color: Color(0xFF8A93A8))),
+                              fontSize: 11, color: Color(0xFF8A93A8))),
                   ],
                 ),
               ),
@@ -262,36 +275,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             ],
           ),
-          if (skills.isNotEmpty || learning.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final skill in skills)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.lightTint,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: AppColors.lightTintBorder),
-                    ),
-                    child: Text(skill,
-                        style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF5B6478))),
-                  ),
-                if (skills.isEmpty && learning.isNotEmpty)
-                  Text('بيتعلم $learning',
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF5B6478))),
-              ],
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              meta.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.rtl,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
             ),
           ],
           if (reason.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 const Icon(Icons.auto_awesome,
@@ -305,6 +300,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           fontSize: 11, color: AppColors.brandViolet)),
                 ),
               ],
+            ),
+          ] else if (skills.isNotEmpty || learning.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              skills.isNotEmpty ? skills.join(' · ') : 'بيتعلم $learning',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF5B6478)),
             ),
           ],
         ],

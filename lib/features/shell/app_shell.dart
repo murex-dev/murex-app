@@ -78,13 +78,6 @@ class AppShell extends ConsumerWidget {
             context.go(_routes[index]);
           }
         },
-        labels: [
-          l10n.messages,
-          l10n.explore,
-          l10n.home,
-          l10n.circles,
-          l10n.profile,
-        ],
       ),
     );
   }

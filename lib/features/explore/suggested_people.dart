@@ -128,6 +128,27 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
       .select('*')
       .limit(60);
 
+  // how much each person has actually shipped, so the card can say it
+  final works = <String, int>{};
+  try {
+    final ids = (rows as List)
+        .map((row) => (row as Map)['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (ids.isNotEmpty) {
+      final projectRows = await client
+          .from('projects')
+          .select('owner_id')
+          .inFilter('owner_id', ids)
+          .limit(500);
+      for (final row in projectRows as List) {
+        final owner = (row as Map)['owner_id']?.toString() ?? '';
+        if (owner.isEmpty) continue;
+        works[owner] = (works[owner] ?? 0) + 1;
+      }
+    }
+  } catch (_) {}
+
   final people = <Map<String, dynamic>>[];
   for (final row in rows as List) {
     final person = Map<String, dynamic>.from(row as Map);
@@ -171,6 +192,7 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
       'shared_skills': shared,
       'score': score,
       'reason': reason,
+      'works_count': works[id] ?? 0,
     });
   }
 
