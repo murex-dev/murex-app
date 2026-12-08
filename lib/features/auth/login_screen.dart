@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/providers/locale_provider.dart';
+import '../../shared/widgets/app_logo.dart';
 import 'auth_provider.dart';
 
 /// Login screen (spec §9): email + password, plus optional Google sign-in.
-/// AppLogo lives in lib/widgets/app_logo.dart (built by another agent), so
-/// this screen builds its own small inline logo instead of importing it.
+/// Shows the approved mark (AppLogo) and a language switch, because the user
+/// must be able to read this screen before they have an account.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -96,27 +98,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 24),
-                // Inline logo (AppLogo is built separately; do not import it).
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text(
-                      'MR',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                      ),
+                // Language switch before login: settings are behind the
+                // login, so the switch has to be here too.
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final current =
+                          Localizations.localeOf(context).languageCode;
+                      ref.read(localeProvider.notifier).setLocale(
+                            Locale(current == 'ar' ? 'en' : 'ar'),
+                          );
+                    },
+                    icon: const Icon(Icons.language, size: 18),
+                    label: Text(
+                      Localizations.localeOf(context).languageCode == 'ar'
+                          ? 'English'
+                          : 'العربية',
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                // The approved mark only; the app name is drawn below it.
+                const Center(child: AppLogo(size: 88)),
                 const SizedBox(height: 16),
                 Text(
                   'MuRex',
