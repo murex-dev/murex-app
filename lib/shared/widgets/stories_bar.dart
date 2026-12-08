@@ -2,10 +2,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
+import 'shimmer.dart';
 
-/// Horizontal stories strip (spec §10/§11). Shows only real stories from
-/// the backend — when [stories] is empty, only the "Your Story" tile shows.
+/// The stories strip: my own story first, then everyone else's, each one
+/// wrapped in the brand ring so the row reads as something to tap.
 class StoriesBar extends StatelessWidget {
   const StoriesBar({
     super.key,
@@ -22,12 +24,13 @@ class StoriesBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return SizedBox(
-      height: 96,
+      height: 104,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         itemCount: stories.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -35,34 +38,33 @@ class StoriesBar extends StatelessWidget {
               label: l10n.yourStory,
               onTap: onAddStory,
               child: Stack(
+                clipBehavior: Clip.none,
                 children: [
                   CircleAvatar(
-                    radius: 28,
-                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    backgroundColor: isDark
+                        ? AppColors.darkChipTint
+                        : AppColors.lightChipTint,
                     child: Icon(
                       Icons.person_outline,
-                      color: theme.colorScheme.onSecondaryContainer,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   Positioned(
-                    right: 0,
-                    bottom: 0,
+                    right: -2,
+                    bottom: -2,
                     child: Container(
-                      width: 20,
-                      height: 20,
+                      width: 22,
+                      height: 22,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
+                        gradient: AppColors.brandGradient,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: theme.scaffoldBackgroundColor,
                           width: 2,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.add,
-                        size: 14,
-                        color: Colors.white,
-                      ),
+                      child:
+                          const Icon(Icons.add, size: 14, color: Colors.white),
                     ),
                   ),
                 ],
@@ -75,10 +77,10 @@ class StoriesBar extends StatelessWidget {
           final profileMap = profile is Map
               ? Map<String, dynamic>.from(profile)
               : <String, dynamic>{};
-          final username =
-              (profileMap['username'] as String?)?.trim() ?? '';
+          final username = (profileMap['username'] as String?)?.trim() ?? '';
           final avatarUrl =
-              (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ?? '';
+              (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ??
+                  '';
           final storyId = story['id']?.toString() ?? '';
 
           return _StoryTile(
@@ -86,29 +88,23 @@ class StoriesBar extends StatelessWidget {
             onTap: () {
               if (storyId.isNotEmpty) onViewStory(storyId);
             },
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: theme.colorScheme.primary,
-                  width: 2,
-                ),
-              ),
+            child: GradientRing(
+              size: 62,
+              thickness: 2.5,
               child: CircleAvatar(
-                radius: 26,
-                backgroundColor: theme.colorScheme.secondaryContainer,
+                backgroundColor:
+                    isDark ? AppColors.darkChipTint : AppColors.lightChipTint,
                 backgroundImage: avatarUrl.isNotEmpty
                     ? CachedNetworkImageProvider(avatarUrl)
                     : null,
                 child: avatarUrl.isEmpty
                     ? Text(
-                        username.isNotEmpty
-                            ? username[0].toUpperCase()
-                            : '?',
+                        username.isNotEmpty ? username[0].toUpperCase() : '?',
                         style: TextStyle(
-                          color: theme.colorScheme.onSecondaryContainer,
-                          fontWeight: FontWeight.bold,
+                          color: isDark
+                              ? AppColors.darkPrimaryText
+                              : AppColors.lightPrimaryText,
+                          fontWeight: FontWeight.w700,
                         ),
                       )
                     : null,
@@ -124,33 +120,38 @@ class StoriesBar extends StatelessWidget {
 class _StoryTile extends StatelessWidget {
   const _StoryTile({
     required this.label,
-    required this.child,
     required this.onTap,
+    required this.child,
   });
 
   final String label;
-  final Widget child;
   final VoidCallback onTap;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            child,
-            const SizedBox(height: 4),
+            SizedBox(width: 62, height: 62, child: Center(child: child)),
+            const SizedBox(height: 6),
             SizedBox(
-              width: 64,
+              width: 68,
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],

@@ -25,6 +25,7 @@ const Map<String, String> arStrings = {
   'comment': 'تعليق',
   'share': 'مشاركة',
   'save': 'حفظ',
+  'likedBy': 'أعجبهم',
   'follow': 'متابعة',
   'following': 'أتابعه',
   'followers': 'المتابعون',

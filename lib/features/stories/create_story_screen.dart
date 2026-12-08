@@ -9,6 +9,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Create a story (spec §11): photo + text + optional project link.
 /// Stories expire after 24 hours (expires_at = now + 24h).
@@ -51,8 +52,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     String? imagePath;
     if (_image != null) {
       try {
-        final path =
-            '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final path = '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
         await SupabaseService.client.storage
             .from(AppConstants.storiesBucket)
             .upload(path, File(_image!.path));
@@ -139,11 +139,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                 keyboardType: TextInputType.url,
               ),
               const Spacer(),
-              FilledButton(
+              GradientButton(
                 onPressed: _publishing ? null : _publish,
-                child: _publishing
-                    ? Text(l10n.t('publishing'))
-                    : Text(l10n.t('publish')),
+                busy: _publishing,
+                child: Text(l10n.t('publish')),
               ),
             ],
           ),

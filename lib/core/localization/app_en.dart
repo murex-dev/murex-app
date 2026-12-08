@@ -23,6 +23,7 @@ const Map<String, String> enStrings = {
   'comment': 'Comment',
   'share': 'Share',
   'save': 'Save',
+  'likedBy': 'Liked by',
   'follow': 'Follow',
   'following': 'Following',
   'followers': 'Followers',

@@ -26,12 +26,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<List<Map<String, dynamic>>>? _postsFuture;
   List<Map<String, dynamic>> _stories = [];
   final Set<String> _likedIds = {};
+  final Set<String> _followingIds = {};
 
   @override
   void initState() {
     super.initState();
     _reload();
     _loadStories();
+    _loadFollowing();
     feedRefresh.addListener(_reload);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showConfirmation());
   }
@@ -64,7 +66,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<List<Map<String, dynamic>>> _loadPosts() async {
     final rows = await SupabaseService.client
         .from('posts')
-        .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+        .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path), '
+            'post_likes(profiles!post_likes_user_id_fkey(display_name, username, avatar_path))')
         .order('created_at', ascending: false)
         .limit(AppConstants.feedPageSize);
     return (rows as List)
@@ -88,6 +91,69 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (_) {
       // Stories failing must not break the feed.
       if (mounted) setState(() => _stories = []);
+    }
+  }
+
+  Future<void> _loadFollowing() async {
+    final userId = AuthService().currentUser?.id;
+    if (userId == null) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', userId);
+      if (!mounted) return;
+      setState(() {
+        _followingIds
+          ..clear()
+          ..addAll((rows as List)
+              .map((r) => (r as Map)['following_id']?.toString() ?? '')
+              .where((id) => id.isNotEmpty));
+      });
+    } catch (_) {
+      // Follow state failing must not break the feed.
+    }
+  }
+
+  Future<void> _toggleFollow(Map<String, dynamic> post) async {
+    final authorId = post['author_id']?.toString();
+    final userId = AuthService().currentUser?.id;
+    if (authorId == null || userId == null || authorId == userId) return;
+    final following = _followingIds.contains(authorId);
+    setState(() {
+      if (following) {
+        _followingIds.remove(authorId);
+      } else {
+        _followingIds.add(authorId);
+      }
+    });
+    try {
+      if (following) {
+        await SupabaseService.client
+            .from('follows')
+            .delete()
+            .eq('follower_id', userId)
+            .eq('following_id', authorId);
+      } else {
+        await SupabaseService.client.from('follows').insert({
+          'follower_id': userId,
+          'following_id': authorId,
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (following) {
+          _followingIds.add(authorId);
+        } else {
+          _followingIds.remove(authorId);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).t('backendNotReady')),
+        ),
+      );
     }
   }
 
@@ -189,7 +255,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           child: ListView.separated(
             itemCount: posts.length + 1,
-            separatorBuilder: (context, index) => const Divider(height: 1),
+            separatorBuilder: (context, index) => const SizedBox.shrink(),
             itemBuilder: (context, index) {
               if (index == 0) {
                 return StoriesBar(
@@ -201,9 +267,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               final post = posts[index - 1];
               final postId = post['id']?.toString() ?? '';
               final liked = _likedIds.contains(postId);
+              final authorId = post['author_id']?.toString() ?? '';
+              final myId = AuthService().currentUser?.id ?? '';
+              final isOwn = authorId.isNotEmpty && authorId == myId;
+              final likers = <Map<String, dynamic>>[];
+              final rawLikes = post['post_likes'];
+              if (rawLikes is List) {
+                for (final row in rawLikes) {
+                  if (row is Map && row['profiles'] is Map) {
+                    likers.add(Map<String, dynamic>.from(row['profiles'] as Map));
+                  }
+                }
+              }
               return PostCard(
                 post: post,
                 isLiked: liked,
+                likedBy: likers,
+                showFollow: !isOwn && authorId.isNotEmpty,
+                isFollowing: _followingIds.contains(authorId),
+                onFollow: () => _toggleFollow(post),
                 likeCount: _count(post, 'like_count') + (liked ? 1 : 0),
                 commentCount: _count(post, 'comment_count'),
                 onTap: () {

@@ -7,6 +7,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/providers/locale_provider.dart';
 import '../../shared/widgets/app_logo.dart';
 import 'auth_provider.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Login screen (spec §9): email + password, plus optional Google sign-in.
 /// Shows the approved mark (AppLogo) and a language switch, because the user
@@ -207,15 +208,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                FilledButton(
+                GradientButton(
                   onPressed: isLoading ? null : _submit,
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.login),
+                  busy: isLoading,
+                  child: Text(l10n.login),
                 ),
                 const SizedBox(height: 24),
                 Row(
@@ -242,8 +238,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 24),
                 Center(
                   child: TextButton(
-                    onPressed:
-                        isLoading ? null : () => context.push('/signup'),
+                    onPressed: isLoading ? null : () => context.push('/signup'),
                     child: Text(l10n.t('dontHaveAccount')),
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/message_bubble.dart';
 
@@ -19,8 +20,7 @@ class ConversationScreen extends ConsumerStatefulWidget {
   final String conversationId;
 
   @override
-  ConsumerState<ConversationScreen> createState() =>
-      _ConversationScreenState();
+  ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
 
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
@@ -120,15 +120,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           },
         )
         .onPresenceSync((_) {
-          var others = 0;
-          for (final single in channel.presenceState()) {
-            for (final presence in single.presences) {
-              if (presence.payload['user_id']?.toString() != _myId) others++;
-            }
-          }
-          if (!mounted) return;
-          setState(() => _othersOnline = others);
-        });
+      var others = 0;
+      for (final single in channel.presenceState()) {
+        for (final presence in single.presences) {
+          if (presence.payload['user_id']?.toString() != _myId) others++;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _othersOnline = others);
+    });
     _channel = channel;
     channel.subscribe((status, error) async {
       if (status == RealtimeSubscribeStatus.subscribed && _myId.isNotEmpty) {
@@ -174,10 +174,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
 
-      final ids = messages
-          .map((m) => m['id']?.toString())
-          .whereType<String>()
-          .toList();
+      final ids =
+          messages.map((m) => m['id']?.toString()).whereType<String>().toList();
 
       final replyIds = messages
           .map((m) => m['reply_to_id']?.toString())
@@ -206,7 +204,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         for (final row in rows as List) {
           final map = Map<String, dynamic>.from(row as Map);
           final messageId = map['message_id'].toString();
-          reactions.putIfAbsent(messageId, () => {})[map['user_id'].toString()] =
+          reactions.putIfAbsent(
+                  messageId, () => {})[map['user_id'].toString()] =
               map['reaction'].toString();
         }
       }
@@ -321,7 +320,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: MessageBubble.reactionIcons.entries.map((entry) {
@@ -451,13 +451,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                           final message = _messages[index];
                           final isMine =
                               message['sender_id']?.toString() == _myId;
-                          final created =
-                              DateTime.tryParse(message['created_at']?.toString() ?? '')
-                                  ?.toLocal();
+                          final created = DateTime.tryParse(
+                                  message['created_at']?.toString() ?? '')
+                              ?.toLocal();
                           var showDate = index == 0;
                           if (!showDate && created != null) {
                             final previous = DateTime.tryParse(
-                              _messages[index - 1]['created_at']?.toString() ?? '',
+                              _messages[index - 1]['created_at']?.toString() ??
+                                  '',
                             )?.toLocal();
                             showDate = previous == null ||
                                 previous.year != created.year ||
@@ -523,21 +524,55 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                       maxLines: 5,
                       decoration: InputDecoration(
                         hintText: l10n.t('typeMessage'),
+                        filled: true,
+                        fillColor: theme.colorScheme.surfaceContainerHighest,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide:
+                              BorderSide(color: theme.colorScheme.outline),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide:
+                              BorderSide(color: theme.colorScheme.outline),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: const BorderSide(
+                              color: AppColors.brandBlue, width: 1.4),
+                        ),
                       ),
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send),
-                    onPressed: _sending ? null : _send,
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: AppColors.brandGradient,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.brandViolet.withValues(alpha: 0.28),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        )
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: _sending
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.send_rounded),
+                      color: Colors.white,
+                      onPressed: _sending ? null : _send,
+                    ),
                   ),
                 ],
               ),

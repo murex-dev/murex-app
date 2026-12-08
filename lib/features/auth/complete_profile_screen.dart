@@ -13,6 +13,8 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/utils/storage_urls.dart';
 import 'auth_provider.dart';
+import '../../shared/widgets/shimmer.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Complete-profile screen (spec §9): username, display name, optional bio
 /// and avatar. Prefills from the existing `profiles` row when there is one.
@@ -24,8 +26,7 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
       _CompleteProfileScreenState();
 }
 
-class _CompleteProfileScreenState
-    extends ConsumerState<CompleteProfileScreen> {
+class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   static final _usernamePattern = RegExp(r'^[a-zA-Z0-9_]{3,30}$');
 
   final _formKey = GlobalKey<FormState>();
@@ -179,8 +180,7 @@ class _CompleteProfileScreenState
     ImageProvider? avatarImage;
     if (_avatarFile != null) {
       avatarImage = FileImage(File(_avatarFile!.path));
-    } else if (_existingAvatarUrl != null &&
-        _existingAvatarUrl!.isNotEmpty) {
+    } else if (_existingAvatarUrl != null && _existingAvatarUrl!.isNotEmpty) {
       avatarImage = NetworkImage(_existingAvatarUrl!);
     }
 
@@ -190,105 +190,105 @@ class _CompleteProfileScreenState
         child: loadingProfile
             ? const Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                Center(
-                  child: Stack(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      CircleAvatar(
-                        radius: 48,
-                        backgroundImage: avatarImage,
-                        child: avatarImage == null
-                            ? const Icon(Icons.person, size: 48)
-                            : null,
-                      ),
-                      PositionedDirectional(
-                        bottom: 0,
-                        end: 0,
-                        child: Material(
-                          color: theme.colorScheme.primary,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: _saving ? null : _pickAvatar,
-                            child: const Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Icon(
-                                Icons.camera_alt,
-                                size: 18,
-                                color: Colors.white,
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Stack(
+                          children: [
+                            GradientRing(
+                              size: 106,
+                              thickness: 2,
+                              child: CircleAvatar(
+                                radius: 48,
+                                backgroundImage: avatarImage,
+                                child: avatarImage == null
+                                    ? const Icon(Icons.person, size: 48)
+                                    : null,
                               ),
                             ),
-                          ),
+                            PositionedDirectional(
+                              bottom: 0,
+                              end: 0,
+                              child: Material(
+                                color: theme.colorScheme.primary,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: _saving ? null : _pickAvatar,
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: Icon(
+                                      Icons.camera_alt,
+                                      size: 18,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton(
+                          onPressed: _saving ? null : _pickAvatar,
+                          child: Text(l10n.t('addPhoto')),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _usernameController,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.username],
+                        decoration: InputDecoration(
+                          labelText: l10n.username,
+                          prefixIcon: const Icon(Icons.alternate_email),
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: _validateUsername,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _displayNameController,
+                        textInputAction: TextInputAction.next,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: l10n.displayName,
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: _validateDisplayName,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _bioController,
+                        maxLines: 4,
+                        minLines: 3,
+                        textInputAction: TextInputAction.done,
+                        decoration: InputDecoration(
+                          labelText: l10n.t('bio'),
+                          alignLabelWithHint: true,
+                          prefixIcon: const Icon(Icons.notes_outlined),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      GradientButton(
+                        onPressed: _saving ? null : _submit,
+                        busy: _saving,
+                        child: Text(l10n.t('saveProfile')),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Center(
-                  child: TextButton(
-                    onPressed: _saving ? null : _pickAvatar,
-                    child: Text(l10n.t('addPhoto')),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _usernameController,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.username],
-                  decoration: InputDecoration(
-                    labelText: l10n.username,
-                    prefixIcon: const Icon(Icons.alternate_email),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateUsername,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _displayNameController,
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.displayName,
-                    prefixIcon: const Icon(Icons.person_outline),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateDisplayName,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _bioController,
-                  maxLines: 4,
-                  minLines: 3,
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: l10n.t('bio'),
-                    alignLabelWithHint: true,
-                    prefixIcon: const Icon(Icons.notes_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _saving ? null : _submit,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.t('saveProfile')),
-                ),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }

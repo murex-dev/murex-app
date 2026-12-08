@@ -11,6 +11,8 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../shared/widgets/shimmer.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -97,7 +99,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('author_id', widget.userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);
@@ -216,7 +219,9 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
-          final avatarUrl = (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
+          final avatarUrl =
+              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
+                  '';
 
           return FutureBuilder<List<Map<String, dynamic>>>(
             future: _postsFuture,
@@ -227,25 +232,29 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 36,
-                        backgroundColor: theme.colorScheme.secondaryContainer,
-                        backgroundImage: avatarUrl.isNotEmpty
-                            ? CachedNetworkImageProvider(avatarUrl)
-                            : null,
-                        child: avatarUrl.isEmpty
-                            ? Text(
-                                displayName.isNotEmpty
-                                    ? displayName[0].toUpperCase()
-                                    : '?',
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color:
-                                      theme.colorScheme.onSecondaryContainer,
-                                ),
-                              )
-                            : null,
+                      GradientRing(
+                        size: 82,
+                        thickness: 2,
+                        child: CircleAvatar(
+                          radius: 36,
+                          backgroundColor: theme.colorScheme.secondaryContainer,
+                          backgroundImage: avatarUrl.isNotEmpty
+                              ? CachedNetworkImageProvider(avatarUrl)
+                              : null,
+                          child: avatarUrl.isEmpty
+                              ? Text(
+                                  displayName.isNotEmpty
+                                      ? displayName[0].toUpperCase()
+                                      : '?',
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                  ),
+                                )
+                              : null,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -293,8 +302,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton(
+                        child: GradientButton(
                           onPressed: _followBusy ? null : _toggleFollow,
+                          busy: _followBusy,
+                          height: 44,
                           child: Text(
                             _isFollowing ? l10n.following : l10n.follow,
                           ),
@@ -315,8 +326,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  if (postsSnapshot.connectionState ==
-                      ConnectionState.waiting)
+                  if (postsSnapshot.connectionState == ConnectionState.waiting)
                     const Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(child: CircularProgressIndicator()),
@@ -346,7 +356,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     );
   }
 }
-
 
 /// One number with its label under it (followers / following).
 class _ProfileStat extends StatelessWidget {

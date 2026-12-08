@@ -63,6 +63,7 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
       body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         children: [
           ListTile(
             title: Text(
@@ -102,7 +103,7 @@ class SettingsScreen extends ConsumerWidget {
               }
             },
           ),
-          const Divider(),
+          const SizedBox(height: 10),
           ListTile(
             title: Text(
               l10n.language,
@@ -131,7 +132,7 @@ class SettingsScreen extends ConsumerWidget {
               }
             },
           ),
-          const Divider(),
+          const SizedBox(height: 10),
           ListTile(
             title: Text(
               l10n.t('aboutMuRex'),
@@ -143,7 +144,7 @@ class SettingsScreen extends ConsumerWidget {
               '${AppConstants.appName} — ${l10n.t('version')} 0.1.0\n${l10n.appTagline}',
             ),
           ),
-          const Divider(),
+          const SizedBox(height: 10),
           ListTile(
             leading: const Icon(Icons.logout),
             title: Text(l10n.logOut),

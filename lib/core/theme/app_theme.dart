@@ -17,6 +17,9 @@ class AppColors {
   static const lightAccent = Color(0xFF2563EB);
   static const lightBorder = Color(0xFFE5E5E5);
   static const lightDivider = Color(0xFFF0F0F0);
+  /// Incoming chat bubble: a step darker than the page so the bubble has
+  /// an edge instead of melting into the background (1.23:1 on white).
+  static const lightBubbleIncoming = Color(0xFFE2E8F0);
   static const lightSuccess = Color(0xFF16A34A);
   static const lightWarning = Color(0xFFD97706);
   static const lightError = Color(0xFFDC2626);
@@ -32,9 +35,46 @@ class AppColors {
   static const darkAccent = Color(0xFF3B82F6);
   static const darkBorder = Color(0xFF292929);
   static const darkDivider = Color(0xFF222222);
+  /// Incoming chat bubble in dark mode (1.31:1 on the near-black page).
+  static const darkBubbleIncoming = Color(0xFF262626);
   static const darkSuccess = Color(0xFF22C55E);
   static const darkWarning = Color(0xFFF59E0B);
   static const darkError = Color(0xFFEF4444);
+
+  // ---- Brand gradient (MuRex blue is the anchor, violet is the far stop) ----
+  static const brandBlue = Color(0xFF2563EB);
+  static const brandIndigo = Color(0xFF4F46E5);
+  static const brandViolet = Color(0xFF7C3AED);
+
+  /// Used for primary actions, story rings and my own chat bubbles. Blue
+  /// carries two thirds of the ramp so the app still reads as MuRex.
+  static const brandGradient = LinearGradient(
+    colors: [brandBlue, brandBlue, brandIndigo, brandViolet],
+    stops: [0.0, 0.35, 0.7, 1.0],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
+
+  static const brandGradientSoft = LinearGradient(
+    colors: [Color(0xFFEFF6FF), Color(0xFFF5F3FF)],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
+
+  static const brandSweep = SweepGradient(
+    colors: [brandBlue, brandIndigo, brandViolet, brandBlue],
+    stops: [0.0, 0.45, 0.75, 1.0],
+  );
+
+  // ---- Direction C surfaces ----
+  static const lightTint = Color(0xFFF7F9FF);
+  static const lightTintBorder = Color(0xFFE9EDFB);
+  static const lightChipTint = Color(0xFFF2F5FF);
+  static const lightRoseTint = Color(0xFFFDF2F8);
+  static const darkTint = Color(0xFF141826);
+  static const darkTintBorder = Color(0xFF232A44);
+  static const darkChipTint = Color(0xFF1B2136);
+  static const darkRoseTint = Color(0xFF2A1626);
 
   // ---- Shape ----
   static const double radius = 12.0;
@@ -53,15 +93,53 @@ class AppTheme {
 
     final scheme = ColorScheme(
       brightness: brightness,
+      // Brand accent: one blue, used for the primary action only.
       primary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
       onPrimary: Colors.white,
+      primaryContainer:
+          isDark ? const Color(0xFF172554) : const Color(0xFFEFF6FF),
+      onPrimaryContainer:
+          isDark ? const Color(0xFFBFDBFE) : const Color(0xFF1D4ED8),
       secondary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
       onSecondary: Colors.white,
-      surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      onSurface:
+      // Neutral, flat surfaces for chips, avatars and secondary tiles.
+      secondaryContainer: isDark ? AppColors.darkChipTint : AppColors.lightChipTint,
+      onSecondaryContainer:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      tertiary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
+      onTertiary: Colors.white,
+      tertiaryContainer:
+          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9),
+      onTertiaryContainer:
           isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
       error: isDark ? AppColors.darkError : AppColors.lightError,
       onError: Colors.white,
+      errorContainer:
+          isDark ? const Color(0xFF3B0A0A) : const Color(0xFFFEF2F2),
+      onErrorContainer:
+          isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+      surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      onSurface:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      onSurfaceVariant:
+          isDark ? AppColors.darkSecondaryText : const Color(0xFF525252),
+      surfaceContainerLowest:
+          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      surfaceContainerLow:
+          isDark ? const Color(0xFF191919) : const Color(0xFFFAFAFB),
+      surfaceContainer:
+          isDark ? const Color(0xFF1B1B1B) : const Color(0xFFF7F8FA),
+      surfaceContainerHigh:
+          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF5F5F7),
+      surfaceContainerHighest: isDark ? const Color(0xFF1B2136) : const Color(0xFFF1F5F9),
+      outline: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+      outlineVariant:
+          isDark ? AppColors.darkDivider : AppColors.lightDivider,
+      inverseSurface:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      onInverseSurface:
+          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      inversePrimary: isDark ? AppColors.lightAccent : const Color(0xFF93C5FD),
     );
 
     final base = isDark ? ThemeData.dark() : ThemeData.light();
@@ -76,6 +154,15 @@ class AppTheme {
 
     return base.copyWith(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
@@ -87,6 +174,13 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          color:
+              isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+        ),
       ),
       cardTheme: CardThemeData(
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
