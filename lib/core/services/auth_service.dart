@@ -30,7 +30,7 @@ class AuthService {
       data: {'username': username, 'display_name': displayName},
       // without this the confirmation link lands on the project's default
       // Site URL (an empty page in a browser) instead of the app
-      emailRedirectTo: AppConstants.authRedirectUrl,
+      emailRedirectTo: AppConstants.authRedirectSignup,
     );
   }
 
@@ -49,7 +49,7 @@ class AuthService {
   Future<void> sendPasswordReset(String email) {
     return _client.auth.resetPasswordForEmail(
       email,
-      redirectTo: AppConstants.authRedirectUrl,
+      redirectTo: AppConstants.authRedirectRecovery,
     );
   }
 

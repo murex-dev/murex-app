@@ -13,6 +13,13 @@ class AppConstants {
   /// Site URL + Redirect URLs.
   static const String authRedirectUrl = 'com.murex.app://auth-callback';
 
+  /// With the PKCE flow the link carries only a one-time code, so the app
+  /// marks what the link is for in the URL it asked for. Both have to be in
+  /// Supabase's Redirect URLs.
+  static const String authRedirectRecovery =
+      '$authRedirectUrl?type=recovery';
+  static const String authRedirectSignup = '$authRedirectUrl?type=signup';
+
   /// Approved mark only (geometric dog face), no wordmark: used on splash,
   /// login and the app bar. The app name is always drawn as text next to it.
   static const String logoAsset = 'assets/images/murex_mark.png';

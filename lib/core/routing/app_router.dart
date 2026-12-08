@@ -102,12 +102,15 @@ class RouterNotifier extends ChangeNotifier {
           if (uri.scheme != 'com.murex.app' || uri.host != 'auth-callback') {
             return;
           }
-          if (uri.queryParameters['type'] == 'recovery') {
+          final type = uri.queryParameters['type'];
+          if (type == 'recovery') {
             _recoveringPassword = true;
-          } else {
+            notifyListeners();
+          } else if (type == 'signup') {
             _emailJustConfirmed = true;
+            notifyListeners();
           }
-          notifyListeners();
+          // an OAuth return carries no type: the auth event handles it
         },
         onError: (Object error) => debugPrint('MuRex auth link: $error'),
       );
