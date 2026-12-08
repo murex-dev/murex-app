@@ -15,7 +15,7 @@ class MurexBottomBar extends StatelessWidget {
     required this.onSelect,
   });
 
-  /// 0 home, 1 explore, 2 create (the mark), 3 events, 4 profile.
+  /// 0 home, 1 explore, 2 create (the middle), 3 profile.
   final int index;
   final ValueChanged<int> onSelect;
 
@@ -35,7 +35,6 @@ class MurexBottomBar extends StatelessWidget {
     const items = <(IconData, IconData)>[
       (Icons.home_outlined, Icons.home_rounded),
       (Icons.explore_outlined, Icons.explore_rounded),
-      (Icons.event_outlined, Icons.event_rounded),
       (Icons.person_outline_rounded, Icons.person_rounded),
     ];
 
@@ -88,14 +87,6 @@ class MurexBottomBar extends StatelessWidget {
                         color: iconColor,
                         activeColor: activeColor,
                         onTap: () => onSelect(3),
-                      ),
-                      _Item(
-                        icon: items[3].$1,
-                        activeIcon: items[3].$2,
-                        selected: index == 4,
-                        color: iconColor,
-                        activeColor: activeColor,
-                        onTap: () => onSelect(4),
                       ),
                     ],
                   ),

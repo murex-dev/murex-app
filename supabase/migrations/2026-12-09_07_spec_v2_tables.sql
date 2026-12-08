@@ -20,7 +20,6 @@
 --   2. opportunities            what a business owner needs done
 --   3. opportunity_proposals    what a talent offers for one opportunity
 --   4. work_requests            a structured request, tied to a conversation
---   5. event_participants       who joined an event, and how far they got
 --   6. shortlists               a client's saved talent
 --   7. reviews                  a rating that only exists after real work
 --   8. streak_logs              one qualifying activity per person per day
@@ -106,19 +105,6 @@ create table if not exists public.work_requests (
 
 create index if not exists work_requests_client_idx on public.work_requests (client_id);
 create index if not exists work_requests_talent_idx on public.work_requests (talent_id);
-
--- ── 5. event_participants ───────────────────────────────────────────────────
-create table if not exists public.event_participants (
-  event_id     uuid not null references public.events(id) on delete cascade,
-  user_id      uuid not null references public.profiles(id) on delete cascade,
-  progress     integer not null default 0 check (progress between 0 and 100),
-  joined_at    timestamptz not null default now(),
-  completed_at timestamptz,
-  primary key (event_id, user_id)
-);
-
-create index if not exists event_participants_user_idx
-  on public.event_participants (user_id);
 
 -- ── 6. shortlists ───────────────────────────────────────────────────────────
 create table if not exists public.shortlists (
@@ -246,7 +232,6 @@ grant select, update (is_available) on public.profiles to authenticated;
 alter table public.opportunities           enable row level security;
 alter table public.opportunity_proposals   enable row level security;
 alter table public.work_requests           enable row level security;
-alter table public.event_participants      enable row level security;
 alter table public.shortlists              enable row level security;
 alter table public.reviews                 enable row level security;
 alter table public.streak_logs             enable row level security;
@@ -256,7 +241,6 @@ alter table public.user_task_completions   enable row level security;
 grant select, insert, update, delete on public.opportunities         to authenticated;
 grant select, insert, update, delete on public.opportunity_proposals to authenticated;
 grant select, insert, update, delete on public.work_requests         to authenticated;
-grant select, insert, update, delete on public.event_participants    to authenticated;
 grant select, insert, update, delete on public.shortlists            to authenticated;
 grant select, insert          on public.reviews                      to authenticated;
 grant select, insert          on public.streak_logs                  to authenticated;
@@ -335,24 +319,6 @@ create policy work_requests_update on public.work_requests
   for update to authenticated
   using (client_id = auth.uid() or talent_id = auth.uid())
   with check (client_id = auth.uid() or talent_id = auth.uid());
-
--- event participants: join and leave yourself, the organiser sees the list
-drop policy if exists event_participants_read on public.event_participants;
-create policy event_participants_read on public.event_participants
-  for select to authenticated using (true);
-
-drop policy if exists event_participants_write on public.event_participants;
-create policy event_participants_write on public.event_participants
-  for insert to authenticated with check (user_id = auth.uid());
-
-drop policy if exists event_participants_update on public.event_participants;
-create policy event_participants_update on public.event_participants
-  for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
-
-drop policy if exists event_participants_delete on public.event_participants;
-create policy event_participants_delete on public.event_participants
-  for delete to authenticated using (user_id = auth.uid());
 
 -- shortlists are private to the client who made them
 drop policy if exists shortlists_all on public.shortlists;

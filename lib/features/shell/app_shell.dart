@@ -20,13 +20,12 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  /// The spec's five destinations: home, explore, create in the middle,
-  /// events, profile. Messages moved up to the top bar.
+  /// Home, explore, create in the middle, profile. Messages moved up to the
+  /// top bar. Jobs and gigs takes the fourth slot once that section exists.
   static const _routes = [
     '/home',
     '/explore',
     '/create',
-    '/events',
     '/profile',
   ];
 
