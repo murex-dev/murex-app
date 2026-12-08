@@ -282,6 +282,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                       ),
                       const SizedBox(height: 24),
                       GradientButton(
+              pill: true,
                         onPressed: _saving ? null : _submit,
                         busy: _saving,
                         child: Text(l10n.t('saveProfile')),

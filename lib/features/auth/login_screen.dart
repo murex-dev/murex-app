@@ -172,6 +172,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 2),
               GradientButton(
+              pill: true,
                 onPressed: isLoading ? null : _submit,
                 busy: isLoading,
                 child: Text(l10n.login),

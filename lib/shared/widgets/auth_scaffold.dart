@@ -1,8 +1,5 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_logo.dart';
 
@@ -70,49 +67,39 @@ class _AuthShellState extends State<AuthShell> {
 
   @override
   Widget build(BuildContext context) {
+    final headerHeight = widget.headerHeight < 200 ? 200.0 : widget.headerHeight;
     return Scaffold(
       backgroundColor: Colors.white,
-      body: Column(
+      body: Stack(
         children: [
-          AnimatedBuilder(
-            animation: _scroll,
-            builder: (context, _) {
-              final t = _scroll.hasClients
-                  ? (_scroll.offset / 90).clamp(0.0, 1.0)
-                  : 0.0;
-              return _header(context, t);
-            },
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            height: headerHeight + 30,
+            child: _header(context, headerHeight),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1B2130),
-                    ),
+          // the sheet rises over the coloured field on a free curve
+          Positioned.fill(
+            top: headerHeight - 34,
+            child: ClipPath(
+              clipper: const _SheetCurveClipper(),
+              child: ColoredBox(
+                color: Colors.white,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(24, 46, 24, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...widget.children,
+                      if (widget.footer != null) ...[
+                        const SizedBox(height: 22),
+                        widget.footer!,
+                      ],
+                    ],
                   ),
-                  if (widget.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      widget.subtitle,
-                      style: const TextStyle(
-                          fontSize: 13, height: 1.4, color: Color(0xFF6E7891)),
-                    ),
-                  ],
-                  const SizedBox(height: 22),
-                  ...widget.children,
-                  if (widget.footer != null) ...[
-                    const SizedBox(height: 22),
-                    widget.footer!,
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -121,13 +108,14 @@ class _AuthShellState extends State<AuthShell> {
     );
   }
 
-  Widget _header(BuildContext context, double t) {
-    final height = lerpDouble(widget.headerHeight, 96, t)!;
-    final tile = lerpDouble(44, 28, t)!;
-    final tilePad = lerpDouble(10, 5, t)!;
+  Widget _header(BuildContext context, double height) {
     final tone = widget.headerTone;
     final onLight = tone == AuthHeaderTone.light;
     final foreground = onLight ? const Color(0xFF11162B) : Colors.white;
+    // on a light field the shapes are a brand tint, never grey
+    final soft = onLight
+        ? const Color(0x142563EB)
+        : const Color(0x1AFFFFFF);
 
     final BoxDecoration decoration;
     switch (tone) {
@@ -136,77 +124,153 @@ class _AuthShellState extends State<AuthShell> {
       case AuthHeaderTone.deep:
         decoration = const BoxDecoration(color: Color(0xFF101534));
       case AuthHeaderTone.light:
-        decoration = const BoxDecoration(
-          color: Colors.white,
-          border: Border(bottom: BorderSide(color: Color(0xFFE9EDFB))),
-        );
+        decoration = const BoxDecoration(color: Colors.white);
     }
 
     final mark = widget.markInTile
         ? Container(
-            padding: EdgeInsets.all(tilePad),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: onLight
-                  ? const Color(0xFFF2F5FF)
-                  : Colors.white.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(18),
+              color: onLight ? const Color(0xFFF2F5FF) : Colors.white,
+              borderRadius: BorderRadius.circular(20),
             ),
-            child: AppLogo(size: tile),
+            child: const AppLogo(size: 46),
           )
-        : AppLogo(size: lerpDouble(58, 34, t)!);
+        : const AppLogo(size: 56);
 
     return Container(
-      height: height,
-      width: double.infinity,
       decoration: decoration,
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            PositionedDirectional(
-              top: 6,
-              start: 8,
-              child: widget.showBack
-                  ? IconButton(
-                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                      icon: Icon(Icons.arrow_forward_rounded, color: foreground),
-                      onPressed: widget.onBack ??
-                          () => Navigator.of(context).maybePop(),
-                    )
-                  : const SizedBox(width: 48),
-            ),
-            if (widget.headerTrailing != null)
-              PositionedDirectional(
-                  top: 6, end: 8, child: widget.headerTrailing!),
-            Align(
-              alignment: AlignmentDirectional.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  mark,
-                  SizedBox(
-                    height: lerpDouble(10, 0, t),
-                  ),
-                  Opacity(
-                    opacity: (1 - t).clamp(0.0, 1.0),
-                    child: Text(
-                      AppConstants.appName,
-                      style: TextStyle(
-                        fontSize: lerpDouble(19, 15, t),
-                        fontWeight: FontWeight.w800,
-                        color: foreground,
-                        letterSpacing: 0.2,
-                      ),
+      child: Stack(
+        children: [
+          // soft organic shapes, not a flat panel
+          Positioned.fill(
+            child: CustomPaint(painter: _OrganicPainter(color: soft)),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                PositionedDirectional(
+                  top: 2,
+                  start: 6,
+                  child: widget.showBack
+                      ? IconButton(
+                          tooltip:
+                              MaterialLocalizations.of(context).backButtonTooltip,
+                          icon: Icon(Icons.arrow_forward_rounded,
+                              color: foreground),
+                          onPressed: widget.onBack ??
+                              () => Navigator.of(context).maybePop(),
+                        )
+                      : const SizedBox(width: 48),
+                ),
+                if (widget.headerTrailing != null)
+                  PositionedDirectional(
+                      top: 2, end: 8, child: widget.headerTrailing!),
+                Align(
+                  alignment: AlignmentDirectional.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 34, 24, 0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        mark,
+                        const SizedBox(height: 14),
+                        Text(
+                          widget.title,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                            color: foreground,
+                          ),
+                        ),
+                        if (widget.subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.subtitle,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: onLight
+                                  ? const Color(0xFF5B6478)
+                                  : Colors.white.withValues(alpha: 0.82),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// The sheet's top edge: a free curve that starts low on one side and sweeps
+/// up across the width, so the white surface cuts into the colour above it.
+class _SheetCurveClipper extends CustomClipper<Path> {
+  const _SheetCurveClipper();
+
+  @override
+  Path getClip(Size size) {
+    final h = size.height;
+    final w = size.width;
+    final path = Path()
+      ..moveTo(0, 42)
+      ..cubicTo(w * 0.22, -6, w * 0.46, 26, w * 0.62, 10)
+      ..cubicTo(w * 0.78, -4, w * 0.9, 18, w, 0)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_SheetCurveClipper oldClipper) => false;
+}
+
+/// Two soft ellipses and a large arc, painted at low alpha: the field reads as
+/// a shape with depth rather than a rectangle of colour.
+class _OrganicPainter extends CustomPainter {
+  const _OrganicPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.78, size.height * 0.30),
+        width: size.width * 0.72,
+        height: size.height * 0.62,
+      ),
+      paint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.12, size.height * 0.78),
+      size.width * 0.30,
+      paint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.42, size.height * 0.08),
+        width: size.width * 0.5,
+        height: size.height * 0.28,
+      ),
+      Paint()..color = color.withValues(alpha: color.a * 0.7),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_OrganicPainter old) => old.color != color;
 }
 
 /// The one field in the app's forms: same height, same radius, same filled
@@ -266,11 +330,13 @@ class AuthField extends StatelessWidget {
             fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF1B2130)),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF8A93A8)),
+          labelStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF9AA2B5)),
           floatingLabelBehavior: FloatingLabelBehavior.never,
-          filled: true,
-          fillColor: const Color(0xFFF4F6FB),
+          filled: false,
+          isDense: true,
           prefixIcon: Icon(icon, size: 19, color: const Color(0xFF6E7891)),
+          prefixIconConstraints:
+              const BoxConstraints(minWidth: 34, minHeight: 0),
           suffixIcon: onToggleObscure == null
               ? null
               : IconButton(
@@ -283,19 +349,21 @@ class AuthField extends StatelessWidget {
                   ),
                   onPressed: onToggleObscure,
                 ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          border: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFE3E7F2)),
           ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE8EBF3)),
+          enabledBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFE3E7F2)),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: AppColors.brandViolet, width: 1.4),
+          focusedBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: AppColors.brandViolet, width: 1.4),
+          ),
+          errorBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFDC2626)),
+          ),
+          focusedErrorBorder: const UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFDC2626), width: 1.4),
           ),
         ),
       ),
@@ -325,9 +393,7 @@ class AuthSecondaryButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Color(0xFFDDE1EC)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          shape: const StadiumBorder(),
           foregroundColor: const Color(0xFF1B2130),
         ),
         child: Row(

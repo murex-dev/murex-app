@@ -13,6 +13,7 @@ class GradientButton extends StatelessWidget {
     this.busy = false,
     this.height = 48,
     this.expand = true,
+    this.pill = false,
   });
 
   final VoidCallback? onPressed;
@@ -21,11 +22,14 @@ class GradientButton extends StatelessWidget {
   final double height;
   final bool expand;
 
+  /// A full pill: the auth family's action shape.
+  final bool pill;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onPressed != null && !busy;
-    final radius = BorderRadius.circular(14);
+    final radius = BorderRadius.circular(pill ? height / 2 : 14);
 
     final content = busy
         ? const SizedBox(

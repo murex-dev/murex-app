@@ -110,6 +110,7 @@ class _EmailVerificationScreenState
           ),
         const SizedBox(height: 18),
         GradientButton(
+              pill: true,
           onPressed: isLoading ? null : _continue,
           child: Text(l10n.continueLabel),
         ),

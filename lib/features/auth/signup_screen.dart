@@ -220,6 +220,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ),
               const SizedBox(height: 6),
               GradientButton(
+              pill: true,
                 onPressed: isLoading ? null : _submit,
                 busy: isLoading,
                 child: Text(l10n.t('signUp')),
