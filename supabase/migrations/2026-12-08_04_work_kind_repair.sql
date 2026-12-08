@@ -28,6 +28,32 @@ update public.profiles
  where work_kind in ('company', 'project', 'hiring')
    and business_kind is null;
 
+-- ── 1b. repair whatever is already in the table ─────────────────────────────
+-- The constraint below cannot be added while any existing row holds a value
+-- outside its list, and this table has rows nobody here seeded. So every value
+-- that fits neither meaning is cleared before the constraint is added: a value
+-- we cannot classify is dropped, never guessed at. A business owner keeps the
+-- business kind and loses the skill-side values, a skill owner the reverse.
+update public.profiles
+   set work_kind = null
+ where work_kind is not null
+   and work_kind not in
+       ('full_time', 'part_time', 'freelance', 'internship', 'contract');
+
+update public.profiles
+   set business_kind = null
+ where business_kind is not null
+   and business_kind not in ('company', 'project', 'hiring');
+
+update public.profiles set specialty = null
+ where account_type = 'business' and specialty is not null;
+
+update public.profiles set work_kind = null
+ where account_type = 'business' and work_kind is not null;
+
+update public.profiles set business_kind = null
+ where account_type = 'skill' and business_kind is not null;
+
 -- ── 2. one constraint per meaning ───────────────────────────────────────────
 alter table public.profiles drop constraint if exists profiles_work_kind_check;
 alter table public.profiles
@@ -48,7 +74,8 @@ alter table public.profiles drop constraint if exists profiles_account_shape;
 alter table public.profiles
   add constraint profiles_account_shape
   check (
-    (account_type = 'skill' and business_kind is null)
+    account_type is null
+    or (account_type = 'skill' and business_kind is null)
     or (account_type = 'business' and specialty is null and work_kind is null)
   );
 
