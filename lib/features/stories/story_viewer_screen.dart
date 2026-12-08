@@ -34,7 +34,8 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     try {
       final row = await SupabaseService.client
           .from('stories')
-          .select('*, profiles!stories_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!stories_author_id_fkey(display_name, username, avatar_path)')
           .eq('id', widget.storyId)
           .maybeSingle();
       if (row == null) return null;
@@ -116,10 +117,9 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
           final profileMap = profile is Map
               ? Map<String, dynamic>.from(profile)
               : <String, dynamic>{};
-          final authorName =
-              (profileMap['display_name'] as String?)?.trim() ??
-                  (profileMap['username'] as String?)?.trim() ??
-                  '';
+          final authorName = (profileMap['display_name'] as String?)?.trim() ??
+              (profileMap['username'] as String?)?.trim() ??
+              '';
           final text = (story['text'] as String?)?.trim() ?? '';
           final imageUrl = (story['image_url'] as String?)?.trim() ?? '';
           final isMine = story['author_id']?.toString() == myId;

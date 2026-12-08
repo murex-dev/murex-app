@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Onboarding (spec §8): three pages, exact spec wording, shown once.
 /// Skip (top-right and bottom) and Get Started both finish onboarding.
@@ -161,7 +162,7 @@ class _OnboardingBodyState extends ConsumerState<_OnboardingBody> {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: GradientButton(
                   onPressed: _next,
                   child: Text(
                     isLast ? l10n.getStarted : l10n.continueLabel,
