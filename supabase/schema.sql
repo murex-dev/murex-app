@@ -45,6 +45,22 @@ create table if not exists public.profiles (
   constraint profiles_cover_path check (cover_path is null or split_part(cover_path, '/', 1) = id::text)
 );
 create unique index if not exists profiles_username_key on public.profiles (lower(username));
+
+-- usernames nobody may take: they would look like the team or the app itself
+create table if not exists public.reserved_usernames (
+  name text primary key
+);
+insert into public.reserved_usernames (name) values
+  ('admin'), ('administrator'), ('root'), ('system'), ('support'), ('help'),
+  ('official'), ('murex'), ('murexapp'), ('murex_app'), ('api'), ('security'),
+  ('moderator'), ('mod'), ('staff'), ('team'), ('info'), ('contact'),
+  ('settings'), ('profile'), ('home'), ('login'), ('signup'), ('me')
+on conflict (name) do nothing;
+
+-- when the username was last changed (null until the first change), so a name
+-- cannot be cycled to dodge blocks or to impersonate someone
+alter table public.profiles
+  add column if not exists username_changed_at timestamptz;
 create index if not exists profiles_created_idx on public.profiles (created_at desc);
 
 -- ---------------------------------------------------------------------------
@@ -1056,6 +1072,32 @@ begin
   delete from public.profiles where id = auth.uid();
 end $$;
 
+-- usernames: lowercase only, reserved names refused, and a name can be
+-- changed once every 30 days (the first change is free, so a user can replace
+-- the name generated from their email when they complete the profile)
+create or replace function public.check_username()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  new.username := lower(btrim(new.username));
+  if exists (select 1 from public.reserved_usernames r where r.name = new.username) then
+    raise exception 'username_reserved: this username is not available' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' and new.username is distinct from old.username then
+    if old.username_changed_at is not null
+       and now() - old.username_changed_at < interval '30 days' then
+      raise exception 'username_change_too_soon: a username can be changed once every 30 days'
+        using errcode = 'P0001';
+    end if;
+    new.username_changed_at := now();
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists profiles_check_username on public.profiles;
+create trigger profiles_check_username
+  before insert or update on public.profiles
+  for each row execute function public.check_username();
+
 -- new auth user -> profile + settings + streak row --------------------------
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -1084,7 +1126,8 @@ begin
     v_base := left(v_base, 24);
     v_username := v_base;
     loop
-      exit when not exists (select 1 from public.profiles p where p.username = v_username);
+      exit when not exists (select 1 from public.profiles p where p.username = v_username)
+                and not exists (select 1 from public.reserved_usernames r where r.name = v_username);
       v_n := v_n + 1;
       exit when v_n > 50;
       v_username := left(v_base, 24) || '_' || v_n::text;

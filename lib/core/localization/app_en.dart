@@ -104,9 +104,12 @@ const Map<String, String> enStrings = {
   'emailRequired': 'Please enter your email',
   'emailInvalid': 'Please enter a valid email',
   'passwordRequired': 'Please enter your password',
-  'passwordTooShort': 'Password must be at least 6 characters',
+  'passwordTooShort': 'Password must be at least 8 characters',
   'passwordsDoNotMatch': 'Passwords do not match',
   'usernameRequired': 'Please choose a username',
+  'errorUsernameReserved': 'This username is not available.',
+  'errorUsernameChangeTooSoon':
+      'You can change your username once every 30 days.',
   'usernameInvalid':
       'Username can only contain letters, numbers and underscores',
   'displayNameRequired': 'Please enter your display name',
