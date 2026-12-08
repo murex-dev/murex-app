@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/app_logo.dart';
 
 /// The floating bar: one white surface whose top edge is cut with a concave
 /// notch, and the mark nested in that notch so the bar wraps it instead of
@@ -103,12 +102,13 @@ class MurexBottomBar extends StatelessWidget {
                 ),
               ),
             ),
-            // the mark, nested in the notch, half above the bar
+            // the create action, raised in the notch. A logo in this slot
+            // said "home"; a plus says what the slot does.
             Positioned(
               bottom: _barHeight - _markSize / 2 - 6,
-              child: _HomeMark(
+              child: _CreateButton(
                 size: _markSize,
-                selected: index == 2,
+                active: index == 2,
                 onTap: () => onSelect(2),
               ),
             ),
@@ -168,16 +168,16 @@ class _Item extends StatelessWidget {
   }
 }
 
-/// The mark, sitting in the notch. Filled when home is the current page.
-class _HomeMark extends StatelessWidget {
-  const _HomeMark({
+/// The create action, raised in the notch: the brand fill and a plus.
+class _CreateButton extends StatelessWidget {
+  const _CreateButton({
     required this.size,
-    required this.selected,
+    required this.active,
     required this.onTap,
   });
 
   final double size;
-  final bool selected;
+  final bool active;
   final VoidCallback onTap;
 
   @override
@@ -193,27 +193,22 @@ class _HomeMark extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: selected ? AppColors.brandGradient : null,
-            color: selected ? null : Colors.white,
-            border: selected
-                ? null
-                : Border.all(color: const Color(0xFFE9EDFB), width: 1.2),
-            boxShadow: const [
+            gradient: AppColors.brandGradient,
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x1F1B2130),
-                blurRadius: 16,
-                offset: Offset(0, 6),
+                color: AppColors.brandViolet
+                    .withValues(alpha: active ? 0.4 : 0.25),
+                blurRadius: active ? 16 : 12,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
-          // his mark, knocked out to white when it sits on the brand fill
-          child: selected
-              ? ColorFiltered(
-                  colorFilter:
-                      const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                  child: AppLogo(size: size * 0.52),
-                )
-              : AppLogo(size: size * 0.52),
+          child: Icon(
+            active ? Icons.close_rounded : Icons.add_rounded,
+            size: 26,
+            color: Colors.white,
+          ),
         ),
       ),
     );

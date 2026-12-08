@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../streak/streak_chip.dart';
 import 'murex_bottom_bar.dart';
 import 'murex_top_bar.dart';
 
@@ -46,6 +47,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: MurexTopBar(
         showMark: true,
         actions: [
+          // the streak is the promise of the product: visible from every tab
+          const StreakChip(),
           MurexTopBarAction(
             icon: Icons.chat_bubble_outline_rounded,
             tooltip: l10n.messages,
