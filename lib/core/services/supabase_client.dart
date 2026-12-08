@@ -17,7 +17,7 @@ class SupabaseService {
 
   static Future<void> initialize() async {
     if (!isConfigured || _initialized) return;
-    await _clearLegacyPlainSession();
+    await _migrateLegacySession();
     try {
       await Supabase.initialize(
         url: SupabaseConfig.url,
@@ -42,14 +42,42 @@ class SupabaseService {
   }
 
   /// Builds before v9 kept the session in plain SharedPreferences. The
-  /// upgrade moves it to secure storage, but the old readable copy would stay
-  /// behind, so it is removed once at startup.
-  static Future<void> _clearLegacyPlainSession() async {
+  /// session is MOVED into secure storage, never dropped: the user has to stay
+  /// signed in across the update, and a sign-out here would look like the
+  /// account disappeared. The readable copy is removed only after the secure
+  /// copy is confirmed.
+  static Future<void> _migrateLegacySession() async {
+    const legacyKey = 'supabase.auth.token';
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('supabase.auth.token');
+      String? foundKey;
+      String? legacy = prefs.getString(legacyKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        foundKey = legacyKey;
+      } else {
+        // the plugin's key is stable, but scan for it rather than sign the
+        // user out if a future version renames it
+        for (final key in prefs.getKeys()) {
+          if (!key.contains('auth') || !key.contains('token')) continue;
+          final value = prefs.getString(key);
+          if (value != null && value.isNotEmpty) {
+            legacy = value;
+            foundKey = key;
+            break;
+          }
+        }
+      }
+      if (legacy == null || foundKey == null) return;
+      const secure = SecureLocalStorage();
+      if (await secure.accessToken() == null) {
+        await secure.persistSession(legacy);
+      }
+      if (await secure.accessToken() != null) {
+        await prefs.remove(foundKey);
+      }
     } catch (_) {
-      // a cleanup that fails must not stop the app from starting
+      // a failed migration must not stop the app: the user can still sign in
+      // again, and their data lives on the server, not on the phone
     }
   }
 
