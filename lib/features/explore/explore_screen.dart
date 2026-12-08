@@ -130,7 +130,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         backgroundImage:
             avatarUrl.isNotEmpty ? CachedNetworkImageProvider(avatarUrl) : null,
         child: avatarUrl.isEmpty
-            ? Text(displayName.isNotEmpty ? displayName[0].toUpperCase() : '?')
+            ? Text(
+                displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                style: TextStyle(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              )
             : null,
       ),
       title: Text(displayName.isNotEmpty ? displayName : username),

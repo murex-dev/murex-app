@@ -201,9 +201,11 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                 displayName.isNotEmpty
                                     ? displayName[0].toUpperCase()
                                     : '?',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
+                                  color:
+                                      theme.colorScheme.onSecondaryContainer,
                                 ),
                               )
                             : null,

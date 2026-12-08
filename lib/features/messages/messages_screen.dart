@@ -147,6 +147,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                             displayName.isNotEmpty
                                 ? displayName[0].toUpperCase()
                                 : '?',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
                           )
                         : null,
                   ),
