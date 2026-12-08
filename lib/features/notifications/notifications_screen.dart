@@ -7,13 +7,10 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/feature_page.dart';
 import '../../shared/widgets/loading_skeleton.dart';
-import '../messages/messages_screen.dart';
 
-/// The inbox: notifications and messages as two tabs of one screen.
-///
-/// Notifications are grouped by what they are about, newest first inside a
-/// group, and the ones that can be answered are answered in the row itself
-/// instead of sending the reader somewhere else first.
+/// Notifications, newest first inside a group, and the ones that can be
+/// answered are answered in the row itself instead of sending the reader
+/// somewhere else first. Chat is its own tab in the bar, not a tab here.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -21,16 +18,8 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+class _NotificationsScreenState extends State<NotificationsScreen> {
   final _notificationsKey = GlobalKey<NotificationsListState>();
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,32 +29,13 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       appBar: AppBar(
         title: Text(l10n.notifications),
         actions: [
-          AnimatedBuilder(
-            animation: _tabs,
-            builder: (context, _) => _tabs.index == 0
-                ? TextButton(
-                    onPressed: () =>
-                        _notificationsKey.currentState?.markAllRead(),
-                    child: Text(l10n.t('markAllRead')),
-                  )
-                : const SizedBox.shrink(),
+          TextButton(
+            onPressed: () => _notificationsKey.currentState?.markAllRead(),
+            child: Text(l10n.t('markAllRead')),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: [
-            Tab(text: l10n.notifications),
-            Tab(text: l10n.messages),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          NotificationsList(key: _notificationsKey),
-          const MessagesList(),
-        ],
-      ),
+      body: NotificationsList(key: _notificationsKey),
     );
   }
 }

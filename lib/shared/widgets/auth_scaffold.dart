@@ -134,9 +134,9 @@ class _AuthShellState extends State<AuthShell> {
               color: onLight ? const Color(0xFFF2F5FF) : Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const AppLogo(size: 46),
+            child: AppLogo(size: 46, tint: onLight ? null : Colors.white),
           )
-        : const AppLogo(size: 56);
+        : AppLogo(size: 56, tint: onLight ? null : Colors.white);
 
     return Container(
       decoration: decoration,

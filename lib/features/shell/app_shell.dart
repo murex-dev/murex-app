@@ -47,7 +47,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
   static const _routes = [
-    '/notifications',
+    '/messages',
     '/explore',
     '/home',
     '/circles',
@@ -134,13 +134,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
       bottomNavigationBar: MurexBottomBar(
         index: _selectedIndex(path),
-        onSelect: (index) {
-          if (index == 0) {
-            context.push('/notifications');
-          } else {
-            context.go(_routes[index]);
-          }
-        },
+        onSelect: (index) => context.go(_routes[index]),
       ),
     );
   }

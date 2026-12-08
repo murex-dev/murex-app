@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,10 @@ import 'shared/providers/locale_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The system buttons used to sit on top of the app's own bar. The app takes
+  // the whole screen now, and the system bars come back with a swipe up.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   // Startup must never take the app down silently: if a plugin or the
   // Supabase client throws before the first frame, the app still opens and

@@ -295,6 +295,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const HomeScreen(),
           ),
           GoRoute(
+            path: '/messages',
+            builder: (context, state) => const MessagesList(),
+          ),
+          GoRoute(
             path: '/explore',
             builder: (context, state) => const ExploreScreen(),
           ),
@@ -311,10 +315,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ProfileScreen(),
           ),
         ],
-      ),
-      GoRoute(
-        path: '/messages',
-        builder: (context, state) => const MessagesScreen(),
       ),
       GoRoute(
         path: '/conversation/:id',

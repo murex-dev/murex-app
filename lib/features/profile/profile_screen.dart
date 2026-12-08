@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/auth_service.dart';
@@ -50,6 +53,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _streakDaysFuture = _loadStreakDays(userId);
     });
     _loadCounts(userId);
+  }
+
+  /// The cover is his own photo: pick one, put it in the `covers` bucket, and
+  /// point the row at the path. A failure says so and leaves the old cover.
+  Future<void> _pickCover() async {
+    final uid = AuthService().currentUser?.id;
+    if (uid == null) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+    try {
+      final path = '$uid/cover.jpg';
+      await SupabaseService.client.storage.from('covers').upload(
+            path,
+            File(picked.path),
+            fileOptions: const FileOptions(upsert: true),
+          );
+      await SupabaseService.client
+          .from('profiles')
+          .update({'cover_path': path}).eq('id', uid);
+      if (!mounted) return;
+      _reload();
+    } catch (_) {
+      if (!mounted) return;
+      final ar = Localizations.localeOf(context).languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ar
+                ? 'مقدرتش أحفظ صورة الغلاف'
+                : 'Could not save the cover photo',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _loadCounts(String? userId) async {
@@ -300,19 +341,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            Container(
-              height: 150,
-              width: double.infinity,
-              decoration: const BoxDecoration(gradient: AppColors.brandGradient),
-              child: coverUrl == null
-                  ? const SizedBox.shrink()
-                  : CachedNetworkImage(
-                      imageUrl: coverUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => const SizedBox.shrink(),
-                      errorWidget: (context, url, error) =>
-                          const SizedBox.shrink(),
-                    ),
+            GestureDetector(
+              onTap: _pickCover,
+              child: Container(
+                height: 150,
+                width: double.infinity,
+                decoration:
+                    const BoxDecoration(gradient: AppColors.brandGradient),
+                child: coverUrl == null
+                    ? const SizedBox.shrink()
+                    : CachedNetworkImage(
+                        imageUrl: coverUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => const SizedBox.shrink(),
+                        errorWidget: (context, url, error) =>
+                            const SizedBox.shrink(),
+                      ),
+              ),
             ),
             PositionedDirectional(
               bottom: -42,
@@ -354,6 +399,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => context.push('/settings'),
                   ),
                 ],
+              ),
+            ),
+            PositionedDirectional(
+              top: 12,
+              start: 12,
+              child: _CoverAction(
+                icon: Icons.photo_camera_outlined,
+                onTap: _pickCover,
               ),
             ),
           ],
