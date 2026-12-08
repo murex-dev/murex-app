@@ -28,6 +28,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- نسخة تشخيصية: تعطيل Impeller (محرّك الرسم الافتراضي الجديد) لاستبعاد
+             كراش الدرايفر على الأجهزة اللي Vulkan فيها مش سليم — ده بيحصل قبل
+             أول فريم وبيطلع شاشة بيضا وبعدها قفلة من غير أي رسالة. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
