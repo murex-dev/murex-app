@@ -61,9 +61,9 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
       if (!mounted) return;
       setState(() {
         _open = (challenges as List).cast<Map<String, dynamic>>();
+        final mineRows = mine.cast<Map<String, dynamic>>();
         _mine = {
-          for (final row in (mine as List))
-            row['challenge_id'] as String: row,
+          for (final row in mineRows) row['challenge_id'] as String: row,
         };
         _loading = false;
       });

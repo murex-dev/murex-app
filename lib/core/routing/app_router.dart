@@ -10,12 +10,14 @@ import '../constants/app_constants.dart';
 import '../services/auth_service.dart';
 import '../services/secure_storage.dart';
 import '../services/supabase_client.dart';
+import '../../features/achievements/achievements_screen.dart';
 import '../../features/auth/complete_profile_screen.dart';
 import '../../features/auth/email_verification_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/challenges/challenges_screen.dart';
 import '../../features/circles/circles_screen.dart';
 import '../../features/posts/create_post_screen.dart';
 import '../../features/explore/explore_screen.dart';
@@ -27,12 +29,16 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/user_profile_screen.dart';
+import '../../features/pulse/pulse_screen.dart';
+import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/setup/setup_screen.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/streak/streak_screen.dart';
 import '../../features/stories/create_story_screen.dart';
 import '../../features/stories/story_viewer_screen.dart';
+import '../../features/timeline/timeline_screen.dart';
 import '../../core/localization/app_localizations.dart';
 
 /// Owns the navigation state the router redirects on:
@@ -323,6 +329,30 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/pulse',
+        builder: (context, state) => const PulseScreen(),
+      ),
+      GoRoute(
+        path: '/streak',
+        builder: (context, state) => const StreakScreen(),
+      ),
+      GoRoute(
+        path: '/timeline',
+        builder: (context, state) => const TimelineScreen(),
+      ),
+      GoRoute(
+        path: '/challenges',
+        builder: (context, state) => const ChallengesScreen(),
+      ),
+      GoRoute(
+        path: '/achievements',
+        builder: (context, state) => const AchievementsScreen(),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(
         path: '/post/:id',
