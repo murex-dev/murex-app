@@ -15,11 +15,18 @@ class SupabaseService {
 
   static Future<void> initialize() async {
     if (!isConfigured || _initialized) return;
-    await Supabase.initialize(
-      url: SupabaseConfig.url,
-      anonKey: SupabaseConfig.anonKey,
-    );
-    _initialized = true;
+    try {
+      await Supabase.initialize(
+        url: SupabaseConfig.url,
+        anonKey: SupabaseConfig.anonKey,
+      );
+      _initialized = true;
+    } catch (_) {
+      // Startup must never die here: a failed backend init must not
+      // kill the app — the router shows the setup screen instead and
+      // the app stays open.
+      _initialized = false;
+    }
   }
 
   /// Only call when [isConfigured] is true.
