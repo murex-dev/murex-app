@@ -78,8 +78,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _showError(state.error.toString());
       return;
     }
-    ref.read(routerNotifierProvider).refreshAuth();
-    if (mounted) context.go('/home');
+    // Google signs in inside the browser and comes back through the deep
+    // link; the router moves to /home on the auth event. Navigating here
+    // would show /home before the sign-in has actually finished.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context).t('googleContinueInBrowser'),
+        ),
+      ),
+    );
   }
 
   @override

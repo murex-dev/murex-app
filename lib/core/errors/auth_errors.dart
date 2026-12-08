@@ -7,9 +7,24 @@ class AuthErrors {
   static String friendly(Object error) {
     final message = _messageOf(error).toLowerCase();
 
+    if (message.contains('username_reserved')) {
+      return 'errorUsernameReserved';
+    }
+    if (message.contains('username_change_too_soon')) {
+      return 'errorUsernameChangeTooSoon';
+    }
+    if (message.contains('invalid_username')) {
+      return 'usernameInvalid';
+    }
     if (message.contains('invalid login credentials') ||
         message.contains('invalid email or password')) {
       return 'errorInvalidCredentials';
+    }
+    // a duplicate username is a sign-up failure like any other: telling the
+    // caller "this name is taken" lets anyone enumerate usernames
+    if (message.contains('profiles_username_key') ||
+        message.contains('username_taken')) {
+      return 'errorSignupFailed';
     }
     if (message.contains('user already registered') ||
         message.contains('already exists') ||

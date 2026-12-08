@@ -30,6 +30,8 @@ dependencies:
   image_picker: ^1.1.2
   # One-time cleanup of the session older builds kept in plain preferences
   shared_preferences: ^2.3.3
+  # Deep links: auth emails and the Google flow come back to the app
+  app_links: ^6.4.1
   # Secure local storage (onboarding flag, theme, locale)
   flutter_secure_storage: ^9.2.4
   # Local notifications (used later; kept for the spec's notification plans)
@@ -37,7 +39,7 @@ dependencies:
   # Fonts: Cairo (Arabic) + Inter (Latin), loaded at runtime.
   # Bundled font files are used instead as soon as they can be added
   # under assets/fonts (see README).
-  google_fonts: ^6.2.1
+  google_fonts: ^8.2.1
 
 dev_dependencies:
   flutter_test:
