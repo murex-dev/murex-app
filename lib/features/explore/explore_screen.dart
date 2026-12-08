@@ -158,7 +158,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       if (!mounted) return;
       setState(() => _followedHere.remove(id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+        SnackBar(
+            content: Text(AppLocalizations.of(context).t('backendNotReady'))),
       );
     }
   }
@@ -180,7 +181,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     // as chips when it is not.
     final meta = <String>[
       if (years != null && years > 0)
-        years == 1 ? 'سنة خبرة' : (years == 2 ? 'سنتين خبرة' : '$years سنين خبرة'),
+        years == 1
+            ? 'سنة خبرة'
+            : (years == 2 ? 'سنتين خبرة' : '$years سنين خبرة'),
       if (works > 0)
         works == 1 ? 'مشروع واحد' : (works == 2 ? 'مشروعين' : '$works مشاريع'),
     ];
@@ -363,22 +366,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   Widget _skillChips(List<String> skills) {
     if (skills.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 34,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final skill in <String>['', ...skills])
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: _FilterChip(
-                label: skill.isEmpty ? _t(context, 'الكل', 'All') : skill,
-                selected: _skillFilter == skill,
-                onTap: () => setState(() => _skillFilter = skill),
-              ),
-            ),
-        ],
-      ),
+    // Wrapped rather than scrolled sideways: a chip that runs past the edge
+    // reads as a broken word, so every chip gets its whole width instead.
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final skill in <String>['', ...skills])
+          _FilterChip(
+            label: skill.isEmpty ? _t(context, 'الكل', 'All') : skill,
+            selected: _skillFilter == skill,
+            onTap: () => setState(() => _skillFilter = skill),
+          ),
+      ],
     );
   }
 
@@ -404,10 +404,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       'paused' => _t(context, 'واقف', 'Paused'),
       _ => _t(context, 'فكرة', 'Idea'),
     };
-    final ownerName = ((owner['display_name'] as String?)?.trim().isNotEmpty ??
-            false)
-        ? (owner['display_name'] as String).trim()
-        : (owner['username'] as String?)?.trim() ?? '';
+    final ownerName =
+        ((owner['display_name'] as String?)?.trim().isNotEmpty ?? false)
+            ? (owner['display_name'] as String).trim()
+            : (owner['username'] as String?)?.trim() ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -692,8 +692,7 @@ class _FilterChip extends StatelessWidget {
             color: selected ? AppColors.brandViolet : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color:
-                  selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
+              color: selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
             ),
           ),
           child: Text(

@@ -115,7 +115,9 @@ class _AppShellState extends ConsumerState<AppShell> {
             widget.child,
             PositionedDirectional(
               start: 18,
-              bottom: 96,
+              // The bar is 62 high with its own 12 bottom inset, so 128 keeps
+              // the button clear of the bar instead of resting on its edge.
+              bottom: 128,
               child: IgnorePointer(
                 ignoring: !_fabVisible,
                 child: AnimatedSlide(

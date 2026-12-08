@@ -50,6 +50,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       return const [];
     }
   }
+
   int? _followersCount;
   int? _followingCount;
 
@@ -302,9 +303,11 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           final city = (profile['city'] as String?)?.trim() ?? '';
           final years = profile['years_experience'] as int?;
           final openToWork = profile['open_to_work'] == true;
-          final skills = (profile['skills'] as List?)?.cast<String>() ?? const [];
+          final skills =
+              (profile['skills'] as List?)?.cast<String>() ?? const [];
           final avatarUrl =
-              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
+              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
+                  '';
 
           return FutureBuilder<List<Map<String, dynamic>>>(
             future: _projectsFuture,
@@ -378,8 +381,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                       runSpacing: 8,
                                       children: [
                                         RoleBadge(
-                                          accountType:
-                                              profile['account_type'] as String?,
+                                          accountType: profile['account_type']
+                                              as String?,
                                           specialty:
                                               profile['specialty'] as String?,
                                           years: years,
@@ -451,8 +454,9 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                       children: [
                                         Expanded(
                                           child: GradientButton(
-                                            onPressed:
-                                                _followBusy ? null : _toggleFollow,
+                                            onPressed: _followBusy
+                                                ? null
+                                                : _toggleFollow,
                                             busy: _followBusy,
                                             height: 44,
                                             child: Text(
@@ -491,7 +495,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                             ),
                                             child: Icon(
                                               _isBlocked
-                                                  ? Icons.person_add_alt_1_rounded
+                                                  ? Icons
+                                                      .person_add_alt_1_rounded
                                                   : Icons.block_rounded,
                                               size: 18,
                                               color: const Color(0xFFDC2626),
@@ -599,71 +604,85 @@ class _Cover extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final coverUrl =
         (avatarPublicUrl(profile['cover_path'] as String?))?.trim() ?? '';
-    return Stack(
-      children: [
-        Container(
-          height: 172,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: [
-                cs.primary.withValues(alpha: 0.85),
-                cs.primary.withValues(alpha: 0.45),
-              ],
-            ),
-          ),
-          child: coverUrl.isEmpty
-              ? null
-              : Image.network(
-                  coverUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    // The avatar straddles the cover, so this block has to own the height the
+    // avatar hangs into. Left to overflow a 172 box, the next sliver painted
+    // over it and the circle came out cut at the blue edge.
+    return SizedBox(
+      height: 214,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: Container(
+              height: 172,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [
+                    cs.primary.withValues(alpha: 0.85),
+                    cs.primary.withValues(alpha: 0.45),
+                  ],
                 ),
-        ),
-        PositionedDirectional(
-          bottom: -2,
-          start: 20,
-          child: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: cs.surface,
-              shape: BoxShape.circle,
-            ),
-            child: CircleAvatar(
-              radius: 34,
-              backgroundColor: cs.surfaceContainerHighest,
-              backgroundImage:
-                  avatarUrl.isNotEmpty ? CachedNetworkImageProvider(avatarUrl) : null,
-              child: avatarUrl.isEmpty
-                  ? Text(
-                      displayName.isNotEmpty ? displayName.substring(0, 1) : '?',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    )
-                  : null,
+              ),
+              child: coverUrl.isEmpty
+                  ? null
+                  : Image.network(
+                      coverUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
             ),
           ),
-        ),
-        PositionedDirectional(
-          top: 8,
-          start: 8,
-          child: SafeArea(
-            child: IconButton(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_rounded),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.85),
-                foregroundColor: cs.onSurface,
+          PositionedDirectional(
+            bottom: 0,
+            start: 20,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                shape: BoxShape.circle,
+              ),
+              child: CircleAvatar(
+                radius: 34,
+                backgroundColor: cs.surfaceContainerHighest,
+                backgroundImage: avatarUrl.isNotEmpty
+                    ? CachedNetworkImageProvider(avatarUrl)
+                    : null,
+                child: avatarUrl.isEmpty
+                    ? Text(
+                        displayName.isNotEmpty
+                            ? displayName.substring(0, 1)
+                            : '?',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      )
+                    : null,
               ),
             ),
           ),
-        ),
-      ],
+          PositionedDirectional(
+            top: 8,
+            start: 8,
+            child: SafeArea(
+              child: IconButton(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.85),
+                  foregroundColor: cs.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

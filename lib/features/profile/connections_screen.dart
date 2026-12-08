@@ -73,6 +73,16 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/explore');
+            }
+          },
+        ),
         title: Text(_isFollowers ? l10n.followers : l10n.t('followingCount')),
       ),
       body: RefreshIndicator(
@@ -110,8 +120,7 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
                 final bio = (person['bio'] as String?)?.trim() ?? '';
                 final avatarUrl =
                     avatarPublicUrl(person['avatar_path'] as String?) ?? '';
-                final label =
-                    displayName.isNotEmpty ? displayName : username;
+                final label = displayName.isNotEmpty ? displayName : username;
                 return ListTile(
                   onTap: id.isEmpty ? null : () => context.push('/user/$id'),
                   leading: Container(
