@@ -67,7 +67,7 @@ class GradientButton extends StatelessWidget {
               boxShadow: enabled
                   ? [
                       BoxShadow(
-                        color: AppColors.brandViolet.withValues(alpha: 0.28),
+                        color: AppColors.lightAccent.withValues(alpha: 0.28),
                         blurRadius: 16,
                         offset: const Offset(0, 8),
                       ),

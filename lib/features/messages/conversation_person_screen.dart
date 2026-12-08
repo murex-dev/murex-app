@@ -292,7 +292,7 @@ class _ConversationPersonScreenState
                             child: Row(
                               children: [
                                 const Icon(Icons.folder_open_rounded,
-                                    size: 17, color: AppColors.brandViolet),
+                                    size: 17, color: AppColors.lightAccent),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -431,7 +431,7 @@ class _ConversationPersonScreenState
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brandViolet,
+                  backgroundColor: AppColors.lightAccent,
                   minimumSize: const Size.fromHeight(44),
                 ),
                 onPressed: () {
@@ -590,7 +590,7 @@ class _ConversationPersonScreenState
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.brandViolet),
+          Icon(icon, size: 18, color: AppColors.lightAccent),
           const SizedBox(width: 12),
           Text(
             label,

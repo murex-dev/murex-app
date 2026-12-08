@@ -251,7 +251,7 @@ class _EventCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.brandViolet,
+                            color: AppColors.lightAccent,
                           ),
                         ),
                       ),

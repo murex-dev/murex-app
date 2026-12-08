@@ -277,7 +277,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                         child: Row(
                           children: [
                             const Icon(Icons.history,
-                                size: 17, color: AppColors.brandViolet),
+                                size: 17, color: AppColors.lightAccent),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(

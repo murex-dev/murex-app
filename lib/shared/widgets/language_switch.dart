@@ -49,7 +49,7 @@ class LanguageSwitch extends ConsumerWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.brandViolet : Colors.transparent,
+          color: selected ? AppColors.lightAccent : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(

@@ -155,7 +155,7 @@ class MurexTopBarAction extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(start: 4),
         child: IconButton.filled(
           style: IconButton.styleFrom(
-            backgroundColor: AppColors.brandViolet,
+            backgroundColor: AppColors.lightAccent,
             foregroundColor: Colors.white,
             minimumSize: const Size(38, 38),
           ),
@@ -173,7 +173,7 @@ class MurexTopBarAction extends StatelessWidget {
       iconSize: 21,
       visualDensity: VisualDensity.compact,
       color: active
-          ? AppColors.brandViolet
+          ? AppColors.lightAccent
           : (isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5)),
     );
   }

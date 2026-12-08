@@ -339,14 +339,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             Row(
               children: [
                 const Icon(Icons.auto_awesome,
-                    size: 12, color: AppColors.brandViolet),
+                    size: 12, color: AppColors.lightAccent),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(reason,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontSize: 11, color: AppColors.brandViolet)),
+                          fontSize: 11, color: AppColors.lightAccent)),
                 ),
               ],
             ),
@@ -472,7 +472,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.brandViolet,
+                    color: AppColors.lightAccent,
                   ),
                 ),
               ),
@@ -859,10 +859,10 @@ class _FilterChip extends StatelessWidget {
           // which inside a Wrap turned every chip into a full-width bar.
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? AppColors.brandViolet : Colors.white,
+            color: selected ? AppColors.lightAccent : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
+              color: selected ? AppColors.lightAccent : const Color(0xFFDDE1EC),
             ),
           ),
           child: Text(
@@ -910,7 +910,7 @@ class _ExploreTabs extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: selected
-                    ? AppColors.brandViolet.withValues(alpha: 0.35)
+                    ? AppColors.lightAccent.withValues(alpha: 0.35)
                     : Colors.transparent,
               ),
             ),
@@ -920,7 +920,7 @@ class _ExploreTabs extends StatelessWidget {
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected
-                    ? AppColors.brandViolet
+                    ? AppColors.lightAccent
                     : const Color(0xFF8A93A8),
               ),
             ),

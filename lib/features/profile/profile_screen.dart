@@ -908,7 +908,7 @@ class _StreakChip extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon,
-              size: 15, color: filled ? Colors.white : AppColors.brandViolet),
+              size: 15, color: filled ? Colors.white : AppColors.lightAccent),
           const SizedBox(width: 5),
           Text(
             value,
@@ -961,7 +961,7 @@ class _StreakPanel extends StatelessWidget {
         border: Border.all(color: AppColors.lightTintBorder),
         boxShadow: [
           BoxShadow(
-            color: AppColors.brandViolet.withValues(alpha: 0.05),
+            color: AppColors.lightAccent.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 8),
           ),
@@ -1130,7 +1130,7 @@ class _ProjectCard extends StatelessWidget {
                 Text(
                   _statusLabel(status),
                   style: const TextStyle(
-                      fontSize: 10.5, color: AppColors.brandViolet),
+                      fontSize: 10.5, color: AppColors.lightAccent),
                 ),
                 if (technologies.isNotEmpty) ...[
                   const SizedBox(height: 6),

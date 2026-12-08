@@ -219,7 +219,7 @@ class PostCard extends StatelessWidget {
                                     width: 5,
                                     height: 5,
                                     decoration: const BoxDecoration(
-                                      color: AppColors.brandViolet,
+                                      color: AppColors.lightAccent,
                                       shape: BoxShape.circle,
                                     ),
                                   ),
@@ -229,7 +229,7 @@ class PostCard extends StatelessWidget {
                                     style: const TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.brandViolet,
+                                      color: AppColors.lightAccent,
                                     ),
                                   ),
                                 ],
@@ -320,7 +320,7 @@ class PostCard extends StatelessWidget {
                       child: _PostAction(
                         glyph: MurexGlyph.like(
                           color: isLiked
-                              ? AppColors.brandViolet
+                              ? AppColors.lightAccent
                               : const Color(0xFF6E7891),
                           filled: isLiked,
                         ),
@@ -594,7 +594,7 @@ class _PostAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? AppColors.brandViolet : const Color(0xFF5B6478);
+    final fg = active ? AppColors.lightAccent : const Color(0xFF5B6478);
     final text = label ?? (count == null ? '' : '$count');
     return Material(
       color: Colors.transparent,

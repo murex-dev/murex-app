@@ -329,7 +329,7 @@ class _AccountTypePicker extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.brandViolet,
+                  color: AppColors.lightAccent,
                 ),
               ),
             ],
@@ -381,11 +381,11 @@ class _TypeCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.brandViolet.withValues(alpha: 0.08)
+                ? AppColors.lightAccent.withValues(alpha: 0.08)
                 : const Color(0xFFF4F6FB),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? AppColors.brandViolet : const Color(0xFFE8EBF3),
+              color: selected ? AppColors.lightAccent : const Color(0xFFE8EBF3),
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -397,12 +397,12 @@ class _TypeCard extends StatelessWidget {
                   Icon(icon,
                       size: 18,
                       color: selected
-                          ? AppColors.brandViolet
+                          ? AppColors.lightAccent
                           : const Color(0xFF6E7891)),
                   const Spacer(),
                   if (selected)
                     const Icon(Icons.check_circle_rounded,
-                        size: 16, color: AppColors.brandViolet),
+                        size: 16, color: AppColors.lightAccent),
                 ],
               ),
               const SizedBox(height: 8),
@@ -450,10 +450,10 @@ class _ChoicePill extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? AppColors.brandViolet : Colors.white,
+            color: selected ? AppColors.lightAccent : Colors.white,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
+              color: selected ? AppColors.lightAccent : const Color(0xFFDDE1EC),
               width: selected ? 1.4 : 1,
             ),
           ),

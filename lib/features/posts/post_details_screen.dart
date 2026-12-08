@@ -405,7 +405,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                           child: Row(
                             children: [
                               const Icon(Icons.reply_rounded,
-                                  size: 14, color: AppColors.brandViolet),
+                                  size: 14, color: AppColors.lightAccent),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -417,7 +417,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.brandViolet,
+                                    color: AppColors.lightAccent,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -624,7 +624,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: BorderDirectional(
-                  start: BorderSide(color: AppColors.brandViolet, width: 3),
+                  start: BorderSide(color: AppColors.lightAccent, width: 3),
                 ),
                 borderRadius: BorderRadiusDirectional.horizontal(
                   start: Radius.zero,

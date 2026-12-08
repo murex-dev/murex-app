@@ -30,7 +30,7 @@ class MurexBottomBar extends StatelessWidget {
     final line = isDark ? const Color(0xFF2A3147) : const Color(0xFFE9EDFB);
     final iconColor =
         isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
-    const activeColor = AppColors.brandViolet;
+    const activeColor = AppColors.lightAccent;
 
     const items = <(IconData, IconData)>[
       (Icons.home_outlined, Icons.home_rounded),
@@ -197,7 +197,7 @@ class _CreateButton extends StatelessWidget {
             border: Border.all(color: Colors.white, width: 2),
             boxShadow: [
               BoxShadow(
-                color: AppColors.brandViolet
+                color: AppColors.lightAccent
                     .withValues(alpha: active ? 0.4 : 0.25),
                 blurRadius: active ? 16 : 12,
                 offset: const Offset(0, 5),

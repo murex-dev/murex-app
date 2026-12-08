@@ -629,7 +629,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               height: 34,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brandViolet,
+                  backgroundColor: AppColors.lightAccent,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -709,7 +709,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 width: double.infinity,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brandViolet,
+                    backgroundColor: AppColors.lightAccent,
                     minimumSize: const Size.fromHeight(46),
                   ),
                   onPressed: () {
@@ -1071,7 +1071,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     width: 42,
                     height: 42,
                     child: Material(
-                      color: AppColors.brandViolet,
+                      color: AppColors.lightAccent,
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),

@@ -404,7 +404,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         onPressed: _saving ? null : _save,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(50),
-                          backgroundColor: AppColors.brandViolet,
+                          backgroundColor: AppColors.lightAccent,
                         ),
                         child: _saving
                             ? const SizedBox(
@@ -449,7 +449,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: const BoxDecoration(
-                  color: AppColors.brandViolet,
+                  color: AppColors.lightAccent,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.camera_alt_rounded,

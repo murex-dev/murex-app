@@ -159,7 +159,7 @@ class LocationFields extends StatelessWidget {
                       title: Text(option),
                       trailing: isSelected
                           ? const Icon(Icons.check_rounded,
-                              color: AppColors.brandViolet)
+                              color: AppColors.lightAccent)
                           : null,
                       onTap: () => Navigator.of(sheetContext).pop(option),
                     );

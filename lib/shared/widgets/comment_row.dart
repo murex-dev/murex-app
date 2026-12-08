@@ -166,7 +166,7 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = liked ? AppColors.brandViolet : const Color(0xFF6E7891);
+    final color = liked ? AppColors.lightAccent : const Color(0xFF6E7891);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),

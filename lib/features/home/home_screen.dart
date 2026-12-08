@@ -712,7 +712,7 @@ class _CheckInSheet extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.brandViolet.withValues(alpha: 0.07),
+                color: AppColors.lightAccent.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -721,7 +721,7 @@ class _CheckInSheet extends StatelessWidget {
                   Row(
                     children: [
                       const Icon(Icons.flag_rounded,
-                          size: 16, color: AppColors.brandViolet),
+                          size: 16, color: AppColors.lightAccent),
                       const SizedBox(width: 8),
                       Text(
                         l10n.t('streakMissionTitle'),
@@ -815,7 +815,7 @@ void _showDayDialog(
                     child: Row(
                       children: [
                         const Icon(Icons.check_circle_rounded,
-                            size: 16, color: AppColors.brandViolet),
+                            size: 16, color: AppColors.lightAccent),
                         const SizedBox(width: 8),
                         Text(_activityLabel(l10n, kind)),
                       ],
@@ -1007,7 +1007,7 @@ class _PeopleRow extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: AppColors.brandViolet
+                                  color: AppColors.lightAccent
                                       .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -1018,7 +1018,7 @@ class _PeopleRow extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.brandViolet,
+                                    color: AppColors.lightAccent,
                                   ),
                                 ),
                               ),
@@ -1075,7 +1075,7 @@ class _PeopleRow extends StatelessWidget {
                                   onTap: id.isEmpty ? null : () => onFollow(id),
                                   child: Ink(
                                     decoration: BoxDecoration(
-                                      color: AppColors.brandViolet
+                                      color: AppColors.lightAccent
                                           .withValues(alpha: 0.10),
                                       borderRadius: BorderRadius.circular(9),
                                     ),
@@ -1085,7 +1085,7 @@ class _PeopleRow extends StatelessWidget {
                                         style: const TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w800,
-                                          color: AppColors.brandViolet,
+                                          color: AppColors.lightAccent,
                                         ),
                                       ),
                                     ),
@@ -1149,7 +1149,7 @@ class _StreakDayCell extends StatelessWidget {
                 color: active ? null : const Color(0xFFEFF2FC),
                 borderRadius: BorderRadius.circular(9),
                 border: isToday && !active
-                    ? Border.all(color: AppColors.brandViolet, width: 1.2)
+                    ? Border.all(color: AppColors.lightAccent, width: 1.2)
                     : null,
               ),
               child: Text(
