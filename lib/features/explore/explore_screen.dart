@@ -759,10 +759,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   if (loading)
                     const LoadingSkeleton()
                   else if (shown.isEmpty)
-                    EmptyState(
+                    SectionEmpty(
                       icon: Icons.person_search_outlined,
-                      title: _t(context, 'مفيش حد بالمهارة دي',
+                      title: _t(context, 'مفيش حد بالمهارة دي لسه',
                           'Nobody with that skill yet'),
+                      actionLabel: _t(context, 'شوف الكل', 'Show all'),
+                      onAction: () => setState(() => _skillFilter = ''),
                     )
                   else
                     ...shown.map(_personCard),

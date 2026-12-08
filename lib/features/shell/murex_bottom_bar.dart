@@ -39,15 +39,36 @@ class MurexBottomBar extends StatelessWidget {
       (Icons.person_outline_rounded, Icons.person_rounded),
     ];
 
+    final pageTint =
+        isDark ? AppColors.darkTint : AppColors.lightTint;
     return Padding(
       // the bar floats: a margin under it and on both sides
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: SizedBox(
-        height: _barHeight + 30,
+        height: _barHeight + 34,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
           children: [
+            // the page fades out before the button, so nothing reads as
+            // sitting underneath it
+            Positioned(
+              left: -14,
+              right: -14,
+              top: 0,
+              height: 34,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [pageTint.withValues(alpha: 0), pageTint],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Positioned(
               left: 0,
               right: 0,
