@@ -25,6 +25,7 @@ import '../../features/posts/create_post_screen.dart';
 import '../../features/explore/explore_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/jobs/jobs_screen.dart';
+import '../../features/jobs/job_detail_screen.dart';
 import '../../features/jobs/new_job_screen.dart';
 import '../../features/posts/post_details_screen.dart';
 import '../../features/messages/conversation_screen.dart';
@@ -339,6 +340,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs/new',
         builder: (context, state) => const NewJobScreen(),
+      ),
+      GoRoute(
+        path: '/jobs/:id',
+        builder: (context, state) =>
+            JobDetailScreen(jobId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/conversation/:id',

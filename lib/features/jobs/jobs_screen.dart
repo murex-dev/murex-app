@@ -112,7 +112,11 @@ class _JobsScreenState extends State<JobsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
               itemCount: rows.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _JobCard(job: rows[index]),
+              itemBuilder: (context, index) => _JobCard(
+                job: rows[index],
+                onTap: () => context.push('/jobs/${rows[index]['id']}').then(
+                    (_) => mounted ? setState(() => _future = _load()) : null),
+              ),
             );
           },
         ),
@@ -123,9 +127,10 @@ class _JobsScreenState extends State<JobsScreen> {
 
 /// One job as it is stored: what is needed, for how much, for how long.
 class _JobCard extends StatelessWidget {
-  const _JobCard({required this.job});
+  const _JobCard({required this.job, required this.onTap});
 
   final Map<String, dynamic> job;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -140,64 +145,68 @@ class _JobCard extends StatelessWidget {
         : '';
     final city = client is Map ? (client['city']?.toString() ?? '') : '';
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightTintBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1B2130),
-            ),
-          ),
-          if (description.isNotEmpty) ...[
-            const SizedBox(height: 4),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.lightTintBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
+              title,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1B2130),
+              ),
+            ),
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              [
+                if (clientName.isNotEmpty) clientName,
+                if (city.isNotEmpty) city,
+                if (specialty.isNotEmpty) specialty,
+              ].join(' · '),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (budget != null)
+                  Text(
+                    '$budget EGP',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1B2130),
+                    ),
+                  ),
+                const Spacer(),
+                if (duration != null)
+                  Text(
+                    duration == 1 ? 'يوم واحد' : '$duration يوم',
+                    style: const TextStyle(
+                        fontSize: 11.5, color: Color(0xFF8A93A8)),
+                  ),
+              ],
             ),
           ],
-          const SizedBox(height: 8),
-          Text(
-            [
-              if (clientName.isNotEmpty) clientName,
-              if (city.isNotEmpty) city,
-              if (specialty.isNotEmpty) specialty,
-            ].join(' · '),
-            style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              if (budget != null)
-                Text(
-                  '$budget EGP',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1B2130),
-                  ),
-                ),
-              const Spacer(),
-              if (duration != null)
-                Text(
-                  duration == 1 ? 'يوم واحد' : '$duration يوم',
-                  style:
-                      const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

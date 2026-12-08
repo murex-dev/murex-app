@@ -47,9 +47,8 @@ class _NewJobScreenState extends State<NewJobScreen> {
       await Supabase.instance.client.from('jobs').insert({
         'client_id': me.id,
         'title': _title.text.trim(),
-        'description': _description.text.trim().isEmpty
-            ? null
-            : _description.text.trim(),
+        'description':
+            _description.text.trim().isEmpty ? null : _description.text.trim(),
         'specialty': _specialty,
         'budget': int.tryParse(_budget.text.trim()),
         'duration': int.tryParse(_duration.text.trim()),
