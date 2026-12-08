@@ -169,24 +169,62 @@ class NotificationsListState extends ConsumerState<NotificationsList> {
     }
   }
 
-  void _open(Map<String, dynamic> row) {
+  /// A notification opens the thing it is about, not a section that looks
+  /// roughly like it. A follow has no entity, so the person is the
+  /// destination; a reply carries the comment, so the comment is asked which
+  /// post it sits on before the screen moves.
+  Future<void> _open(Map<String, dynamic> row) async {
     _markRead(row);
     final entity = row['entity_id'] as String?;
     final type = row['entity_type'] as String?;
-    if (entity == null || type == null) return;
+    final kind = row['kind'] as String?;
+    final actor = row['actor_id'] as String?;
+
+    if (kind == 'new_follower' && (actor ?? '').isNotEmpty) {
+      context.push('/user/$actor');
+      return;
+    }
+    if (entity == null) return;
+
     switch (type) {
       case 'post':
         context.push('/post/$entity');
+      case 'comment':
+        final postId = await _postOfComment(entity);
+        if (!mounted) return;
+        if (postId != null && postId.isNotEmpty) {
+          context.push('/post/$postId');
+        } else if ((actor ?? '').isNotEmpty) {
+          context.push('/user/$actor');
+        }
       case 'conversation':
         context.push('/conversation/$entity');
+      case 'story':
+        context.push('/stories/view/$entity');
       case 'project':
-        context.push('/profile');
+        if ((actor ?? '').isNotEmpty) context.push('/user/$actor');
       case 'circle':
         context.push('/circles');
       case 'challenge':
         context.push('/challenges');
       default:
         break;
+    }
+  }
+
+  /// The post a comment hangs on, or null when it hangs on a project.
+  Future<String?> _postOfComment(String commentId) async {
+    final db = _db;
+    if (db == null) return null;
+    try {
+      final row = await db
+          .from('comments')
+          .select('post_id')
+          .eq('id', commentId)
+          .maybeSingle();
+      return row?['post_id']?.toString();
+    } catch (_) {
+      return null;
     }
   }
 

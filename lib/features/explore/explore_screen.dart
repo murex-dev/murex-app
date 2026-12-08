@@ -29,6 +29,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final Set<String> _followedHere = {};
   Future<List<Map<String, dynamic>>>? _suggestedFuture;
   Future<List<Map<String, dynamic>>>? _trendingFuture;
+  Future<List<Map<String, dynamic>>>? _projectsFuture;
+  String _skillFilter = '';
   List<Map<String, dynamic>>? _searchUsers;
   List<Map<String, dynamic>>? _searchPosts;
   bool _searching = false;
@@ -39,6 +41,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     super.initState();
     _suggestedFuture = _loadSuggested();
     _trendingFuture = _loadTrending();
+    _projectsFuture = _loadProjects();
   }
 
   @override
@@ -65,6 +68,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(10);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Projects are public rows already; the section shows what people are
+  /// building, which is the other half of the market the app is for.
+  Future<List<Map<String, dynamic>>> _loadProjects() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select(
+              '*, profiles!projects_owner_id_fkey(display_name, username, avatar_path)')
+          .eq('is_public', true)
+          .order('created_at', ascending: false)
+          .limit(8);
       return (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -305,6 +327,186 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
+  String _t(BuildContext context, String ar, String en) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+  /// The skills that actually appear on the people this screen found, most
+  /// common first: a filter built from the rows, never a fixed list that can
+  /// promise a skill nobody has.
+  List<String> _topSkills(List<Map<String, dynamic>> people) {
+    final counts = <String, int>{};
+    for (final person in people) {
+      final skills = person['skills'];
+      if (skills is! List) continue;
+      for (final skill in skills) {
+        final name = skill.toString().trim();
+        if (name.isEmpty) continue;
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+    }
+    final ranked = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return ranked.take(8).map((entry) => entry.key).toList();
+  }
+
+  Widget _sectionTitle(String title) => Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF1B2130),
+          ),
+        ),
+      );
+
+  Widget _skillChips(List<String> skills) {
+    if (skills.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final skill in <String>['', ...skills])
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: _FilterChip(
+                label: skill.isEmpty ? _t(context, 'الكل', 'All') : skill,
+                selected: _skillFilter == skill,
+                onTap: () => setState(() => _skillFilter = skill),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// A project row: what it is, who is building it, and where it stands.
+  Widget _projectCard(Map<String, dynamic> project) {
+    final owner = project['profiles'] is Map
+        ? Map<String, dynamic>.from(project['profiles'] as Map)
+        : const <String, dynamic>{};
+    final ownerId = project['owner_id']?.toString() ?? '';
+    final name = (project['name'] as String?)?.trim() ?? '';
+    final description = (project['description'] as String?)?.trim() ?? '';
+    final status = project['status']?.toString() ?? 'idea';
+    final technologies = project['technologies'] is List
+        ? (project['technologies'] as List)
+            .map((tech) => tech.toString().trim())
+            .where((tech) => tech.isNotEmpty)
+            .take(3)
+            .toList()
+        : const <String>[];
+    final statusLabel = switch (status) {
+      'in_progress' => _t(context, 'شغال عليه', 'In progress'),
+      'completed' => _t(context, 'خلص', 'Done'),
+      'paused' => _t(context, 'واقف', 'Paused'),
+      _ => _t(context, 'فكرة', 'Idea'),
+    };
+    final ownerName = ((owner['display_name'] as String?)?.trim().isNotEmpty ??
+            false)
+        ? (owner['display_name'] as String).trim()
+        : (owner['username'] as String?)?.trim() ?? '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lightTintBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1B2130),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.lightChipTint,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.brandViolet,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF5B6478)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (ownerName.isNotEmpty)
+                Expanded(
+                  child: InkWell(
+                    onTap: ownerId.isEmpty
+                        ? null
+                        : () => context.push('/user/$ownerId'),
+                    child: Text(
+                      ownerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF8A93A8),
+                      ),
+                    ),
+                  ),
+                ),
+              for (final tech in technologies)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F6FB),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      tech,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0xFF5B6478),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -361,67 +563,149 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             ],
           ],
-        ] else ...[
-          Text(
-            l10n.suggestedDevelopers,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+        ] else
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _suggestedFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LoadingSkeleton();
-              }
-              final users = snapshot.data ?? [];
-              if (users.isEmpty) {
-                return EmptyState(
-                  icon: Icons.person_search_outlined,
-                  title: l10n.t('noResultsFound'),
-                );
-              }
+              final people = snapshot.data ?? const <Map<String, dynamic>>[];
+              final loading =
+                  snapshot.connectionState == ConnectionState.waiting;
+              final skills = _topSkills(people);
+              final shown = _skillFilter.isEmpty
+                  ? people
+                  : people.where((person) {
+                      final list = person['skills'];
+                      return list is List &&
+                          list.any((skill) =>
+                              skill.toString().trim() == _skillFilter);
+                    }).toList();
+
               return Column(
-                children: users.map(_personCard).toList(),
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-          Text(
-            l10n.trendingPosts,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          FutureBuilder<List<Map<String, dynamic>>>(
-            future: _trendingFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LoadingSkeleton();
-              }
-              final posts = snapshot.data ?? [];
-              if (posts.isEmpty) {
-                return EmptyState(
-                  icon: Icons.article_outlined,
-                  title: l10n.noPostsYet,
-                  subtitle: l10n.noPostsYetDesc,
-                );
-              }
-              return Column(
-                children: posts
-                    .map(
-                      (post) => PostCard(
-                        post: post,
-                        onTap: () {
-                          final id = post['id']?.toString() ?? '';
-                          if (id.isNotEmpty) context.push('/post/$id');
-                        },
-                      ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(
+                      _t(context, 'مين يقدر يبني لك', 'Who can build it')),
+                  _skillChips(skills),
+                  const SizedBox(height: 10),
+                  if (loading)
+                    const LoadingSkeleton()
+                  else if (shown.isEmpty)
+                    EmptyState(
+                      icon: Icons.person_search_outlined,
+                      title: _t(context, 'مفيش حد بالمهارة دي',
+                          'Nobody with that skill yet'),
                     )
-                    .toList(),
+                  else
+                    ...shown.map(_personCard),
+                  const SizedBox(height: 18),
+                  _sectionTitle(
+                      _t(context, 'مشاريع شغالة', 'Projects in progress')),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _projectsFuture,
+                    builder: (context, projectsSnapshot) {
+                      if (projectsSnapshot.connectionState ==
+                          ConnectionState.waiting) {
+                        return const LoadingSkeleton();
+                      }
+                      final projects = projectsSnapshot.data ??
+                          const <Map<String, dynamic>>[];
+                      if (projects.isEmpty) {
+                        return Text(
+                          _t(context, 'مفيش مشاريع معروضة لسه',
+                              'No projects on show yet'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF8A93A8),
+                          ),
+                        );
+                      }
+                      return Column(
+                        children: projects.map(_projectCard).toList(),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  _sectionTitle(_t(context, 'منشورات رائجة', 'Trending posts')),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _trendingFuture,
+                    builder: (context, postsSnapshot) {
+                      if (postsSnapshot.connectionState ==
+                          ConnectionState.waiting) {
+                        return const LoadingSkeleton();
+                      }
+                      final posts = postsSnapshot.data ?? [];
+                      if (posts.isEmpty) {
+                        return EmptyState(
+                          icon: Icons.article_outlined,
+                          title: l10n.noPostsYet,
+                          subtitle: l10n.noPostsYetDesc,
+                        );
+                      }
+                      return Column(
+                        children: posts
+                            .map(
+                              (post) => PostCard(
+                                post: post,
+                                onTap: () {
+                                  final id = post['id']?.toString() ?? '';
+                                  if (id.isNotEmpty) context.push('/post/$id');
+                                },
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
+                ],
               );
             },
           ),
-        ],
       ],
+    );
+  }
+}
+
+/// One filter chip: the skills come from the rows on screen, so a chip always
+/// has somebody behind it.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.brandViolet : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color:
+                  selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : const Color(0xFF39404F),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
