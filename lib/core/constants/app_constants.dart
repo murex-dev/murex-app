@@ -8,8 +8,9 @@ class AppConstants {
       'مساحتك لمشاركة رحلتك التقنية، والتواصل مع المطورين، وتسجيل إنجازاتك، والتقدم مع مجتمع يشبهك.';
   static const String packageName = 'com.murex.app';
 
-  /// Logo asset used on splash / login / app bar.
-  static const String logoAsset = 'assets/images/murex_logo.png';
+  /// Approved mark only (geometric dog face), no wordmark: used on splash,
+  /// login and the app bar. The app name is always drawn as text next to it.
+  static const String logoAsset = 'assets/images/murex_mark.png';
 
   /// Feed pagination.
   static const int feedPageSize = 20;
