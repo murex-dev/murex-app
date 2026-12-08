@@ -55,6 +55,13 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.debug
+            // AGP 9 enables R8 minification + resource shrinking for release
+            // builds by default. Flutter apps are built unminified; R8 full
+            // mode strips classes that the engine and plugins reach by
+            // reflection, which kills the app right after launch.
+            // Keep Flutter's default: no minify, no resource shrinking.
+            minifyEnabled false
+            shrinkResources false
         }
     }
 }

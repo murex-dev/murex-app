@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Temporary logo (v6 #2, chosen 2026-12-07): geometric dog face (pointed ears + M).
-     A final logo replaces this later. -->
+     A final logo replaces this later.
+     The foreground must NOT point at @mipmap/ic_launcher: on API 26+ that
+     resolves to this very file, and the launcher then fails to load the icon. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@android:color/white"/>
-    <foreground android:drawable="@mipmap/ic_launcher"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
 </adaptive-icon>
