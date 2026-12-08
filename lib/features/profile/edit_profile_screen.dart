@@ -308,14 +308,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       _section(theme, _t('نوع الحساب', 'Account type')),
                       SegmentedButton<String>(
                         segments: [
+                          // Two nouns, not two conjugations of one verb: a
+                          // shadda is not a difference a reader should have to
+                          // spot, and صاحب مهارة is the badge the cards already
+                          // use for the same person.
                           ButtonSegment(
                             value: 'skill',
-                            label: Text(_t('بشتغل', 'I do the work')),
+                            label: Text(_t('صاحب مهارة', 'Skill owner')),
                             icon: const Icon(Icons.code_rounded, size: 18),
                           ),
                           ButtonSegment(
                             value: 'business',
-                            label: Text(_t('بشغّل', 'I hire')),
+                            label: Text(_t('صاحب شغل', 'Business owner')),
                             icon: const Icon(Icons.business_center_outlined,
                                 size: 18),
                           ),
