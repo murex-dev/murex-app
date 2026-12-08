@@ -35,7 +35,7 @@ class AuthShell extends StatefulWidget {
     this.footer,
     this.headerHeight = 160,
     this.headerTone = AuthHeaderTone.gradient,
-    this.markInTile = true,
+    this.markInTile = false,
   });
 
   final String title;

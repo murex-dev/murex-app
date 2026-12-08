@@ -16,7 +16,7 @@ class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
     super.key,
     this.headerTone = AuthHeaderTone.gradient,
-    this.markInTile = true,
+    this.markInTile = false,
   });
 
   /// Presentation of the header, so the same screen can be seen with the
