@@ -143,12 +143,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       subtitle: l10n.t('signupSubtitle'),
       showBack: true,
       onBack: () => context.pop(),
-      footer: Center(
-        child: TextButton(
-          onPressed: isLoading ? null : () => context.push('/login'),
-          child: Text(l10n.t('alreadyHaveAccount')),
-        ),
-      ),
       children: [
         Form(
           key: _formKey,
