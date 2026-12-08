@@ -103,9 +103,12 @@ const Map<String, String> arStrings = {
   'emailRequired': 'من فضلك أدخل بريدك الإلكتروني',
   'emailInvalid': 'من فضلك أدخل بريدًا إلكترونيًا صحيحًا',
   'passwordRequired': 'من فضلك أدخل كلمة المرور',
-  'passwordTooShort': 'كلمة المرور لازم تكون 6 أحرف على الأقل',
+  'passwordTooShort': 'كلمة المرور لازم تكون 8 أحرف على الأقل',
   'passwordsDoNotMatch': 'كلمتا المرور غير متطابقتين',
   'usernameRequired': 'من فضلك اختر اسم مستخدم',
+  'errorUsernameReserved': 'اليوزر نيم ده غير متاح.',
+  'errorUsernameChangeTooSoon':
+      'تقدر تغيّر اليوزر نيم مرة كل 30 يوم.',
   'usernameInvalid':
       'اسم المستخدم يقبل الحروف والأرقام و _ فقط',
   'displayNameRequired': 'من فضلك أدخل الاسم المعروض',

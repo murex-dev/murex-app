@@ -49,6 +49,8 @@ grant select, update on public.conversation_members to authenticated;
 grant select on public.conversations to authenticated;
 
 -- read-only reference data
+grant select on public.reserved_usernames to authenticated;
+
 grant select on
   public.achievements, public.user_achievements, public.challenges,
   public.daily_pulses, public.daily_pulse_options, public.streaks,
@@ -98,6 +100,7 @@ grant execute on function
 -- 1. Enable RLS everywhere
 -- ---------------------------------------------------------------------------
 alter table public.profiles              enable row level security;
+alter table public.reserved_usernames    enable row level security;
 alter table public.user_settings         enable row level security;
 alter table public.follows               enable row level security;
 alter table public.projects              enable row level security;
@@ -158,6 +161,10 @@ create policy profiles_insert on public.profiles
 create policy profiles_update on public.profiles
   for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
+
+-- the app checks a name against this list before submitting it
+create policy reserved_usernames_select on public.reserved_usernames
+  for select to authenticated using (true);
 
 create policy user_settings_select on public.user_settings
   for select to authenticated using (user_id = auth.uid());

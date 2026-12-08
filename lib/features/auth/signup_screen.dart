@@ -66,7 +66,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _validatePassword(String? value) {
     final l10n = AppLocalizations.of(context);
     if ((value ?? '').isEmpty) return l10n.t('passwordRequired');
-    if (value!.length < 6) return l10n.t('passwordTooShort');
+    if (value!.length < 8) return l10n.t('passwordTooShort');
     return null;
   }
 
@@ -85,7 +85,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     await ref.read(authControllerProvider.notifier).signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
-          username: _usernameController.text.trim(),
+          // the database only stores lowercase usernames, so the app does not
+          // let a capital letter become a surprise failure at submit
+          username: _usernameController.text.trim().toLowerCase(),
           displayName: _displayNameController.text.trim(),
         );
     if (!mounted) return;
