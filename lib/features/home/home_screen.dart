@@ -42,7 +42,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _streakLoaded = false;
 
   List<Map<String, dynamic>> _people = [];
-  Map<String, int> _pulse = const {'people': 0, 'posts': 0, 'comments': 0};
 
   /// Which activities were recorded on which day, so a day tile can say what
   /// that day actually held instead of being a coloured square.
@@ -56,7 +55,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _loadFollowing();
     _loadStreak();
     _loadPeople();
-    _loadPulse();
     feedRefresh.addListener(_reload);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showConfirmation());
   }
@@ -178,7 +176,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final rows = await SupabaseService.client
           .from('profiles')
-          .select('id, display_name, username, avatar_path, bio, skills, current_learning')
+          .select('*')
           .neq('id', userId ?? '00000000-0000-0000-0000-000000000000')
           .limit(10);
       if (!mounted) return;
@@ -190,28 +188,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (_) {
       if (mounted) setState(() => _people = []);
     }
-  }
-
-  Future<void> _loadPulse() async {
-    Future<int> count(String table) async {
-      try {
-        final res = await SupabaseService.client
-            .from(table)
-            .select('id')
-            .count(CountOption.exact);
-        return res.count;
-      } catch (_) {
-        return 0;
-      }
-    }
-
-    final people = await count('profiles');
-    final posts = await count('posts');
-    final comments = await count('comments');
-    if (!mounted) return;
-    setState(() {
-      _pulse = {'people': people, 'posts': posts, 'comments': comments};
-    });
   }
 
   Future<void> _toggleFollow(Map<String, dynamic> post) async {
@@ -370,6 +346,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6FB),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _postsFuture,
         builder: (context, snapshot) {
@@ -384,52 +361,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             );
           }
           final posts = snapshot.data ?? [];
+          final visible = posts.take(6).toList();
           return RefreshIndicator(
             onRefresh: () async {
               _reload();
               await _loadStories();
               await _loadStreak();
               await _loadPeople();
-              await _loadPulse();
             },
             child: ListView(
               // clear the bottom navigation
               padding: const EdgeInsets.only(bottom: 96),
               children: [
+                _HomeStrip(
+                  streak: _streak,
+                  best: _bestStreak,
+                  loaded: _streakLoaded,
+                  days: _streakDays,
+                  activities: _activitiesByDay,
+                  onLog: () => context.push('/create'),
+                ),
                 StoriesBar(
                   stories: _stories,
                   onAddStory: () => context.push('/stories/create'),
                   onViewStory: (id) => context.push('/stories/view/$id'),
                 ),
-                _StreakCard(
-                  streak: _streak,
-                  best: _bestStreak,
-                  days: _streakDays,
-                  loaded: _streakLoaded,
-                  activities: _activitiesByDay,
-                  onLog: () => context.push('/create'),
-                ),
-                _SectionHeader(
-                  title: l10n.t('peopleNearby'),
-                  onSeeAll: () => context.push('/explore'),
-                ),
-                _PeopleRow(
-                  people: _people,
-                  following: _followingIds,
-                  onFollow: _toggleFollowUser,
-                ),
-                _SectionHeader(title: l10n.t('networkPulse')),
-                _PulseRow(
-                  pulse: _pulse,
-                  onPeople: () => context.push('/explore'),
-                  onPosts: () => context.push('/explore'),
-                  onComments: () => context.push('/profile'),
-                ),
                 _SectionHeader(
                   title: l10n.t('latestPosts'),
                   onSeeAll: () => context.push('/explore'),
                 ),
-                if (posts.isEmpty)
+                if (visible.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: EmptyState(
@@ -438,7 +399,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       subtitle: l10n.noPostsYetDesc,
                     ),
                   ),
-                for (final post in posts.take(3)) _buildPost(post),
+                // The feed is the page. People appear once, at a natural pause
+                // after the second post, instead of as a block above everything.
+                for (var i = 0; i < visible.length; i++) ...[
+                  _buildPost(visible[i]),
+                  if (i == 1 && _people.isNotEmpty) ...[
+                    _SectionHeader(
+                      title: l10n.t('peopleNearby'),
+                      onSeeAll: () => context.push('/explore'),
+                    ),
+                    _PeopleRow(
+                      people: _people,
+                      following: _followingIds,
+                      onFollow: _toggleFollowUser,
+                    ),
+                  ],
+                ],
               ],
             ),
           );
@@ -487,196 +463,99 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// The streak is part of the idea, so it gets real estate and it answers the
-/// tap: the card opens the check-in, today's mission lives inside the card
-/// rather than only on another screen, and every day tile says what that day
-/// actually held.
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({
+/// Home opens on one thin line, not a card: who you are, where the streak
+/// stands, and today's mission, all in the strip that opens the check-in.
+class _HomeStrip extends StatelessWidget {
+  const _HomeStrip({
     required this.streak,
     required this.best,
-    required this.days,
     required this.loaded,
+    required this.days,
     required this.activities,
     required this.onLog,
   });
 
   final int streak;
   final int best;
-  final Set<String> days;
   final bool loaded;
+  final Set<String> days;
   final Map<String, List<String>> activities;
   final VoidCallback onLog;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final now = DateTime.now();
+    final myId = AuthService().currentUser?.id ?? '';
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _openCheckIn(context),
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.lightTintBorder),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brandViolet.withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (_) => _CheckInSheet(
+            streak: streak,
+            best: best,
+            days: days,
+            activities: activities,
+            onLog: onLog,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          loaded ? '$streak' : '·',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            height: 1.1,
-                          ),
-                        ),
-                        Text(
-                          l10n.t('days'),
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.t('streakTitle'),
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          best > 0
-                              ? l10n.t('streakBest').replaceAll('%s', '$best')
-                              : l10n.t('streakHint'),
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF5B6478)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: onLog,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.brandGradient,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          l10n.t('logToday'),
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              GradientRing(
+                size: 38,
+                thickness: 2,
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: avatarColorFor(myId),
+                  child: const Icon(Icons.person_rounded,
+                      size: 17, color: Colors.white),
+                ),
               ),
-              const SizedBox(height: 12),
-              // Today's mission sits in the card, not on a screen of its own.
+              const SizedBox(width: 10),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.brandViolet.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: AppColors.brandGradient,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.flag_rounded,
-                        size: 16, color: AppColors.brandViolet),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${l10n.t('streakMissionTitle')}: ${l10n.t('streakMissionBody')}',
-                        style: const TextStyle(
-                            fontSize: 11.5,
-                            height: 1.35,
-                            color: Color(0xFF3D465C)),
+                    const Icon(Icons.local_fire_department_rounded,
+                        size: 14, color: Colors.white),
+                    const SizedBox(width: 3),
+                    Text(
+                      loaded ? '$streak' : '·',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              // Two weeks of the month, each cell tappable for what it held.
-              Row(
-                children: [
-                  for (var i = 13; i >= 0; i--)
-                    Expanded(
-                      child: _StreakDayCell(
-                        date: now.subtract(Duration(days: i)),
-                        active:
-                            days.contains(_dayKey(now.subtract(Duration(days: i)))),
-                        isToday: i == 0,
-                        onTap: () => _showDayDialog(
-                          context,
-                          now.subtract(Duration(days: i)),
-                          activities,
-                        ),
-                      ),
-                    ),
-                ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${l10n.t('streakMissionTitle')}: ${l10n.t('streakMissionShort')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF5B6478),
+                  ),
+                ),
               ),
+              const Icon(Icons.chevron_left_rounded,
+                  size: 18, color: Color(0xFF9AA3B7)),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _openCheckIn(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => _CheckInSheet(
-        streak: streak,
-        best: best,
-        days: days,
-        activities: activities,
-        onLog: () {
-          Navigator.of(sheetContext).pop();
-          onLog();
-        },
       ),
     );
   }
@@ -888,6 +767,39 @@ void _showDayDialog(
   );
 }
 
+/// The account type reads first on a person card: who they are decides
+/// whether the card is worth opening, not the two skills they listed.
+String? _roleLabel(AppLocalizations l10n, Map<String, dynamic> person) {
+  final type = (person['account_type'] as String?)?.trim();
+  final specialty = (person['specialty'] as String?)?.trim();
+  final workKind = (person['work_kind'] as String?)?.trim();
+  if (type == 'business') {
+    switch (workKind) {
+      case 'company':
+        return l10n.t('roleCompany');
+      case 'project':
+        return l10n.t('roleProject');
+      case 'hiring':
+        return l10n.t('roleHiring');
+      default:
+        return l10n.t('roleBusinessOwner');
+    }
+  }
+  if (type == null || type.isEmpty) return null;
+  switch (specialty) {
+    case 'developer':
+      return l10n.t('roleDeveloper');
+    case 'designer':
+      return l10n.t('roleDesigner');
+    case 'marketing':
+      return l10n.t('roleMarketing');
+    case 'content':
+      return l10n.t('roleContent');
+    default:
+      return l10n.t('roleSkillOwner');
+  }
+}
+
 String _activityLabel(AppLocalizations l10n, String kind) {
   switch (kind) {
     case 'post':
@@ -935,6 +847,8 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+/// People as a snapping carousel: two whole cards on screen, never a card cut
+/// in half at the edge, and the follow control lives on the card itself.
 class _PeopleRow extends StatelessWidget {
   const _PeopleRow({
     required this.people,
@@ -969,11 +883,10 @@ class _PeopleRow extends StatelessWidget {
     }
     return SizedBox(
       height: 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: PageView.builder(
+        padEnds: false,
+        controller: PageController(viewportFraction: 0.5),
         itemCount: people.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final person = people[index];
           final id = person['id']?.toString() ?? '';
@@ -983,7 +896,7 @@ class _PeopleRow extends StatelessWidget {
                   : (person['username'] as String?)?.trim() ?? '';
           final bio = (person['bio'] as String?)?.trim() ?? '';
           final rawSkills = person['skills'];
-          final peopleSkills = rawSkills is List
+          final skills = rawSkills is List
               ? rawSkills
                   .map((skill) => skill.toString().trim())
                   .where((skill) => skill.isNotEmpty)
@@ -991,79 +904,113 @@ class _PeopleRow extends StatelessWidget {
                   .join(' · ')
               : '';
           final learning = (person['current_learning'] as String?)?.trim() ?? '';
+          final years = person['years_experience'];
           final avatar = avatarPublicUrl(person['avatar_path'] as String?);
           final isFollowing = following.contains(id);
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: id.isEmpty ? null : () => context.push('/user/$id'),
-              child: Container(
-                width: 142,
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.lightTintBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GradientRing(
-                      size: 40,
-                      thickness: 2,
-                      child: CircleAvatar(
-                        radius: 17,
-                        backgroundColor: avatarColorFor(id),
-                        backgroundImage: avatar != null && avatar.isNotEmpty
-                            ? CachedNetworkImageProvider(avatar)
-                            : null,
-                        child: avatar == null || avatar.isEmpty
-                            ? Text(
-                                name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+          final role = _roleLabel(l10n, person);
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14, bottom: 4),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: id.isEmpty ? null : () => context.push('/user/$id'),
+                child: Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.lightTintBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          GradientRing(
+                            size: 38,
+                            thickness: 2,
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: avatarColorFor(id),
+                              backgroundImage:
+                                  avatar != null && avatar.isNotEmpty
+                                      ? CachedNetworkImageProvider(avatar)
+                                      : null,
+                              child: avatar == null || avatar.isEmpty
+                                  ? Text(
+                                      name.isNotEmpty
+                                          ? name[0].toUpperCase()
+                                          : '?',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (role != null)
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.brandViolet
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                              )
-                            : null,
+                                child: Text(
+                                  role,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.brandViolet,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 2),
-                    Expanded(
-                      child: Text(
-                        () {
-                          // what the person actually does beats a bare "member"
-                          if (peopleSkills.isNotEmpty) return peopleSkills;
-                          if (learning.isNotEmpty) return learning;
-                          if (bio.isNotEmpty) return bio;
-                          return l10n.t('member');
-                        }(),
-                        maxLines: 2,
+                      const SizedBox(height: 7),
+                      Text(
+                        name,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 11, color: Color(0xFF5B6478)),
+                            fontSize: 13, fontWeight: FontWeight.w800),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    // The follow control lives on the card, quiet enough that
-                    // the name and the role stay the loudest thing on it.
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: SizedBox(
-                        height: 26,
+                      const SizedBox(height: 2),
+                      Expanded(
+                        child: Text(
+                          () {
+                            if (skills.isNotEmpty) return skills;
+                            if (learning.isNotEmpty) return learning;
+                            if (bio.isNotEmpty) return bio;
+                            return l10n.t('member');
+                          }(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF5B6478)),
+                        ),
+                      ),
+                      if (years is int)
+                        Text(
+                          l10n.t('yearsExperience').replaceAll('%s', '$years'),
+                          style: const TextStyle(
+                              fontSize: 10, color: Color(0xFF9AA3B7)),
+                        ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 28,
                         child: isFollowing
                             ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(9),
@@ -1086,8 +1033,6 @@ class _PeopleRow extends StatelessWidget {
                                   onTap:
                                       id.isEmpty ? null : () => onFollow(id),
                                   child: Ink(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12),
                                     decoration: BoxDecoration(
                                       color: AppColors.brandViolet
                                           .withValues(alpha: 0.10),
@@ -1107,102 +1052,13 @@ class _PeopleRow extends StatelessWidget {
                                 ),
                               ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _PulseRow extends StatelessWidget {
-  const _PulseRow({
-    required this.pulse,
-    required this.onPeople,
-    required this.onPosts,
-    required this.onComments,
-  });
-
-  final Map<String, int> pulse;
-  final VoidCallback onPeople;
-  final VoidCallback onPosts;
-  final VoidCallback onComments;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    // Each figure is a way in: members to explore, posts to the feed, answers
-    // to the signed-in user's activity.
-    final figures = [
-      ('${pulse['people'] ?? 0}', l10n.t('activeDevs'), onPeople),
-      ('${pulse['posts'] ?? 0}', l10n.t('postsCount'), onPosts),
-      ('${pulse['comments'] ?? 0}', l10n.t('answersCount'), onComments),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [
-              AppColors.brandViolet.withValues(alpha: 0.08),
-              AppColors.brandBlue.withValues(alpha: 0.06),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-              color: AppColors.brandViolet.withValues(alpha: 0.14)),
-        ),
-        // One strip that reads as a sentence about today, with the figures at
-        // display size instead of three separate pale boxes.
-        child: Row(
-          children: [
-            for (var i = 0; i < figures.length; i++) ...[
-              if (i > 0)
-                Container(
-                  width: 1,
-                  height: 30,
-                  color: AppColors.brandViolet.withValues(alpha: 0.12),
-                ),
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: figures[i].$3,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          figures[i].$1,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            height: 1.05,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1B2130),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          figures[i].$2,
-                          style: const TextStyle(
-                              fontSize: 11, color: Color(0xFF5B6478)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }
