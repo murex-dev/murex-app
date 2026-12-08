@@ -419,11 +419,64 @@ create table if not exists public.job_proposals (
   proposed_budget    integer check (proposed_budget is null or proposed_budget >= 0),
   proposed_duration  integer check (proposed_duration is null or proposed_duration between 1 and 365),
   cover_letter       text check (cover_letter is null or char_length(cover_letter) <= 2000),
-  status             text not null default 'pending'
-                       check (status in ('pending','accepted','declined','withdrawn')),
+  status             text not null default 'sent'
+                       check (status in ('sent','under_review','accepted','rejected','withdrawn')),
   created_at         timestamptz not null default now(),
   unique (job_id, freelancer_id)
 );
+-- A proposal moves along one path, and only the two people on it may move it.
+-- The rule lives here, not only in the app, so a client cannot skip review or
+-- reopen a withdrawn offer.
+create or replace function public.guard_proposal_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  allowed boolean;
+  owner_id uuid;
+begin
+  if new.status = old.status then
+    return new;
+  end if;
+
+  if old.status in ('accepted', 'withdrawn') then
+    raise exception 'a proposal that is % cannot change', old.status;
+  end if;
+
+  allowed := case
+    when old.status = 'sent' and new.status in ('under_review', 'withdrawn') then true
+    when old.status = 'under_review' and new.status in ('accepted', 'rejected', 'withdrawn') then true
+    when old.status = 'rejected' and new.status = 'under_review' then true
+    else false
+  end;
+
+  if not allowed then
+    raise exception 'a proposal cannot move from % to %', old.status, new.status;
+  end if;
+
+  select j.client_id into owner_id from public.jobs j where j.id = old.job_id;
+
+  if new.status = 'withdrawn' then
+    if auth.uid() is distinct from old.freelancer_id then
+      raise exception 'only the applicant can withdraw a proposal';
+    end if;
+  else
+    if auth.uid() is distinct from owner_id then
+      raise exception 'only the job owner can review a proposal';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists job_proposals_status_guard on public.job_proposals;
+create trigger job_proposals_status_guard
+  before update of status on public.job_proposals
+  for each row execute function public.guard_proposal_status();
+
 create index if not exists job_proposals_job_idx on public.job_proposals (job_id);
 create index if not exists job_proposals_freelancer_idx on public.job_proposals (freelancer_id);
 
