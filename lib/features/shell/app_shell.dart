@@ -91,7 +91,18 @@ class _AppShellState extends ConsumerState<AppShell> {
       extendBody: true,
       body: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
-          if (notification is UserScrollNotification &&
+          // ScrollUpdateNotification carries the delta for every frame of a
+          // drag, so the button steps aside on the first movement rather than
+          // waiting for a direction change that a single-fling drag may never
+          // report.
+          if (notification is ScrollUpdateNotification) {
+            final delta = notification.scrollDelta ?? 0;
+            if (delta > 1) {
+              _hideFab();
+            } else if (delta < -1) {
+              _hideFab();
+            }
+          } else if (notification is UserScrollNotification &&
               notification.direction != ScrollDirection.idle) {
             _hideFab();
           } else if (notification is ScrollEndNotification) {
