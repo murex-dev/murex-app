@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import 'places.dart';
 
 /// Country and city, picked from a list rather than typed. City level only:
 /// the app never stores a precise position, and the note under the fields says
@@ -20,35 +21,11 @@ class LocationFields extends StatelessWidget {
   final ValueChanged<String?> onCountry;
   final ValueChanged<String?> onCity;
 
-  static const _places = <String, List<String>>{
-    'مصر': [
-      'القاهرة',
-      'الجيزة',
-      'الإسكندرية',
-      'المنصورة',
-      'طنطا',
-      'أسيوط',
-      'بورسعيد',
-      'أسوان',
-      'الإسماعيلية',
-      'المنيا',
-    ],
-    'السعودية': ['الرياض', 'جدة', 'الدمام', 'مكة', 'المدينة', 'أبها', 'الخبر'],
-    'الإمارات': ['دبي', 'أبوظبي', 'الشارقة', 'عجمان', 'العين'],
-    'الأردن': ['عمّان', 'إربد', 'الزرقاء', 'العقبة'],
-    'الكويت': ['مدينة الكويت', 'حولي', 'الفروانية', 'الجهراء'],
-    'قطر': ['الدوحة', 'الوكرة', 'الريان'],
-    'المغرب': ['الدار البيضاء', 'الرباط', 'مراكش', 'طنجة', 'فاس'],
-    'الجزائر': ['الجزائر', 'وهران', 'قسنطينة', 'عنابة'],
-    'تونس': ['تونس', 'صفاقس', 'سوسة', 'بنزرت'],
-    'العراق': ['بغداد', 'البصرة', 'أربيل', 'الموصل', 'النجف'],
-    'السودان': ['الخرطوم', 'أم درمان', 'بورتسودان'],
-    'اليمن': ['صنعاء', 'عدن', 'تعز'],
-  };
+  static List<String> countries() =>
+      kPlaces.map((place) => place.name).toList();
 
-  static List<String> countries() => _places.keys.toList();
   static List<String> citiesOf(String? country) =>
-      _places[country] ?? const [];
+      placeByName(country)?.cities ?? const [];
 
   @override
   Widget build(BuildContext context) {
@@ -102,9 +79,16 @@ class LocationFields extends StatelessWidget {
                 value: city,
                 hint: l10n.t('cityLabel'),
                 icon: Icons.location_city_rounded,
-                onTap: country == null || cities.isEmpty
+                onTap: country == null
                     ? null
                     : () async {
+                        // a country we have no city list for still takes a
+                        // city: typed, not blocked
+                        if (cities.isEmpty) {
+                          final typed = await _askCity(context, city);
+                          if (typed != null) onCity(typed);
+                          return;
+                        }
                         final picked = await _pick(
                           context,
                           title: l10n.t('cityLabel'),
@@ -119,6 +103,36 @@ class LocationFields extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<String?> _askCity(BuildContext context, String? current) async {
+    final controller = TextEditingController(text: current ?? '');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('المدينة'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (text) => Navigator.of(dialogContext).pop(text.trim()),
+          decoration: const InputDecoration(hintText: 'اكتب اسم مدينتك'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('تم'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || value.isEmpty) return null;
+    return value;
   }
 
   Future<String?> _pick(

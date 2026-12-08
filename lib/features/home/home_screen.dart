@@ -583,29 +583,6 @@ class _HomeStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.local_fire_department_rounded,
-                        size: 14, color: Colors.white),
-                    const SizedBox(width: 3),
-                    Text(
-                      loaded ? '$streak' : '·',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   '${l10n.t('streakMissionTitle')}: ${l10n.t('streakMissionShort')}',
