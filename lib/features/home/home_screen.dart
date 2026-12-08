@@ -478,7 +478,6 @@ class _StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -571,25 +570,18 @@ class _StreakCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          // Two weeks of the month, with the day number inside each cell so the
+          // strip carries weight instead of reading as a thin line.
           Row(
             children: [
-              for (var d = 1; d <= daysInMonth; d++)
+              for (var i = 13; i >= 0; i--)
                 Expanded(
-                  child: Container(
-                    height: 8,
-                    margin: const EdgeInsets.only(left: 2),
-                    decoration: BoxDecoration(
-                      color: days.contains(
-                              '${now.year}-${now.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}')
-                          ? null
-                          : const Color(0xFFE9EDFB),
-                      gradient: days.contains(
-                              '${now.year}-${now.month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}')
-                          ? AppColors.brandGradient
-                          : null,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
+                  child: _StreakDayCell(
+                    date: now.subtract(Duration(days: i)),
+                    active: days.contains(_dayKey(
+                        now.subtract(Duration(days: i)))),
+                    isToday: i == 0,
                   ),
                 ),
             ],
@@ -788,6 +780,63 @@ class _PulseRow extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+String _dayKey(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+const _weekdayShort = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+
+class _StreakDayCell extends StatelessWidget {
+  const _StreakDayCell({
+    required this.date,
+    required this.active,
+    required this.isToday,
+  });
+
+  final DateTime date;
+  final bool active;
+  final bool isToday;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 3),
+      child: Column(
+        children: [
+          Text(
+            _weekdayShort[date.weekday % 7],
+            style: const TextStyle(
+              fontSize: 9,
+              color: Color(0xFF8A93A8),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: active ? AppColors.brandGradient : null,
+              color: active ? null : const Color(0xFFEFF2FC),
+              borderRadius: BorderRadius.circular(9),
+              border: isToday && !active
+                  ? Border.all(color: AppColors.brandViolet, width: 1.2)
+                  : null,
+            ),
+            child: Text(
+              '${date.day}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : const Color(0xFF5B6478),
+              ),
+            ),
+          ),
         ],
       ),
     );

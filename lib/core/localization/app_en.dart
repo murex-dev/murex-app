@@ -271,4 +271,5 @@ const Map<String, String> enStrings = {
   'member': 'Member',
   'attachImage': 'Attach image',
   'imageSendFailed': 'The image did not send. Check that chat uploads are set up.',
+  'logToday': 'Log today',
 };

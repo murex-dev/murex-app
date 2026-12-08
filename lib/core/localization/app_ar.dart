@@ -267,4 +267,5 @@ const Map<String, String> arStrings = {
   'member': 'عضو',
   'attachImage': 'إرفاق صورة',
   'imageSendFailed': 'الصورة مبعتتش. اتأكد إن مرفوعات الشات متظبطة.',
+  'logToday': 'سجّل اليوم',
 };
