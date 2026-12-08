@@ -15,6 +15,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/message_bubble.dart';
+import '../../core/errors/failure_text.dart';
 
 /// One conversation (spec §18): messages oldest first, own messages on the
 /// right. Live over Supabase Realtime, with replies, reactions, a typing
@@ -318,12 +319,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _messageController.clear();
       if (mounted) setState(() => _replyTo = null);
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
-          ),
+          SnackBar(content: Text(failureText(context, e))),
         );
       }
     } finally {
@@ -348,12 +347,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         });
       }
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).t('backendNotReady')),
-        ),
+        SnackBar(content: Text(failureText(context, e))),
       );
     }
   }
