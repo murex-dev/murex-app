@@ -34,7 +34,7 @@ class CommentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = isReply ? 30.0 : 38.0;
+    final size = isReply ? 32.0 : 42.0;
     final initial = name.isNotEmpty ? name.characters.first : '?';
     return Padding(
       padding: EdgeInsetsDirectional.only(
@@ -79,8 +79,8 @@ class CommentRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: isReply ? 12 : 13,
-                          fontWeight: FontWeight.w700,
+                          fontSize: isReply ? 12.5 : 13.5,
+                          fontWeight: FontWeight.w800,
                           color: const Color(0xFF1B2130),
                         ),
                       ),
@@ -89,8 +89,8 @@ class CommentRow extends StatelessWidget {
                     Text(
                       timeLabel,
                       style: const TextStyle(
-                        fontSize: 10.5,
-                        color: Color(0xFF9AA3B7),
+                        fontSize: 11,
+                        color: Color(0xFF8A93A8),
                       ),
                     ),
                   ],
@@ -111,9 +111,10 @@ class CommentRow extends StatelessWidget {
                 Text(
                   body,
                   style: TextStyle(
-                    fontSize: isReply ? 12.5 : 13.5,
-                    height: 1.45,
-                    color: const Color(0xFF39404F),
+                    fontSize: isReply ? 13.5 : 14.5,
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF232A38),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -129,7 +130,7 @@ class CommentRow extends StatelessWidget {
                       icon: liked
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
-                      label: likeCount > 0 ? '$likeCount' : 'إعجاب',
+                      label: '$likeCount',
                       active: liked,
                       onTap: onLike,
                     ),
@@ -159,7 +160,7 @@ class _Action extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.brandViolet : const Color(0xFF8A93A8);
+    final color = active ? AppColors.brandViolet : const Color(0xFF6E7891);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -167,13 +168,13 @@ class _Action extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
         child: Row(
           children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 3),
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
                 color: color,
               ),
             ),
