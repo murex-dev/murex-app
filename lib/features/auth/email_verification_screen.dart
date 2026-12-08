@@ -76,6 +76,12 @@ class _EmailVerificationScreenState
     return AuthShell(
       title: l10n.t('verifyEmail'),
       subtitle: l10n.t('checkYourEmail'),
+      footer: Center(
+        child: TextButton(
+          onPressed: isLoading ? null : () => context.go('/login'),
+          child: Text(l10n.login),
+        ),
+      ),
       children: [
         if (signedInEmail != null)
           Container(
@@ -122,12 +128,6 @@ class _EmailVerificationScreenState
           icon: Icons.refresh_rounded,
         ),
       ],
-      footer: Center(
-        child: TextButton(
-          onPressed: isLoading ? null : () => context.go('/login'),
-          child: Text(l10n.login),
-        ),
-      ),
     );
   }
 }

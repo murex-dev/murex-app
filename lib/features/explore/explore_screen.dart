@@ -149,15 +149,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         (avatarPublicUrl(user['avatar_path'] as String?))?.trim() ?? '';
     final id = user['id']?.toString() ?? '';
     final reason = (user['reason'] as String?)?.trim() ?? '';
-    final learning = (user['current_learning'] as String?)?.trim() ?? '';
-    final rawSkills = user['skills'];
-    final skills = rawSkills is List
-        ? rawSkills
-            .map((skill) => skill.toString().trim())
-            .where((skill) => skill.isNotEmpty)
-            .take(3)
-            .toList()
-        : <String>[];
     final followed = _followedHere.contains(id);
     final label = displayName.isNotEmpty ? displayName : username;
     final years = int.tryParse('${user['years_experience'] ?? ''}');

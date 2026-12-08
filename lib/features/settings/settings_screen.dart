@@ -105,6 +105,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await _db.from('profiles').update(values).eq('id', uid);
     } catch (_) {
+      if (!mounted) return;
       _toast(_l(context, 'مقدرتش أحفظ التغيير', 'Could not save that'));
       await _load();
     } finally {
@@ -128,6 +129,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         await _db.from('user_settings').update(values).eq('user_id', uid);
       }
     } catch (_) {
+      if (!mounted) return;
       _toast(_l(context, 'مقدرتش أحفظ التغيير', 'Could not save that'));
       await _load();
     } finally {
@@ -505,6 +507,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await _db.auth.signOut(scope: SignOutScope.global);
     } catch (_) {
+      if (!mounted) return;
       _toast(_l(context, 'مقدرتش أسجل الخروج', 'Could not log out'));
       return;
     }
@@ -607,6 +610,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final email = controller.text.trim();
     try {
       await _db.auth.updateUser(UserAttributes(email: email));
+      if (!mounted) return;
       _toast(
         _l(
           context,
@@ -615,6 +619,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
     } catch (_) {
+      if (!mounted) return;
       _toast(_l(context, 'مقدرتش أغير البريد', 'Could not change the email'));
     }
   }
@@ -676,8 +681,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await _db.auth.updateUser(
         UserAttributes(password: controller.text.trim()),
       );
+      if (!mounted) return;
       _toast(_l(context, 'كلمة المرور اتغيرت', 'Password changed'));
     } catch (_) {
+      if (!mounted) return;
       _toast(
         _l(context, 'مقدرتش أغير كلمة المرور', 'Could not change the password'),
       );

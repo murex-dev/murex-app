@@ -30,7 +30,7 @@ class MurexBottomBar extends StatelessWidget {
     final surface = isDark ? const Color(0xFF171C2C) : Colors.white;
     final line = isDark ? const Color(0xFF2A3147) : const Color(0xFFE9EDFB);
     final iconColor = isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
-    final activeColor = AppColors.brandViolet;
+    const activeColor = AppColors.brandViolet;
 
     const items = <(IconData, IconData)>[
       (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
@@ -80,7 +80,7 @@ class MurexBottomBar extends StatelessWidget {
                       onTap: () => onSelect(1),
                     ),
                     // the notch, and the room the mark needs inside it
-                    SizedBox(width: _notchRadius * 2),
+                    const SizedBox(width: _notchRadius * 2),
                     _Item(
                       icon: items[2].$1,
                       activeIcon: items[2].$2,

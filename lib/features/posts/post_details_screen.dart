@@ -405,14 +405,14 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                         ),
                       Row(
                         children: [
-                          GradientRing(
+                          const GradientRing(
                             size: 30,
                             thickness: 1.5,
                             spin: false,
                             child: CircleAvatar(
                               radius: 12,
                               backgroundColor: AppColors.lightTint,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.person_outline,
                                 size: 15,
                                 color: AppColors.brandBlue,
