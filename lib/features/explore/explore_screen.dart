@@ -8,6 +8,7 @@ import '../../core/services/supabase_client.dart';
 import 'suggested_people.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/app_logo.dart';
+import '../../shared/widgets/fade_slide_in.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
@@ -768,7 +769,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       onAction: () => setState(() => _skillFilter = ''),
                     )
                   else
-                    ...shown.map(_personCard),
+                    ...shown.asMap().entries.map((e) => FadeSlideIn(
+                          index: e.key,
+                          child: _personCard(e.value),
+                        )),
                   const SizedBox(height: 18),
                   _sectionTitle(
                       _t(context, 'مشاريع شغالة', 'Projects in progress')),

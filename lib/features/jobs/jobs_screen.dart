@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/fade_slide_in.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 
@@ -136,10 +137,13 @@ class _JobsScreenState extends State<JobsScreen> {
                     ),
                   );
                 }
-                return _JobCard(
+                return FadeSlideIn(
+                  index: index,
+                  child: _JobCard(
                   job: rows[index],
                   onTap: () => context.push('/jobs/${rows[index]['id']}').then(
                       (_) => mounted ? setState(() => _future = _load()) : null),
+                ),
                 );
               },
             );
