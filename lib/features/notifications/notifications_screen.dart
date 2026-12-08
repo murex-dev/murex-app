@@ -8,18 +8,77 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../messages/messages_screen.dart';
 
-/// Notifications (spec §19): in-app only, newest first, unread rows
-/// marked with a blue dot, tap marks read, "Mark all as read" in the bar.
-class NotificationsScreen extends ConsumerStatefulWidget {
+/// The inbox: notifications and messages as two tabs of one screen, so the
+/// app bar carries a single bell instead of a bell and a chat bubble.
+///
+/// Notifications (spec §19): in-app only, newest first, unread rows marked
+/// with a dot, tap marks read, "Mark all as read" in the bar while the
+/// notifications tab is the one in front.
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  ConsumerState<NotificationsScreen> createState() =>
-      _NotificationsScreenState();
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this);
+  final _notificationsKey = GlobalKey<NotificationsListState>();
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.notifications),
+        actions: [
+          AnimatedBuilder(
+            animation: _tabs,
+            builder: (context, _) => _tabs.index == 0
+                ? TextButton(
+                    onPressed: () =>
+                        _notificationsKey.currentState?.markAllRead(),
+                    child: Text(l10n.t('markAllRead')),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(text: l10n.notifications),
+            Tab(text: l10n.messages),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          NotificationsList(key: _notificationsKey),
+          const MessagesList(),
+        ],
+      ),
+    );
+  }
+}
+
+class NotificationsList extends ConsumerStatefulWidget {
+  const NotificationsList({super.key});
+
+  @override
+  ConsumerState<NotificationsList> createState() => NotificationsListState();
+}
+
+class NotificationsListState extends ConsumerState<NotificationsList> {
   Future<List<Map<String, dynamic>>>? _notificationsFuture;
 
   @override
@@ -51,7 +110,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
-  Future<void> _markAllRead() async {
+  Future<void> markAllRead() async {
     final userId = AuthService().currentUser?.id;
     if (userId == null) return;
     try {
@@ -160,17 +219,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.notifications),
-        actions: [
-          TextButton(
-            onPressed: _markAllRead,
-            child: Text(l10n.t('markAllRead')),
-          ),
-        ],
-      ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+    return FutureBuilder<List<Map<String, dynamic>>>(
         future: _notificationsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -224,8 +273,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 }
 

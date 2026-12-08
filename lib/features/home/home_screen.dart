@@ -44,6 +44,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<Map<String, dynamic>> _people = [];
   Map<String, int> _pulse = const {'people': 0, 'posts': 0, 'comments': 0};
 
+  /// Which activities were recorded on which day, so a day tile can say what
+  /// that day actually held instead of being a coloured square.
+  Map<String, List<String>> _activitiesByDay = {};
+
   @override
   void initState() {
     super.initState();
@@ -145,17 +149,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final first = DateTime(now.year, now.month, 1);
       final rows = await SupabaseService.client
           .from('streak_activities')
-          .select('activity_date')
+          .select('activity_date, kind')
           .eq('user_id', userId)
           .gte('activity_date', first.toIso8601String().split('T').first);
+      final byDay = <String, List<String>>{};
+      for (final raw in rows as List) {
+        final map = raw as Map;
+        final day = map['activity_date']?.toString() ?? '';
+        if (day.isEmpty) continue;
+        final kind = map['kind']?.toString() ?? '';
+        byDay.putIfAbsent(day, () => []).add(kind);
+      }
       if (!mounted) return;
       setState(() {
         _streak = (row?['current_streak'] as int?) ?? 0;
         _bestStreak = (row?['best_streak'] as int?) ?? 0;
-        _streakDays = (rows as List)
-            .map((r) => (r as Map)['activity_date']?.toString() ?? '')
-            .where((d) => d.isNotEmpty)
-            .toSet();
+        _streakDays = byDay.keys.toSet();
+        _activitiesByDay = byDay;
         _streakLoaded = true;
       });
     } catch (_) {
@@ -206,8 +216,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _toggleFollow(Map<String, dynamic> post) async {
     final authorId = post['author_id']?.toString();
+    if (authorId == null) return;
+    await _toggleFollowUser(authorId);
+  }
+
+  /// Follow from a people card: same table, same optimistic flip, so the card
+  /// answers the tap without waiting for a round trip.
+  Future<void> _toggleFollowUser(String authorId) async {
     final userId = AuthService().currentUser?.id;
-    if (authorId == null || userId == null || authorId == userId) return;
+    if (userId == null || authorId == userId) return;
     final following = _followingIds.contains(authorId);
     setState(() {
       if (following) {
@@ -389,15 +406,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   best: _bestStreak,
                   days: _streakDays,
                   loaded: _streakLoaded,
+                  activities: _activitiesByDay,
                   onLog: () => context.push('/create'),
                 ),
                 _SectionHeader(
                   title: l10n.t('peopleNearby'),
                   onSeeAll: () => context.push('/explore'),
                 ),
-                _PeopleRow(people: _people),
+                _PeopleRow(
+                  people: _people,
+                  following: _followingIds,
+                  onFollow: _toggleFollowUser,
+                ),
                 _SectionHeader(title: l10n.t('networkPulse')),
-                _PulseRow(pulse: _pulse),
+                _PulseRow(
+                  pulse: _pulse,
+                  onPeople: () => context.push('/explore'),
+                  onPosts: () => context.push('/explore'),
+                  onComments: () => context.push('/profile'),
+                ),
                 _SectionHeader(
                   title: l10n.t('latestPosts'),
                   onSeeAll: () => context.push('/explore'),
@@ -444,6 +471,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       isFollowing: _followingIds.contains(authorId),
       onFollow: () => _toggleFollow(post),
       onMore: () => _openPostActions(post, isOwn),
+      onShare: () => _openPostActions(post, isOwn),
       onAuthorTap:
           authorId.isEmpty ? null : () => context.push('/user/$authorId'),
       likeCount: _count(post, 'like_count') + (liked ? 1 : 0),
@@ -459,14 +487,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// The streak is part of the idea, so it gets real estate: the number, the
-/// best streak, the month so far, and the one action that keeps it alive.
+/// The streak is part of the idea, so it gets real estate and it answers the
+/// tap: the card opens the check-in, today's mission lives inside the card
+/// rather than only on another screen, and every day tile says what that day
+/// actually held.
 class _StreakCard extends StatelessWidget {
   const _StreakCard({
     required this.streak,
     required this.best,
     required this.days,
     required this.loaded,
+    required this.activities,
     required this.onLog,
   });
 
@@ -474,123 +505,405 @@ class _StreakCard extends StatelessWidget {
   final int best;
   final Set<String> days;
   final bool loaded;
+  final Map<String, List<String>> activities;
   final VoidCallback onLog;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final now = DateTime.now();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.lightTintBorder),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brandViolet.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
+        onTap: () => _openCheckIn(context),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.lightTintBorder),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brandViolet.withValues(alpha: 0.05),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      loaded ? '$streak' : '·',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      l10n.t('days'),
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.t('streakTitle'),
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      best > 0
-                          ? l10n.t('streakBest').replaceAll('%s', '$best')
-                          : l10n.t('streakHint'),
-                      style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF5B6478)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: onLog,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              Row(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
                     decoration: BoxDecoration(
                       gradient: AppColors.brandGradient,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Text(
-                      l10n.t('logToday'),
-                      style: const TextStyle(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          loaded ? '$streak' : '·',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                        Text(
+                          l10n.t('days'),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.t('streakTitle'),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          best > 0
+                              ? l10n.t('streakBest').replaceAll('%s', '$best')
+                              : l10n.t('streakHint'),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF5B6478)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: onLog,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          gradient: AppColors.brandGradient,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          l10n.t('logToday'),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Today's mission sits in the card, not on a screen of its own.
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: AppColors.brandViolet.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.flag_rounded,
+                        size: 16, color: AppColors.brandViolet),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${l10n.t('streakMissionTitle')}: ${l10n.t('streakMissionBody')}',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.35,
+                            color: Color(0xFF3D465C)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Two weeks of the month, each cell tappable for what it held.
+              Row(
+                children: [
+                  for (var i = 13; i >= 0; i--)
+                    Expanded(
+                      child: _StreakDayCell(
+                        date: now.subtract(Duration(days: i)),
+                        active:
+                            days.contains(_dayKey(now.subtract(Duration(days: i)))),
+                        isToday: i == 0,
+                        onTap: () => _showDayDialog(
+                          context,
+                          now.subtract(Duration(days: i)),
+                          activities,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openCheckIn(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => _CheckInSheet(
+        streak: streak,
+        best: best,
+        days: days,
+        activities: activities,
+        onLog: () {
+          Navigator.of(sheetContext).pop();
+          onLog();
+        },
+      ),
+    );
+  }
+}
+
+/// The check-in itself: where the streak stands, today's mission, and the days
+/// behind it. It is the same data the card shows, opened up.
+class _CheckInSheet extends StatelessWidget {
+  const _CheckInSheet({
+    required this.streak,
+    required this.best,
+    required this.days,
+    required this.activities,
+    required this.onLog,
+  });
+
+  final int streak;
+  final int best;
+  final Set<String> days;
+  final Map<String, List<String>> activities;
+  final VoidCallback onLog;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final now = DateTime.now();
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.brandGradient,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$streak',
+                        style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700),
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          height: 1.05,
+                        ),
+                      ),
+                      Text(
+                        l10n.t('days'),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 10),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.t('streakTitle'),
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        best > 0
+                            ? l10n.t('streakBest').replaceAll('%s', '$best')
+                            : l10n.t('streakHint'),
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF5B6478)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.brandViolet.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.flag_rounded,
+                          size: 16, color: AppColors.brandViolet),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.t('streakMissionTitle'),
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.t('streakMissionBody'),
+                    style: const TextStyle(
+                        fontSize: 12.5, height: 1.45, color: Color(0xFF3D465C)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                for (var i = 13; i >= 0; i--)
+                  Expanded(
+                    child: _StreakDayCell(
+                      date: now.subtract(Duration(days: i)),
+                      active:
+                          days.contains(_dayKey(now.subtract(Duration(days: i)))),
+                      isToday: i == 0,
+                      onTap: () => _showDayDialog(
+                        context,
+                        now.subtract(Duration(days: i)),
+                        activities,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: onLog,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      gradient: AppColors.brandGradient,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: Text(
+                        l10n.t('logToday'),
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // Two weeks of the month, with the day number inside each cell so the
-          // strip carries weight instead of reading as a thin line.
-          Row(
-            children: [
-              for (var i = 13; i >= 0; i--)
-                Expanded(
-                  child: _StreakDayCell(
-                    date: now.subtract(Duration(days: i)),
-                    active: days.contains(_dayKey(
-                        now.subtract(Duration(days: i)))),
-                    isToday: i == 0,
-                  ),
-                ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
+  }
+}
+
+/// What one day held. Real rows from streak_activities, or an honest empty
+/// answer when nothing was recorded.
+void _showDayDialog(
+  BuildContext context,
+  DateTime date,
+  Map<String, List<String>> activities,
+) {
+  final l10n = AppLocalizations.of(context);
+  final kinds = activities[_dayKey(date)] ?? const <String>[];
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text('${date.day}/${date.month}'),
+      content: kinds.isEmpty
+          ? Text(l10n.t('streakDayEmpty'))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final kind in kinds.toSet())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            size: 16, color: AppColors.brandViolet),
+                        const SizedBox(width: 8),
+                        Text(_activityLabel(l10n, kind)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(l10n.t('close')),
+        ),
+      ],
+    ),
+  );
+}
+
+String _activityLabel(AppLocalizations l10n, String kind) {
+  switch (kind) {
+    case 'post':
+      return l10n.t('activityPost');
+    case 'comment':
+      return l10n.t('activityComment');
+    case 'circle_post':
+      return l10n.t('activityCirclePost');
+    case 'challenge':
+      return l10n.t('activityChallenge');
+    case 'achievement':
+      return l10n.t('activityAchievement');
+    case 'timeline_event':
+      return l10n.t('activityTimeline');
+    default:
+      return kind;
   }
 }
 
@@ -623,12 +936,19 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _PeopleRow extends StatelessWidget {
-  const _PeopleRow({required this.people});
+  const _PeopleRow({
+    required this.people,
+    required this.following,
+    required this.onFollow,
+  });
 
   final List<Map<String, dynamic>> people;
+  final Set<String> following;
+  final Future<void> Function(String id) onFollow;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (people.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -641,14 +961,14 @@ class _PeopleRow extends StatelessWidget {
           ),
           alignment: Alignment.center,
           child: Text(
-            AppLocalizations.of(context).t('peopleEmpty'),
+            l10n.t('peopleEmpty'),
             style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
           ),
         ),
       );
     }
     return SizedBox(
-      height: 152,
+      height: 168,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -672,14 +992,15 @@ class _PeopleRow extends StatelessWidget {
               : '';
           final learning = (person['current_learning'] as String?)?.trim() ?? '';
           final avatar = avatarPublicUrl(person['avatar_path'] as String?);
+          final isFollowing = following.contains(id);
           return Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
               onTap: id.isEmpty ? null : () => context.push('/user/$id'),
               child: Container(
-                width: 140,
-                padding: const EdgeInsets.all(12),
+                width: 142,
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
@@ -689,10 +1010,10 @@ class _PeopleRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     GradientRing(
-                      size: 44,
+                      size: 40,
                       thickness: 2,
                       child: CircleAvatar(
-                        radius: 19,
+                        radius: 17,
                         backgroundColor: avatarColorFor(id),
                         backgroundImage: avatar != null && avatar.isNotEmpty
                             ? CachedNetworkImageProvider(avatar)
@@ -724,12 +1045,67 @@ class _PeopleRow extends StatelessWidget {
                           if (peopleSkills.isNotEmpty) return peopleSkills;
                           if (learning.isNotEmpty) return learning;
                           if (bio.isNotEmpty) return bio;
-                          return AppLocalizations.of(context).t('member');
+                          return l10n.t('member');
                         }(),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontSize: 11, color: Color(0xFF5B6478)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    // The follow control lives on the card, quiet enough that
+                    // the name and the role stay the loudest thing on it.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SizedBox(
+                        height: 26,
+                        child: isFollowing
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                      color: AppColors.lightTintBorder),
+                                ),
+                                child: Text(
+                                  l10n.t('followingLabel'),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF5B6478),
+                                  ),
+                                ),
+                              )
+                            : Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(9),
+                                  onTap:
+                                      id.isEmpty ? null : () => onFollow(id),
+                                  child: Ink(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.brandViolet
+                                          .withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        l10n.t('follow'),
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.brandViolet,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -744,22 +1120,32 @@ class _PeopleRow extends StatelessWidget {
 }
 
 class _PulseRow extends StatelessWidget {
-  const _PulseRow({required this.pulse});
+  const _PulseRow({
+    required this.pulse,
+    required this.onPeople,
+    required this.onPosts,
+    required this.onComments,
+  });
 
   final Map<String, int> pulse;
+  final VoidCallback onPeople;
+  final VoidCallback onPosts;
+  final VoidCallback onComments;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Each figure is a way in: members to explore, posts to the feed, answers
+    // to the signed-in user's activity.
     final figures = [
-      ('${pulse['people'] ?? 0}', l10n.t('activeDevs')),
-      ('${pulse['posts'] ?? 0}', l10n.t('postsCount')),
-      ('${pulse['comments'] ?? 0}', l10n.t('answersCount')),
+      ('${pulse['people'] ?? 0}', l10n.t('activeDevs'), onPeople),
+      ('${pulse['posts'] ?? 0}', l10n.t('postsCount'), onPosts),
+      ('${pulse['comments'] ?? 0}', l10n.t('answersCount'), onComments),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
@@ -782,29 +1168,36 @@ class _PulseRow extends StatelessWidget {
                 Container(
                   width: 1,
                   height: 30,
-                  margin: const EdgeInsets.symmetric(horizontal: 14),
                   color: AppColors.brandViolet.withValues(alpha: 0.12),
                 ),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      figures[i].$1,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        height: 1.05,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1B2130),
-                      ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: figures[i].$3,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          figures[i].$1,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            height: 1.05,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1B2130),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          figures[i].$2,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF5B6478)),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      figures[i].$2,
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF5B6478)),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -825,15 +1218,20 @@ class _StreakDayCell extends StatelessWidget {
     required this.date,
     required this.active,
     required this.isToday,
+    this.onTap,
   });
 
   final DateTime date;
   final bool active;
   final bool isToday;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
       padding: const EdgeInsets.only(left: 3),
       child: Column(
         children: [
@@ -867,6 +1265,7 @@ class _StreakDayCell extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -13,14 +13,28 @@ import '../../shared/widgets/shimmer.dart';
 
 /// Messages inbox (spec §18): my conversations, with the other member's
 /// name and the latest message preview. Empty when there are none.
-class MessagesScreen extends ConsumerStatefulWidget {
+class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
 
   @override
-  ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(AppLocalizations.of(context).messages)),
+      body: const MessagesList(),
+    );
+  }
 }
 
-class _MessagesScreenState extends ConsumerState<MessagesScreen> {
+/// The inbox itself, without a Scaffold, so the messages tab inside
+/// notifications shows the same list instead of a second copy of it.
+class MessagesList extends ConsumerStatefulWidget {
+  const MessagesList({super.key});
+
+  @override
+  ConsumerState<MessagesList> createState() => MessagesListState();
+}
+
+class MessagesListState extends ConsumerState<MessagesList> {
   Future<List<Map<String, dynamic>>>? _conversationsFuture;
   final Map<String, String> _previews = {};
 
@@ -104,9 +118,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final theme = Theme.of(context);
     final myId = AuthService().currentUser?.id ?? '';
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.messages)),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+    return FutureBuilder<List<Map<String, dynamic>>>(
         future: _conversationsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -176,7 +188,6 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             ),
           );
         },
-      ),
-    );
+      );
   }
 }

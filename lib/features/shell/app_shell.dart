@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/app_logo.dart';
 
-/// Main shell (spec §7): top bar with logo + messages/notifications,
+/// Main shell (spec §7): top bar with logo + notifications,
 /// bottom navigation with the five sections, body is the active route.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.child});
@@ -46,11 +46,6 @@ class AppShell extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.chat_bubble_outline),
-            tooltip: l10n.messages,
-            onPressed: () => context.push('/messages'),
-          ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             tooltip: l10n.notifications,
