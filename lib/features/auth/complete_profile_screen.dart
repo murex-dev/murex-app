@@ -10,6 +10,7 @@ import '../../core/errors/auth_errors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/routing/app_router.dart';
 import '../../core/utils/storage_urls.dart';
 import 'auth_provider.dart';
 
@@ -141,6 +142,7 @@ class _CompleteProfileScreenState
         avatarPath: avatarPath,
       );
       if (!mounted) return;
+      ref.read(routerNotifierProvider).markProfileComplete();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.t('profileSaved'))),
       );

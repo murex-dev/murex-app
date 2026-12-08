@@ -40,14 +40,17 @@ class _EmailVerificationScreenState
     await ref.read(authControllerProvider.notifier).resendVerification(email);
     if (!mounted) return;
     final state = ref.read(authControllerProvider);
-    if (state.hasError) {
+    // "no account with this email" would tell a stranger which addresses are
+    // registered, so every answer is the same except a real network failure.
+    final errorKey = state.hasError ? state.error.toString() : '';
+    if (errorKey == 'errorNetwork') {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.t(state.error.toString()))),
+        SnackBar(content: Text(l10n.t(errorKey))),
       );
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t('verificationSent'))),
+      SnackBar(content: Text(l10n.t('verificationSentNeutral'))),
     );
   }
 

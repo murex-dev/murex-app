@@ -222,6 +222,12 @@ const Map<String, String> enStrings = {
       'Google sign-in is not enabled for this project yet.',
   'errorUnknown': 'An unexpected error happened.',
   'emailConfirmedNow': 'Your email is confirmed. Welcome to MuRex.',
+  'googleContinueInBrowser':
+      'Finish signing in with Google in the browser, then come back to the app.',
+  'verificationSentNeutral':
+      'If that address has an account, a confirmation email is on its way.',
+  'errorSignupFailed':
+      'We could not finish signing up. Try a different username, or log in if you already have an account.',
   'backendNotReady': 'The backend for this is not ready yet.',
   'circleName': 'Circle name',
   'circleDescription': 'Description',

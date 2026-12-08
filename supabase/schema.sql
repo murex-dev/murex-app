@@ -1072,7 +1072,13 @@ begin
       using errcode = 'P0001';
   end if;
 
-  v_display := coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), v_username);
+  -- Google sends full_name/name and no display_name; using them keeps the
+  -- person's real name instead of showing their generated username
+  v_display := coalesce(
+    nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(btrim(new.raw_user_meta_data ->> 'full_name'), ''),
+    nullif(btrim(new.raw_user_meta_data ->> 'name'), ''),
+    v_username);
 
   if v_username = '' then
     v_base := lower(split_part(coalesce(new.email, ''), '@', 1));

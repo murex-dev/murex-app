@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_constants.dart';
+import '../services/auth_service.dart';
 import '../services/secure_storage.dart';
 import '../services/supabase_client.dart';
 import '../../features/auth/complete_profile_screen.dart';
@@ -40,6 +41,7 @@ class RouterNotifier extends ChangeNotifier {
   bool _onboardingDone;
   bool _isSignedIn;
   bool _recoveringPassword = false;
+  bool _profileComplete = true;
   bool _emailJustConfirmed = false;
   StreamSubscription<AuthState>? _subscription;
   StreamSubscription<Uri>? _linkSubscription;
@@ -62,9 +64,31 @@ class RouterNotifier extends ChangeNotifier {
           changed = true;
         }
         if (changed) notifyListeners();
+        if (changed && signedIn) _refreshProfileState();
       });
     }
     _listenForAuthLinks();
+    if (SupabaseService.isInitialized && SupabaseService.isSignedIn) {
+      _refreshProfileState();
+    }
+  }
+
+  /// A signed-in user with no username or display name still has to finish the
+  /// profile before the app is usable.
+  Future<void> _refreshProfileState() async {
+    if (!SupabaseService.isInitialized || !SupabaseService.isSignedIn) {
+      _profileComplete = true;
+      return;
+    }
+    try {
+      final complete = await AuthService().isProfileComplete();
+      if (complete != _profileComplete) {
+        _profileComplete = complete;
+        notifyListeners();
+      }
+    } catch (_) {
+      // a failed check must not trap the user on the profile screen
+    }
   }
 
   /// Auth emails and the Google flow come back to
@@ -95,6 +119,16 @@ class RouterNotifier extends ChangeNotifier {
 
   bool get onboardingDone => _onboardingDone;
   bool get isSignedIn => _isSignedIn;
+
+  bool get isProfileComplete => _profileComplete;
+
+  /// Called once the profile is saved, so the router lets the user through
+  /// without waiting for another round trip.
+  void markProfileComplete() {
+    if (_profileComplete) return;
+    _profileComplete = true;
+    notifyListeners();
+  }
 
   /// True from the moment a password-recovery link opens the app until the
   /// user actually sets a new password.
@@ -168,6 +202,16 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
   // before anything else, even though the link already gave them a session.
   if (notifier.isRecoveringPassword) {
     return location == '/reset-password' ? null : '/reset-password';
+  }
+
+  // 2c. Signed in but the profile has no username or display name yet: finish
+  // the profile first (verify-email and reset-password stay reachable).
+  if (notifier.isSignedIn &&
+      !notifier.isProfileComplete &&
+      location != '/complete-profile' &&
+      location != '/verify-email' &&
+      location != '/reset-password') {
+    return '/complete-profile';
   }
 
   // 3. Signed out -> auth screens only.

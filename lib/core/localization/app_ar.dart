@@ -218,6 +218,12 @@ const Map<String, String> arStrings = {
   'errorProviderNotEnabled': 'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع بعد.',
   'errorUnknown': 'حدث خطأ غير متوقع.',
   'emailConfirmedNow': 'تم تأكيد إيميلك. أهلاً بيك في MuRex.',
+  'googleContinueInBrowser':
+      'كمّل الدخول بجوجل في المتصفح وارجع للتطبيق.',
+  'verificationSentNeutral':
+      'لو الإيميل ده عنده حساب، هيوصلك إيميل تأكيد.',
+  'errorSignupFailed':
+      'مش قادرين نكمّل التسجيل. جرّب يوزر نيم تاني، أو سجّل دخول لو عندك حساب.',
   'backendNotReady': 'الخادم الخاص بهذه الميزة ليس جاهزًا بعد.',
   'circleName': 'اسم الدائرة',
   'circleDescription': 'الوصف',
