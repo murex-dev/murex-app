@@ -109,11 +109,15 @@ class PostCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (_username.isNotEmpty || date.isNotEmpty)
+                        // The handle and date read left to right even inside an
+                        // RTL layout, otherwise the @ jumps to the far end.
                         Text(
                           [
                             if (_username.isNotEmpty) '@$_username',
                             if (date.isNotEmpty) date,
                           ].join(' · '),
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.start,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
