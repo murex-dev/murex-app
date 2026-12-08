@@ -223,7 +223,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       (Icons.timeline_rounded, 'السجل', '/timeline'),
       (Icons.flag_rounded, 'التحديات', '/challenges'),
       (Icons.emoji_events_rounded, 'الإنجازات', '/achievements'),
-      (Icons.bolt_rounded, 'النبض', '/pulse'),
     ];
     return SizedBox(
       height: 80,

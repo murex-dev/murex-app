@@ -401,6 +401,8 @@ class _Body extends StatelessWidget {
                   parts[i].trim(),
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.left,
+                  textDirection: TextDirection.ltr,
                   style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 11.5,

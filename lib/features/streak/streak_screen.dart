@@ -68,7 +68,9 @@ class _StreakScreenState extends State<StreakScreen> {
       if (!mounted) return;
       setState(() {
         _current = (streak?['current_streak'] as int?) ?? 0;
-        _best = (streak?['best_streak'] as int?) ?? 0;
+        final bestRow = (streak?['best_streak'] as int?) ?? 0;
+        // The database keeps best >= current; never show a contradiction.
+        _best = bestRow < _current ? _current : bestRow;
         final lastRaw = streak?['last_activity_date'] as String?;
         _last = lastRaw == null ? null : DateTime.tryParse(lastRaw);
         _activeDays
@@ -539,7 +541,7 @@ class _MilestoneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final reached = best >= days;
+    final reached = current >= days || best >= days;
     final progress = (current / days).clamp(0.0, 1.0);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),

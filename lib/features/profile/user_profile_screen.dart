@@ -257,6 +257,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       SliverToBoxAdapter(
                         child: _Cover(
                           profile: profile,
+                          displayName: displayName,
+                          avatarUrl: avatarUrl,
                           onBack: () => context.pop(),
                         ),
                       ),
@@ -271,45 +273,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Transform.translate(
-                                offset: const Offset(0, -34),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(
-                                        color: cs.surface,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: CircleAvatar(
-                                        radius: 34,
-                                        backgroundColor:
-                                            cs.surfaceContainerHighest,
-                                        backgroundImage: avatarUrl.isNotEmpty
-                                            ? CachedNetworkImageProvider(
-                                                avatarUrl)
-                                            : null,
-                                        child: avatarUrl.isEmpty
-                                            ? Text(
-                                                displayName.isNotEmpty
-                                                    ? displayName
-                                                        .substring(0, 1)
-                                                    : '?',
-                                                style: TextStyle(
-                                                  fontSize: 28,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: cs.onSurfaceVariant,
-                                                ),
-                                              )
-                                            : null,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Transform.translate(
-                                offset: const Offset(0, -20),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -534,9 +499,16 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
 }
 
 class _Cover extends StatelessWidget {
-  const _Cover({required this.profile, required this.onBack});
+  const _Cover({
+    required this.profile,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.onBack,
+  });
 
   final Map<String, dynamic> profile;
+  final String displayName;
+  final String avatarUrl;
   final VoidCallback onBack;
 
   @override
@@ -547,7 +519,7 @@ class _Cover extends StatelessWidget {
     return Stack(
       children: [
         Container(
-          height: 150,
+          height: 172,
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -566,6 +538,33 @@ class _Cover extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
+        ),
+        PositionedDirectional(
+          bottom: -2,
+          start: 20,
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              shape: BoxShape.circle,
+            ),
+            child: CircleAvatar(
+              radius: 34,
+              backgroundColor: cs.surfaceContainerHighest,
+              backgroundImage:
+                  avatarUrl.isNotEmpty ? CachedNetworkImageProvider(avatarUrl) : null,
+              child: avatarUrl.isEmpty
+                  ? Text(
+                      displayName.isNotEmpty ? displayName.substring(0, 1) : '?',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
         ),
         PositionedDirectional(
           top: 8,
