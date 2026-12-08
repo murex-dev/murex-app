@@ -53,15 +53,55 @@ class AppTheme {
 
     final scheme = ColorScheme(
       brightness: brightness,
+      // Brand accent: one blue, used for the primary action only.
       primary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
       onPrimary: Colors.white,
+      primaryContainer:
+          isDark ? const Color(0xFF172554) : const Color(0xFFEFF6FF),
+      onPrimaryContainer:
+          isDark ? const Color(0xFFBFDBFE) : const Color(0xFF1D4ED8),
       secondary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
       onSecondary: Colors.white,
-      surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      onSurface:
+      // Neutral, flat surfaces for chips, avatars and secondary tiles.
+      secondaryContainer:
+          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9),
+      onSecondaryContainer:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      tertiary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
+      onTertiary: Colors.white,
+      tertiaryContainer:
+          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9),
+      onTertiaryContainer:
           isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
       error: isDark ? AppColors.darkError : AppColors.lightError,
       onError: Colors.white,
+      errorContainer:
+          isDark ? const Color(0xFF3B0A0A) : const Color(0xFFFEF2F2),
+      onErrorContainer:
+          isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+      surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      onSurface:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      onSurfaceVariant:
+          isDark ? AppColors.darkSecondaryText : const Color(0xFF525252),
+      surfaceContainerLowest:
+          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      surfaceContainerLow:
+          isDark ? const Color(0xFF191919) : const Color(0xFFFAFAFB),
+      surfaceContainer:
+          isDark ? const Color(0xFF1B1B1B) : const Color(0xFFF7F8FA),
+      surfaceContainerHigh:
+          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF5F5F7),
+      surfaceContainerHighest:
+          isDark ? const Color(0xFF202020) : const Color(0xFFF3F4F6),
+      outline: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+      outlineVariant:
+          isDark ? AppColors.darkDivider : AppColors.lightDivider,
+      inverseSurface:
+          isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
+      onInverseSurface:
+          isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      inversePrimary: isDark ? AppColors.lightAccent : const Color(0xFF93C5FD),
     );
 
     final base = isDark ? ThemeData.dark() : ThemeData.light();
