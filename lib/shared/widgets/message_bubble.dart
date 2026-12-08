@@ -66,9 +66,6 @@ class MessageBubble extends StatelessWidget {
     final bubble = Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.75,
-      ),
       decoration: BoxDecoration(
         gradient: isMine ? AppColors.brandGradient : null,
         color: isMine ? null : neutral,
@@ -79,15 +76,6 @@ class MessageBubble extends StatelessWidget {
           bottomLeft: Radius.circular(isMine ? 20 : 6),
           bottomRight: Radius.circular(isMine ? 6 : 20),
         ),
-        boxShadow: isMine
-            ? [
-                BoxShadow(
-                  color: AppColors.brandViolet.withValues(alpha: 0.22),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                )
-              ]
-            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,6 +130,9 @@ class MessageBubble extends StatelessWidget {
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.centerRight,
+              // widthFactor 1 keeps the bubble as wide as its text: without it
+              // this Align filled the row and every bubble ran the full width
+              widthFactor: 1,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -161,6 +152,9 @@ class MessageBubble extends StatelessWidget {
       ),
     );
 
+    // The bubble is as wide as its text and no wider. Sizing it from the screen
+    // width instead of the row it sits in gave every message a full-width box
+    // with dead space inside, which reads as a wall rather than a thread.
     return Column(
       crossAxisAlignment:
           isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -169,7 +163,15 @@ class MessageBubble extends StatelessWidget {
           onLongPress: onLongPress,
           child: Align(
             alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-            child: bubble,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final limit = constraints.maxWidth * 0.78;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: limit),
+                  child: bubble,
+                );
+              },
+            ),
           ),
         ),
         if (reactions.isNotEmpty)

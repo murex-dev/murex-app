@@ -55,6 +55,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   bool _blockBusy = false;
   DateTime? _otherLastRead;
 
+  // who they are as a professional, which is what this room is about
+  String _otherSpecialty = '';
+  int? _otherYears;
+  List<String> _otherSkills = const [];
+  int? _otherProjects;
+
   RealtimeChannel? _channel;
   Timer? _typingStop;
   Timer? _typingClear;
@@ -177,7 +183,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           .from('conversations')
           .select('*, conversation_members(user_id, last_read_at, '
               'profiles!conversation_members_user_id_fkey('
-              'display_name, username, avatar_path))')
+              'display_name, username, avatar_path, specialty, '
+              'years_experience, skills))')
           .eq('id', widget.conversationId)
           .maybeSingle();
       final members = (row?['conversation_members'] as List?) ?? const [];
@@ -203,11 +210,37 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         _otherName = display.isNotEmpty ? display : _otherHandle;
         _otherAvatar =
             avatarPublicUrl(person['avatar_path'] as String?)?.trim() ?? '';
+        _otherSpecialty = (person['specialty'] as String?)?.trim() ?? '';
+        _otherYears = person['years_experience'] is int
+            ? person['years_experience'] as int
+            : int.tryParse('${person['years_experience'] ?? ''}');
+        _otherSkills = (person['skills'] as List?)
+                ?.map((skill) => skill.toString().trim())
+                .where((skill) => skill.isNotEmpty)
+                .take(3)
+                .toList() ??
+            const [];
       });
       await _loadBlockState();
+      await _loadProjectCount();
     } catch (_) {
       // a missing header is not a reason to lose the messages
     }
+  }
+
+  /// Proof of work, not a number out of the air: how many projects this person
+  /// has on their profile.
+  Future<void> _loadProjectCount() async {
+    if (_otherId.isEmpty) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select('id')
+          .eq('owner_id', _otherId)
+          .filter('deleted_at', 'is', null);
+      if (!mounted) return;
+      setState(() => _otherProjects = (rows as List).length);
+    } catch (_) {}
   }
 
   Future<void> _loadBlockState() async {
@@ -542,22 +575,204 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     return !sent.toUtc().isAfter(read);
   }
 
+  String _t(String arabic, String english) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? arabic : english;
+
+  String _craftLabel() {
+    final specialty = switch (_otherSpecialty) {
+      'developer' => _t('مبرمج', 'Developer'),
+      'designer' => _t('مصمم', 'Designer'),
+      'marketing' => _t('تسويق', 'Marketing'),
+      'content' => _t('محتوى', 'Content'),
+      _ => '',
+    };
+    final parts = <String>[
+      if (specialty.isNotEmpty) specialty,
+      if (_otherYears != null && _otherYears! > 0)
+        _t('$_otherYears سنين خبرة', '${_otherYears}y experience'),
+      if (_otherProjects != null && _otherProjects! > 0)
+        _t('$_otherProjects مشروع', '$_otherProjects projects'),
+      if (_otherSkills.isNotEmpty) _otherSkills.first,
+    ];
+    return parts.join(' · ');
+  }
+
+  /// One compact line about the person, and the one move this room exists for:
+  /// turning the talk into a request. It stays one row tall so the conversation
+  /// keeps the screen.
+  Widget _proStrip(ThemeData theme, AppLocalizations l10n) {
+    final craft = _craftLabel();
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              craft.isEmpty ? _t('عضو في MuRex', 'On MuRex') : craft,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 34,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brandViolet,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: _otherId.isEmpty ? null : _openRequestSheet,
+              icon: const Icon(Icons.assignment_outlined, size: 16),
+              label: Text(
+                _t('اطلب شغل', 'Request work'),
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A request is a message with a shape: the title, the detail and what it
+  /// pays, written into the thread so both sides keep it in one place.
+  Future<void> _openRequestSheet() async {
+    final titleController = TextEditingController();
+    final detailController = TextEditingController();
+    final budgetController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 4,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _t('طلب شغل', 'Work request'),
+                style: Theme.of(sheetContext)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleController,
+                decoration: InputDecoration(
+                  labelText: _t('المطلوب', 'What you need'),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: detailController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: _t('تفاصيل', 'Details'),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: budgetController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: _t('الميزانية (اختياري)', 'Budget (optional)'),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brandViolet,
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                  onPressed: () {
+                    final title = titleController.text.trim();
+                    if (title.isEmpty) return;
+                    Navigator.of(sheetContext).pop();
+                    _sendRequest(
+                      title: title,
+                      detail: detailController.text.trim(),
+                      budget: budgetController.text.trim(),
+                    );
+                  },
+                  child: Text(_t('ابعت الطلب', 'Send the request')),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _sendRequest({
+    required String title,
+    required String detail,
+    required String budget,
+  }) async {
+    if (_myId.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    final body = StringBuffer()
+      ..writeln('📋 ${_t('طلب شغل', 'Work request')}: $title')
+      ..writeln()
+      ..writeln(detail)
+      ..writeln()
+      ..write(
+          budget.isEmpty ? '' : _t('الميزانية: $budget', 'Budget: $budget'));
+    try {
+      await SupabaseService.client.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_id': _myId,
+        'body': body.toString().trim(),
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Widget _headerAvatar(ThemeData theme) {
-    final initial = _otherName.isNotEmpty ? _otherName.substring(0, 1) : '?';
+    // A person with no photo gets the default silhouette, not their initial:
+    // a letter is not a face, and it was the first thing he noticed.
     return CircleAvatar(
-      radius: 19,
+      radius: 17,
       backgroundColor: theme.colorScheme.surfaceContainerHighest,
       backgroundImage: _otherAvatar.isNotEmpty
           ? CachedNetworkImageProvider(_otherAvatar)
           : null,
       child: _otherAvatar.isEmpty
-          ? Text(
-              initial,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          ? Icon(
+              Icons.person_rounded,
+              size: 19,
+              color: theme.colorScheme.onSurfaceVariant,
             )
           : null,
     );
@@ -660,18 +875,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         style: theme.textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      Text(
-                        _otherTyping
-                            ? l10n.t('typingNow')
-                            : (_othersOnline > 0
-                                ? l10n.t('onlineNow')
-                                : (_otherHandle.isEmpty
-                                    ? ''
-                                    : '@$_otherHandle')),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          textDirection: TextDirection.ltr,
+                          _otherTyping
+                              ? l10n.t('typingNow')
+                              : (_othersOnline > 0
+                                  ? l10n.t('onlineNow')
+                                  : (_otherHandle.isEmpty
+                                      ? ''
+                                      : '@$_otherHandle')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -710,6 +929,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       ),
       body: Column(
         children: [
+          _proStrip(theme, l10n),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -809,6 +1029,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                       maxLines: 5,
                       decoration: InputDecoration(
                         hintText: l10n.t('typeMessage'),
+                        isDense: true,
                         filled: true,
                         fillColor: theme.colorScheme.surfaceContainerHighest,
                         contentPadding: const EdgeInsets.symmetric(
@@ -834,29 +1055,32 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.brandViolet.withValues(alpha: 0.28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        )
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: _sending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.send_rounded),
-                      color: Colors.white,
-                      onPressed: _sending ? null : _send,
+                  SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Material(
+                      color: AppColors.brandViolet,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _sending ? null : _send,
+                        child: Center(
+                          child: _sending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Directionality(
+                                  // the paper plane is drawn left to right; in
+                                  // an RTL row it mirrored into a play button
+                                  textDirection: TextDirection.ltr,
+                                  child: Icon(Icons.send_rounded,
+                                      size: 19, color: Colors.white),
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
