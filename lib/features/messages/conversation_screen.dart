@@ -430,7 +430,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: isMine
-                        ? Colors.black.withValues(alpha: 0.15)
+                        ? const Color(0x26000000)
                         : theme.colorScheme.surface,
                     borderRadius: BorderRadius.circular(8),
                   ),
