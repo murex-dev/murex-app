@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_logo.dart';
 
 /// The floating bar: one white surface whose top edge is cut with a concave
 /// notch, and the mark nested in that notch so the bar wraps it instead of
@@ -225,11 +226,9 @@ class _CreateButton extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(
-            active ? Icons.close_rounded : Icons.add_rounded,
-            size: 26,
-            color: Colors.white,
-          ),
+          // the mark, in white on the brand fill: it opens create, and the
+          // ring, the shadow and the splash keep it reading as a control
+          child: AppLogo(size: size * 0.5, tint: Colors.white),
         ),
       ),
     );
