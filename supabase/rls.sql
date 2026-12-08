@@ -33,6 +33,8 @@ grant select, insert, update, delete on
 -- messages: the sender may edit or soft-delete their own message only
 grant select, insert, delete on public.messages to authenticated;
 grant update (body, edited_at, deleted_at) on public.messages to authenticated;
+-- v10 chat: reactions are the reader's own rows, nothing else
+grant select, insert, delete on public.message_reactions to authenticated;
 
 grant select, insert, delete on
   public.follows, public.post_likes, public.comment_likes, public.project_likes,
@@ -127,6 +129,7 @@ alter table public.user_achievements     enable row level security;
 alter table public.conversations         enable row level security;
 alter table public.conversation_members  enable row level security;
 alter table public.messages              enable row level security;
+alter table public.message_reactions     enable row level security;
 alter table public.notifications         enable row level security;
 alter table public.reports               enable row level security;
 alter table public.blocks                enable row level security;
@@ -641,6 +644,35 @@ create policy messages_update on public.messages
 
 create policy messages_delete on public.messages
   for delete to authenticated using (sender_id = auth.uid());
+
+-- reactions: readable by whoever can read the message, removable by their owner
+create policy message_reactions_select on public.message_reactions
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.messages m
+       where m.id = message_id
+         and (
+           m.sender_id = auth.uid()
+           or (m.deleted_at is null and public.is_conversation_member(m.conversation_id, auth.uid()))
+         )
+    )
+  );
+
+create policy message_reactions_insert on public.message_reactions
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.messages m
+       where m.id = message_id
+         and m.deleted_at is null
+         and public.is_conversation_member(m.conversation_id, auth.uid())
+    )
+  );
+
+create policy message_reactions_delete on public.message_reactions
+  for delete to authenticated using (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
 -- 16. notifications  (server writes them; the owner reads and clears them)

@@ -395,17 +395,48 @@ create table if not exists public.conversation_members (
 create index if not exists conversation_members_user_idx on public.conversation_members (user_id);
 
 create table if not exists public.messages (
-  id              uuid primary key default gen_random_uuid(),
-  conversation_id uuid not null references public.conversations(id) on delete cascade,
-  sender_id       uuid not null references public.profiles(id) on delete cascade,
-  body            text check (body is null or char_length(body) <= 4000),
-  image_path      text check (image_path is null or split_part(image_path, '/', 1) = sender_id::text),
-  created_at      timestamptz not null default now(),
-  edited_at       timestamptz,
-  deleted_at      timestamptz,
-  constraint messages_has_content check (image_path is not null or (body is not null and char_length(btrim(body)) > 0))
+  id                uuid primary key default gen_random_uuid(),
+  conversation_id   uuid not null references public.conversations(id) on delete cascade,
+  sender_id         uuid not null references public.profiles(id) on delete cascade,
+  body              text check (body is null or char_length(body) <= 4000),
+  image_path        text check (image_path is null or split_part(image_path, '/', 1) = sender_id::text),
+  audio_path        text check (audio_path is null or split_part(audio_path, '/', 1) = sender_id::text),
+  audio_duration_ms integer check (audio_duration_ms is null or audio_duration_ms between 0 and 600000),
+  reply_to_id       uuid references public.messages(id) on delete set null,
+  created_at        timestamptz not null default now(),
+  edited_at         timestamptz,
+  deleted_at        timestamptz,
+  constraint messages_has_content check (
+    image_path is not null
+    or audio_path is not null
+    or (body is not null and char_length(btrim(body)) > 0)
+  )
 );
 create index if not exists messages_conversation_idx on public.messages (conversation_id, created_at desc);
+
+-- v10 chat: replies and voice notes on an existing database
+alter table public.messages add column if not exists audio_path text;
+alter table public.messages add column if not exists audio_duration_ms integer;
+alter table public.messages add column if not exists reply_to_id uuid references public.messages(id) on delete set null;
+alter table public.messages drop constraint if exists messages_has_content;
+alter table public.messages add constraint messages_has_content check (
+  image_path is not null
+  or audio_path is not null
+  or (body is not null and char_length(btrim(body)) > 0)
+);
+alter table public.messages drop constraint if exists messages_audio_owner;
+alter table public.messages add constraint messages_audio_owner
+  check (audio_path is null or split_part(audio_path, '/', 1) = sender_id::text);
+
+-- 29b. message_reactions  (one reaction per person per message)
+create table if not exists public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  reaction   text not null check (reaction in ('like','love','laugh','wow','sad','angry')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create index if not exists message_reactions_message_idx on public.message_reactions (message_id);
 
 -- 30. notifications  (written by triggers/functions only)
 create table if not exists public.notifications (
