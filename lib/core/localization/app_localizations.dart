@@ -98,6 +98,8 @@ class AppLocalizations {
   String get search => t('search');
   String get noPostsYet => t('noPostsYet');
   String get noPostsYetDesc => t('noPostsYetDesc');
+  String get feedErrorTitle => t('feedErrorTitle');
+  String get feedErrorDesc => t('feedErrorDesc');
   String get setupRequired => t('setupRequired');
   String get setupRequiredDesc => t('setupRequiredDesc');
   String get suggestedDevelopers => t('suggestedDevelopers');

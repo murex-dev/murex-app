@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
+import '../../core/state/feed_refresh.dart';
 import '../../core/localization/app_localizations.dart';
 
 /// Create a post (spec §10): text and/or an image. The image is uploaded
@@ -73,6 +74,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         'image_path': imagePath,
         'kind': imagePath != null ? 'image' : 'text',
       });
+      bumpFeedRefresh();
       if (mounted) context.go('/home');
     } catch (_) {
       if (mounted) {

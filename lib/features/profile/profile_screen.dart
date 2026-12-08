@@ -49,7 +49,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('author_id', userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);

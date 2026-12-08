@@ -78,7 +78,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(10);
       return (rows as List)
@@ -120,7 +120,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final postRows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .ilike('body', '%$q%')
           .limit(10);
       posts = (postRows as List)

@@ -109,7 +109,7 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                             await SupabaseService.client
                                 .from('circles')
                                 .insert({
-                              'creator_id': userId,
+                              'owner_id': userId,
                               'name': name,
                               'description': descController.text.trim(),
                               'max_members': 10,
