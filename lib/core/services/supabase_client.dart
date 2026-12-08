@@ -25,6 +25,11 @@ class SupabaseService {
         // the session token is a credential: keep it in secure storage
         authOptions: const FlutterAuthClientOptions(
           localStorage: SecureLocalStorage(),
+          // PKCE: the deep link carries a one-time code, and the verifier
+          // stays in this app's secure storage. With the implicit flow the
+          // link would carry the session tokens themselves, and any app on
+          // the phone that registers the same custom scheme could take them.
+          authFlowType: AuthFlowType.pkce,
         ),
       );
       _initialized = true;
