@@ -1,4 +1,4 @@
--- 01 - account type on the profile
+-- 01 - account type and city on the profile
 --
 -- Muse: this is the column the app has been missing. Today a programmer, a
 -- designer, a client and a student are the same row, so every card in explore
@@ -15,7 +15,10 @@ alter table public.profiles
   add column if not exists account_type text not null default 'skill',
   add column if not exists specialty text,
   add column if not exists work_kind text,
-  add column if not exists years_experience smallint;
+  add column if not exists years_experience smallint,
+  -- city level only: the app never stores a precise position, and a section
+  -- that claims proximity has to have something to claim it from
+  add column if not exists city text;
 
 alter table public.profiles drop constraint if exists profiles_account_type_check;
 alter table public.profiles add constraint profiles_account_type_check
@@ -60,6 +63,8 @@ declare
   v_specialty text := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'specialty', '')), '');
   v_work_kind text := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'work_kind', '')), '');
   v_years int := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'years_experience', '')), '')::int;
+  v_country text := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'country', '')), '');
+  v_city text := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'city', '')), '');
 begin
   -- A username typed by the user is validated; a provider (Google) sends none,
   -- so one is derived from the email instead of failing the sign-up.
@@ -118,9 +123,11 @@ begin
 
   begin
     insert into public.profiles
-      (id, username, display_name, account_type, specialty, work_kind, years_experience)
+      (id, username, display_name, account_type, specialty, work_kind,
+       years_experience, country, city)
     values
-      (new.id, v_username, v_display, v_account_type, v_specialty, v_work_kind, v_years);
+      (new.id, v_username, v_display, v_account_type, v_specialty, v_work_kind,
+       v_years, v_country, v_city);
   exception when unique_violation then
     -- only a name the user picked can be "taken"; a generated one just retries
     if coalesce(new.raw_user_meta_data ->> 'username', '') <> '' then
@@ -128,9 +135,11 @@ begin
     end if;
     v_username := left(v_base, 16) || '_' || substr(md5(random()::text), 1, 8);
     insert into public.profiles
-      (id, username, display_name, account_type, specialty, work_kind, years_experience)
+      (id, username, display_name, account_type, specialty, work_kind,
+       years_experience, country, city)
     values
-      (new.id, v_username, v_display, v_account_type, v_specialty, v_work_kind, v_years);
+      (new.id, v_username, v_display, v_account_type, v_specialty, v_work_kind,
+       v_years, v_country, v_city);
   end;
 
   insert into public.user_settings (user_id) values (new.id) on conflict do nothing;
