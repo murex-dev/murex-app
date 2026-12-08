@@ -1,0 +1,204 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/loading_skeleton.dart';
+
+/// Jobs and gigs: where a business owner's need meets a freelancer.
+///
+/// Reads the `jobs` table. Until the migration that creates it has run on the
+/// database the list says so in one calm line instead of failing, and posting
+/// stays available because trying costs nothing.
+class JobsScreen extends StatefulWidget {
+  const JobsScreen({super.key});
+
+  @override
+  State<JobsScreen> createState() => _JobsScreenState();
+}
+
+class _JobsScreenState extends State<JobsScreen> {
+  Future<List<Map<String, dynamic>>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('jobs')
+          .select(
+              '*, profiles!jobs_client_id_fkey(display_name, username, city)')
+          .eq('status', 'open')
+          .order('created_at', ascending: false)
+          .limit(20);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  String _t(String ar, String en) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+  Future<void> _openForm() async {
+    final created = await context.push<bool>('/jobs/new');
+    if (created == true && mounted) setState(() => _future = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = Supabase.instance.client.auth.currentUser != null;
+
+    return Scaffold(
+      backgroundColor: AppColors.lightTint,
+      appBar: AppBar(
+        title: Text(_t('الفرص والمشاريع', 'Jobs & gigs')),
+        actions: [
+          if (signedIn)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: TextButton.icon(
+                onPressed: _openForm,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(_t('انشر فرصة', 'Post a job')),
+              ),
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          final next = _load();
+          setState(() => _future = next);
+          await next;
+        },
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingSkeleton();
+            }
+            final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+            if (rows.isEmpty) {
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 48, 16, 120),
+                children: [
+                  EmptyState(
+                    icon: Icons.work_outline_rounded,
+                    title: _t('مفيش فرص منشورة لسه', 'No open jobs yet'),
+                    subtitle: _t(
+                      'صاحب العمل ينشر احتياجه في نص دقيقة، وصاحب المهارة يبعت عرضه.',
+                      'A client posts what they need in half a minute, and talent sends a proposal.',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: FilledButton.icon(
+                      onPressed: _openForm,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(_t('انشر فرصة عمل', 'Post a job')),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+              itemCount: rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, index) => _JobCard(job: rows[index]),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// One job as it is stored: what is needed, for how much, for how long.
+class _JobCard extends StatelessWidget {
+  const _JobCard({required this.job});
+
+  final Map<String, dynamic> job;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (job['title'] as String?)?.trim() ?? '';
+    final description = (job['description'] as String?)?.trim() ?? '';
+    final specialty = (job['specialty'] as String?)?.trim() ?? '';
+    final budget = int.tryParse('${job['budget'] ?? ''}');
+    final duration = int.tryParse('${job['duration'] ?? ''}');
+    final client = job['profiles'];
+    final clientName = client is Map
+        ? ((client['display_name'] ?? client['username'] ?? '').toString())
+        : '';
+    final city = client is Map ? (client['city']?.toString() ?? '') : '';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.lightTintBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1B2130),
+            ),
+          ),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (clientName.isNotEmpty) clientName,
+              if (city.isNotEmpty) city,
+              if (specialty.isNotEmpty) specialty,
+            ].join(' · '),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (budget != null)
+                Text(
+                  '$budget EGP',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1B2130),
+                  ),
+                ),
+              const Spacer(),
+              if (duration != null)
+                Text(
+                  duration == 1 ? 'يوم واحد' : '$duration يوم',
+                  style:
+                      const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

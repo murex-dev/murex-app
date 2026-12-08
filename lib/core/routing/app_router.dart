@@ -24,6 +24,8 @@ import '../../features/profile/edit_profile_screen.dart';
 import '../../features/posts/create_post_screen.dart';
 import '../../features/explore/explore_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/jobs/jobs_screen.dart';
+import '../../features/jobs/new_job_screen.dart';
 import '../../features/posts/post_details_screen.dart';
 import '../../features/messages/conversation_screen.dart';
 import '../../features/messages/messages_screen.dart';
@@ -325,10 +327,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const EditProfileScreen(),
           ),
           GoRoute(
+            path: '/jobs',
+            builder: (context, state) => const JobsScreen(),
+          ),
+          GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/jobs/new',
+        builder: (context, state) => const NewJobScreen(),
       ),
       GoRoute(
         path: '/conversation/:id',

@@ -26,6 +26,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     '/home',
     '/explore',
     '/create',
+    '/jobs',
     '/profile',
   ];
 
