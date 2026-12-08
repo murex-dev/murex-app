@@ -108,10 +108,9 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
               );
             }
             return ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 28),
               itemCount: people.length,
-              separatorBuilder: (context, index) =>
-                  const Divider(height: 1, indent: 72),
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final person = people[index];
                 final id = person['id']?.toString() ?? '';
@@ -122,58 +121,70 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
                 final avatarUrl =
                     avatarPublicUrl(person['avatar_path'] as String?) ?? '';
                 final label = displayName.isNotEmpty ? displayName : username;
-                return ListTile(
-                  onTap: id.isEmpty ? null : () => context.push('/user/$id'),
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: avatarColorFor(id),
-                      shape: BoxShape.circle,
-                      image: avatarUrl.isNotEmpty
-                          ? DecorationImage(
-                              image: CachedNetworkImageProvider(avatarUrl),
-                              fit: BoxFit.cover,
+                // A person is a card here, the same card the rest of the app
+                // uses, not a bare row on the page tint.
+                return Material(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkSurface
+                      : Colors.white,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: AppColors.lightTintBorder),
+                  ),
+                  child: ListTile(
+                    onTap: id.isEmpty ? null : () => context.push('/user/$id'),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: avatarColorFor(id),
+                        shape: BoxShape.circle,
+                        image: avatarUrl.isNotEmpty
+                            ? DecorationImage(
+                                image: CachedNetworkImageProvider(avatarUrl),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      child: avatarUrl.isEmpty
+                          ? Text(
+                              avatarInitialFor(label),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             )
                           : null,
                     ),
-                    child: avatarUrl.isEmpty
-                        ? Text(
-                            avatarInitialFor(label),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          )
-                        : null,
-                  ),
-                  title: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1B2130),
+                    title: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1B2130),
+                      ),
                     ),
-                  ),
-                  subtitle: Text(
-                    bio.isNotEmpty
-                        ? bio
-                        : (username.isNotEmpty ? '@$username' : ''),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF8A93A8),
+                    subtitle: Text(
+                      bio.isNotEmpty
+                          ? bio
+                          : (username.isNotEmpty ? '@$username' : ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF8A93A8),
+                      ),
                     ),
-                  ),
-                  trailing: const Icon(
-                    Icons.chevron_left_rounded,
-                    size: 18,
-                    color: AppColors.lightTintBorder,
+                    trailing: const Icon(
+                      Icons.chevron_left_rounded,
+                      size: 18,
+                      color: Color(0xFFB6BFD4),
+                    ),
                   ),
                 );
               },
