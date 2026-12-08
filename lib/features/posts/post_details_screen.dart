@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/comment_row.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
@@ -33,6 +35,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   bool _sending = false;
   String? _replyToId;
   String _replyToName = '';
+  final Set<String> _likedComments = {};
 
   @override
   void initState() {
@@ -207,7 +210,6 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('post'))),
@@ -255,10 +257,35 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                         ),
                         const Divider(height: 1),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Text(
-                            l10n.comment,
-                            style: theme.textTheme.titleMedium,
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                          child: Row(
+                            children: [
+                              Text(
+                                l10n.t('commentsTitle'),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B2130),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.lightTint,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '${comments.length}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.brandBlue,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (commentsSnapshot.connectionState ==
@@ -273,7 +300,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                             title: l10n.t('noCommentsYet'),
                           )
                         else
-                          ..._buildCommentList(comments, theme, l10n),
+                          ..._buildThread(comments, l10n),
                       ],
                     );
                   },
@@ -282,11 +309,10 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
               SafeArea(
                 top: false,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: theme.dividerColor),
-                    ),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: Color(0xFFEEF1F8))),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -296,7 +322,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.reply, size: 16),
+                              const Icon(Icons.reply_rounded,
+                                  size: 14, color: AppColors.brandViolet),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -305,7 +332,11 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                       _replyToName.isEmpty
                                           ? l10n.comment
                                           : _replyToName),
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.brandViolet,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -314,34 +345,80 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                   _replyToId = null;
                                   _replyToName = '';
                                 }),
-                                child: const Icon(Icons.close, size: 16),
+                                child: const Icon(Icons.close,
+                                    size: 15, color: Color(0xFF8A93A8)),
                               ),
                             ],
                           ),
                         ),
                       Row(
                         children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _commentController,
-                              decoration: InputDecoration(
-                                hintText: l10n.t('writeComment'),
+                          GradientRing(
+                            size: 30,
+                            thickness: 1.5,
+                            spin: false,
+                            child: CircleAvatar(
+                              radius: 12,
+                              backgroundColor: AppColors.lightTint,
+                              child: const Icon(
+                                Icons.person_outline,
+                                size: 15,
+                                color: AppColors.brandBlue,
                               ),
-                              textInputAction: TextInputAction.send,
-                              onSubmitted: (_) => _sendComment(),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          IconButton(
-                            icon: _sending
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.send),
-                            onPressed: _sending ? null : _sendComment,
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.lightTint,
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                    color: AppColors.lightTintBorder),
+                              ),
+                              child: TextField(
+                                controller: _commentController,
+                                focusNode: _commentFocus,
+                                style: const TextStyle(fontSize: 13),
+                                textInputAction: TextInputAction.send,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                  hintText: l10n.t('writeComment'),
+                                  hintStyle: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF9AA3B7),
+                                  ),
+                                ),
+                                onSubmitted: (_) => _sendComment(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: _sending ? null : _sendComment,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.brandGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: _sending
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.send_rounded,
+                                      size: 17, color: Colors.white),
+                            ),
                           ),
                         ],
                       ),
@@ -366,12 +443,62 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
         '';
   }
 
-  /// Threads the flat rows by `parent_comment_id`: roots first, then the
-  /// replies under each root. A reply whose parent is not in this post's
-  /// list is shown as a root so nothing is lost.
-  List<Widget> _buildCommentList(
+  String? _avatarOf(Map<String, dynamic> comment) {
+    final profile = comment['profiles'];
+    final map = profile is Map
+        ? Map<String, dynamic>.from(profile)
+        : <String, dynamic>{};
+    return avatarPublicUrl(map['avatar_path'] as String?);
+  }
+
+  void _startReply(Map<String, dynamic> comment) {
+    setState(() {
+      _replyToId = comment['id']?.toString();
+      _replyToName = _nameOf(comment);
+    });
+    _commentFocus.requestFocus();
+  }
+
+  Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
+    final id = comment['id']?.toString();
+    final userId = AuthService().currentUser?.id;
+    if (id == null || userId == null) return;
+    final liked = _likedComments.contains(id);
+    setState(() {
+      if (liked) {
+        _likedComments.remove(id);
+      } else {
+        _likedComments.add(id);
+      }
+    });
+    try {
+      if (liked) {
+        await SupabaseService.client
+            .from('comment_likes')
+            .delete()
+            .eq('comment_id', id)
+            .eq('user_id', userId);
+      } else {
+        await SupabaseService.client
+            .from('comment_likes')
+            .insert({'comment_id': id, 'user_id': userId});
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (liked) {
+          _likedComments.add(id);
+        } else {
+          _likedComments.remove(id);
+        }
+      });
+    }
+  }
+
+  /// Roots with their replies nested under them. A reply whose parent is not
+  /// in this page's list is shown as a root so nothing disappears.
+  List<Widget> _buildThread(
     List<Map<String, dynamic>> comments,
-    ThemeData theme,
     AppLocalizations l10n,
   ) {
     final ids = comments.map((c) => c['id'].toString()).toSet();
@@ -387,110 +514,57 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     }
     final out = <Widget>[];
     for (final root in roots) {
-      out.add(_commentTile(root, theme, l10n, isReply: false));
-      for (final reply in replies[root['id'].toString()] ?? const []) {
-        out.add(_commentTile(reply, theme, l10n,
-            isReply: true, replyToName: _nameOf(root)));
+      final rootId = root['id'].toString();
+      final rootReplies = replies[rootId] ?? const <Map<String, dynamic>>[];
+      out.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: CommentRow(
+            name: _nameOf(root),
+            avatarUrl: _avatarOf(root),
+            body: (root['body'] as String?) ?? '',
+            timeLabel: _formatDate(root['created_at']),
+            onReply: () => _startReply(root),
+            onLike: () => _toggleCommentLike(root),
+            likeCount: (root['like_count'] as num?)?.toInt() ?? 0,
+            liked: _likedComments.contains(rootId),
+          ),
+        ),
+      );
+      if (rootReplies.isNotEmpty) {
+        out.add(
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+                start: 62, end: 16, top: 2),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFBFE),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.lightTintBorder),
+              ),
+              child: Column(
+                children: [
+                  for (final reply in rootReplies)
+                    CommentRow(
+                      name: _nameOf(reply),
+                      avatarUrl: _avatarOf(reply),
+                      body: (reply['body'] as String?) ?? '',
+                      timeLabel: _formatDate(reply['created_at']),
+                      replyToName: _nameOf(root),
+                      isReply: true,
+                      onReply: () => _startReply(reply),
+                      onLike: () => _toggleCommentLike(reply),
+                      likeCount: (reply['like_count'] as num?)?.toInt() ?? 0,
+                      liked: _likedComments.contains(reply['id'].toString()),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
       }
     }
     return out;
-  }
-
-  Widget _commentTile(
-    Map<String, dynamic> comment,
-    ThemeData theme,
-    AppLocalizations l10n, {
-    required bool isReply,
-    String? replyToName,
-  }) {
-    final profile = comment['profiles'];
-    final profileMap = profile is Map
-        ? Map<String, dynamic>.from(profile)
-        : <String, dynamic>{};
-    final name = _nameOf(comment);
-    final avatarUrl =
-        (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ?? '';
-    final size = isReply ? 34.0 : 44.0;
-    return ListTile(
-      contentPadding: EdgeInsetsDirectional.only(
-        start: isReply ? 52 : 12,
-        end: 8,
-      ),
-      leading: GradientRing(
-        size: size,
-        thickness: 2,
-        child: CircleAvatar(
-          radius: size / 2 - 3,
-          backgroundColor: theme.colorScheme.secondaryContainer,
-          backgroundImage: avatarUrl.isNotEmpty
-              ? CachedNetworkImageProvider(avatarUrl)
-              : null,
-          child: avatarUrl.isEmpty
-              ? Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    fontSize: isReply ? 12 : 14,
-                    color: theme.colorScheme.onSecondaryContainer,
-                  ),
-                )
-              : null,
-        ),
-      ),
-      title: Text(
-        name,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          fontSize: isReply ? 12 : null,
-        ),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (isReply && (replyToName ?? '').isNotEmpty)
-            Text(
-              l10n.t('replyingTo').replaceAll('%s', replyToName!),
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          Text((comment['body'] as String?) ?? ''),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Text(
-                _formatDate(comment['created_at']),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 12),
-              InkWell(
-                onTap: () {
-                  setState(() {
-                    _replyToId = comment['id']?.toString();
-                    _replyToName = name;
-                  });
-                  _commentFocus.requestFocus();
-                },
-                child: Row(
-                  children: [
-                    const Icon(Icons.reply, size: 13),
-                    const SizedBox(width: 3),
-                    Text(
-                      l10n.t('reply'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
