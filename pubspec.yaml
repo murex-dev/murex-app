@@ -28,6 +28,8 @@ dependencies:
   # Images
   cached_network_image: ^3.4.1
   image_picker: ^1.1.2
+  # One-time cleanup of the session older builds kept in plain preferences
+  shared_preferences: ^2.3.3
   # Secure local storage (onboarding flag, theme, locale)
   flutter_secure_storage: ^9.2.4
   # Local notifications (used later; kept for the spec's notification plans)

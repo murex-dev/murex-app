@@ -40,7 +40,9 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  /// Global sign-out: the refresh token is revoked on the server too, so a
+  /// copied token stops working. A local-only sign-out would leave it alive.
+  Future<void> signOut() => _client.auth.signOut(scope: SignOutScope.global);
 
   Future<void> sendPasswordReset(String email) {
     return _client.auth.resetPasswordForEmail(email);

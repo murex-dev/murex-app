@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'secure_local_storage.dart';
@@ -16,6 +17,7 @@ class SupabaseService {
 
   static Future<void> initialize() async {
     if (!isConfigured || _initialized) return;
+    await _clearLegacyPlainSession();
     try {
       await Supabase.initialize(
         url: SupabaseConfig.url,
@@ -31,6 +33,18 @@ class SupabaseService {
       // kill the app — the router shows the setup screen instead and
       // the app stays open.
       _initialized = false;
+    }
+  }
+
+  /// Builds before v9 kept the session in plain SharedPreferences. The
+  /// upgrade moves it to secure storage, but the old readable copy would stay
+  /// behind, so it is removed once at startup.
+  static Future<void> _clearLegacyPlainSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('supabase.auth.token');
+    } catch (_) {
+      // a cleanup that fails must not stop the app from starting
     }
   }
 
