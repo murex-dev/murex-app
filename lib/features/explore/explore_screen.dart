@@ -835,20 +835,37 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           ),
         // the page ends on purpose: a short closing line, so a short screen
         // finishes instead of trailing off into bare background
-        Padding(
-          padding: const EdgeInsets.only(top: 26, bottom: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        Container(
+          margin: const EdgeInsets.only(top: 22),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.lightTintBorder),
+          ),
+          child: Column(
             children: [
-              const AppLogo(size: 14, tint: Color(0xFFB6BECD)),
-              const SizedBox(width: 6),
+              const AppLogo(size: 26, tint: Color(0xFFB6BECD)),
+              const SizedBox(height: 8),
               Text(
-                _t(context, 'وصلت لآخر الصفحة', 'You have reached the end'),
+                _t(context, 'وصلت لآخر الصفحة، والباقي بيتكتب منك',
+                    'That is everything for now'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12.5,
+                  height: 1.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF9AA3B7),
+                  color: Color(0xFF6B7385),
                 ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => context.push('/create'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                child: Text(_t(context, 'ابدأ من هنا', 'Start here')),
               ),
             ],
           ),
