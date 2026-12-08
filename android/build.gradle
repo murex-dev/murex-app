@@ -14,13 +14,13 @@ rootProject.layout.buildDirectory.set(file("../build"))
 subprojects {
     project.layout.buildDirectory.set(file("${rootProject.layout.buildDirectory.get().asFile}/${project.name}"))
 }
-subprojects {
-    project.evaluationDependsOn(":app")
-}
 
 // Plugins bring their own compileSdk, and the ones this app uses (app_links,
 // flutter_plugin_android_lifecycle) need API 36 while the Flutter default is
 // still 34. Raise every Android module to 36 so the AAR metadata check passes.
+// This has to be registered before the evaluationDependsOn below: Gradle 9
+// refuses a new afterEvaluate hook on a project that is already evaluated, and
+// evaluationDependsOn evaluates :app right here.
 subprojects {
     afterEvaluate { sub ->
         def androidExt = sub.extensions.findByName("android")
@@ -28,6 +28,10 @@ subprojects {
             androidExt.compileSdk = 36
         }
     }
+}
+
+subprojects {
+    project.evaluationDependsOn(":app")
 }
 
 tasks.register("clean", Delete) {
