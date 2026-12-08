@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show CountOption;
 
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
@@ -952,7 +951,22 @@ class _PeopleRow extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          if (role != null)
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (role != null) ...[
+                        // the widest role word still has to fit the card
+                        Row(
+                          children: [
                             Flexible(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
@@ -974,17 +988,10 @@ class _PeopleRow extends StatelessWidget {
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 2),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                      ],
                       Expanded(
                         child: Text(
                           () {

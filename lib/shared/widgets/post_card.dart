@@ -464,6 +464,7 @@ class _CodeFragment extends StatelessWidget {
                   Text(
                     lang!.toUpperCase(),
                     style: const TextStyle(
+                      fontFamily: 'JetBrainsMono',
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
@@ -475,9 +476,10 @@ class _CodeFragment extends StatelessWidget {
           ),
           Directionality(
             textDirection: TextDirection.ltr,
-            child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Column(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final line in lines.take(14))
@@ -486,9 +488,9 @@ class _CodeFragment extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.start,
                     style: const TextStyle(
-                      fontSize: 11.5,
-                      height: 1.55,
-                      letterSpacing: 0.2,
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 10.5,
+                      height: 1.65,
                       color: Color(0xFFD7DEF0),
                     ),
                   ),
@@ -496,7 +498,9 @@ class _CodeFragment extends StatelessWidget {
                   const Text(
                     '…',
                     style: TextStyle(
-                        fontSize: 11.5, color: Color(0xFF7C89A8)),
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 11,
+                        color: Color(0xFF7C89A8)),
                   ),
               ],
             ),
