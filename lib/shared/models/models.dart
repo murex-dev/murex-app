@@ -1,7 +1,7 @@
-/// Data models (lib/shared/models). Plain Dart — no codegen.
-/// These mirror the NEW Supabase `profiles` / `posts` / `stories` tables
-/// (spec §23). The app reads them with defensive parsing: any missing or
-/// unexpected field falls back to a safe default instead of crashing.
+// Data models (lib/shared/models). Plain Dart — no codegen.
+// These mirror the NEW Supabase `profiles` / `posts` / `stories` tables
+// (spec §23). The app reads them with defensive parsing: any missing or
+// unexpected field falls back to a safe default instead of crashing.
 
 /// A public user profile (never contains email or other private data).
 class Profile {
