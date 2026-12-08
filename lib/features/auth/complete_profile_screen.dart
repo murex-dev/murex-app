@@ -144,7 +144,7 @@ class _CompleteProfileScreenState
     try {
       final avatarPath = await _uploadAvatar(uid);
       await service.upsertProfile(
-        username: _usernameController.text.trim(),
+        username: _usernameController.text.trim().toLowerCase(),
         displayName: _displayNameController.text.trim(),
         bio: _bioController.text.trim().isEmpty
             ? null

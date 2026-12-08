@@ -45,6 +45,29 @@ create table if not exists public.profiles (
   constraint profiles_cover_path check (cover_path is null or split_part(cover_path, '/', 1) = id::text)
 );
 create unique index if not exists profiles_username_key on public.profiles (lower(username));
+
+-- the part of a profile anyone signed in may see, so a private profile can
+-- still be found and followed: name, username, photo and the private flag.
+-- Everything else on a private profile stays behind profiles_select.
+create or replace view public.profile_cards as
+  select p.id, p.username, p.display_name, p.avatar_path, p.is_private
+    from public.profiles p;
+
+-- usernames nobody may take: they would look like the team or the app itself
+create table if not exists public.reserved_usernames (
+  name text primary key
+);
+insert into public.reserved_usernames (name) values
+  ('admin'), ('administrator'), ('root'), ('system'), ('support'), ('help'),
+  ('official'), ('murex'), ('murexapp'), ('murex_app'), ('api'), ('security'),
+  ('moderator'), ('mod'), ('staff'), ('team'), ('info'), ('contact'),
+  ('settings'), ('profile'), ('home'), ('login'), ('signup'), ('me')
+on conflict (name) do nothing;
+
+-- when the username was last changed (null until the first change), so a name
+-- cannot be cycled to dodge blocks or to impersonate someone
+alter table public.profiles
+  add column if not exists username_changed_at timestamptz;
 create index if not exists profiles_created_idx on public.profiles (created_at desc);
 
 -- ---------------------------------------------------------------------------
@@ -395,17 +418,48 @@ create table if not exists public.conversation_members (
 create index if not exists conversation_members_user_idx on public.conversation_members (user_id);
 
 create table if not exists public.messages (
-  id              uuid primary key default gen_random_uuid(),
-  conversation_id uuid not null references public.conversations(id) on delete cascade,
-  sender_id       uuid not null references public.profiles(id) on delete cascade,
-  body            text check (body is null or char_length(body) <= 4000),
-  image_path      text check (image_path is null or split_part(image_path, '/', 1) = sender_id::text),
-  created_at      timestamptz not null default now(),
-  edited_at       timestamptz,
-  deleted_at      timestamptz,
-  constraint messages_has_content check (image_path is not null or (body is not null and char_length(btrim(body)) > 0))
+  id                uuid primary key default gen_random_uuid(),
+  conversation_id   uuid not null references public.conversations(id) on delete cascade,
+  sender_id         uuid not null references public.profiles(id) on delete cascade,
+  body              text check (body is null or char_length(body) <= 4000),
+  image_path        text check (image_path is null or split_part(image_path, '/', 1) = sender_id::text),
+  audio_path        text check (audio_path is null or split_part(audio_path, '/', 1) = sender_id::text),
+  audio_duration_ms integer check (audio_duration_ms is null or audio_duration_ms between 0 and 600000),
+  reply_to_id       uuid references public.messages(id) on delete set null,
+  created_at        timestamptz not null default now(),
+  edited_at         timestamptz,
+  deleted_at        timestamptz,
+  constraint messages_has_content check (
+    image_path is not null
+    or audio_path is not null
+    or (body is not null and char_length(btrim(body)) > 0)
+  )
 );
 create index if not exists messages_conversation_idx on public.messages (conversation_id, created_at desc);
+
+-- v10 chat: replies and voice notes on an existing database
+alter table public.messages add column if not exists audio_path text;
+alter table public.messages add column if not exists audio_duration_ms integer;
+alter table public.messages add column if not exists reply_to_id uuid references public.messages(id) on delete set null;
+alter table public.messages drop constraint if exists messages_has_content;
+alter table public.messages add constraint messages_has_content check (
+  image_path is not null
+  or audio_path is not null
+  or (body is not null and char_length(btrim(body)) > 0)
+);
+alter table public.messages drop constraint if exists messages_audio_owner;
+alter table public.messages add constraint messages_audio_owner
+  check (audio_path is null or split_part(audio_path, '/', 1) = sender_id::text);
+
+-- 29b. message_reactions  (one reaction per person per message)
+create table if not exists public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id    uuid not null references public.profiles(id) on delete cascade,
+  reaction   text not null check (reaction in ('like','love','laugh','wow','sad','angry')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+create index if not exists message_reactions_message_idx on public.message_reactions (message_id);
 
 -- 30. notifications  (written by triggers/functions only)
 create table if not exists public.notifications (
@@ -1042,6 +1096,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
     from public.post_poll_options o
     left join public.post_poll_votes v on v.option_id = o.id
    where o.post_id = p_post
+     -- a poll on a post the caller cannot see must not leak its options or
+     -- vote counts
+     and public.can_view_post(p_post)
    group by o.id, o.label, o.sort_order
    order by o.sort_order;
 $$;
@@ -1055,6 +1112,32 @@ begin
   if auth.uid() is null then raise exception 'not_authenticated' using errcode = 'P0001'; end if;
   delete from public.profiles where id = auth.uid();
 end $$;
+
+-- usernames: lowercase only, reserved names refused, and a name can be
+-- changed once every 30 days (the first change is free, so a user can replace
+-- the name generated from their email when they complete the profile)
+create or replace function public.check_username()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  new.username := lower(btrim(new.username));
+  if exists (select 1 from public.reserved_usernames r where r.name = new.username) then
+    raise exception 'username_reserved: this username is not available' using errcode = 'P0001';
+  end if;
+  if tg_op = 'UPDATE' and new.username is distinct from old.username then
+    if old.username_changed_at is not null
+       and now() - old.username_changed_at < interval '30 days' then
+      raise exception 'username_change_too_soon: a username can be changed once every 30 days'
+        using errcode = 'P0001';
+    end if;
+    new.username_changed_at := now();
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists profiles_check_username on public.profiles;
+create trigger profiles_check_username
+  before insert or update on public.profiles
+  for each row execute function public.check_username();
 
 -- new auth user -> profile + settings + streak row --------------------------
 create or replace function public.handle_new_user()
@@ -1090,7 +1173,8 @@ begin
     v_base := left(v_base, 24);
     v_username := v_base;
     loop
-      exit when not exists (select 1 from public.profiles p where p.username = v_username);
+      exit when not exists (select 1 from public.profiles p where p.username = v_username)
+                and not exists (select 1 from public.reserved_usernames r where r.name = v_username);
       v_n := v_n + 1;
       exit when v_n > 50;
       v_username := left(v_base, 24) || '_' || v_n::text;

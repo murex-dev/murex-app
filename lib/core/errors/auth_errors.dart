@@ -7,6 +7,15 @@ class AuthErrors {
   static String friendly(Object error) {
     final message = _messageOf(error).toLowerCase();
 
+    if (message.contains('username_reserved')) {
+      return 'errorUsernameReserved';
+    }
+    if (message.contains('username_change_too_soon')) {
+      return 'errorUsernameChangeTooSoon';
+    }
+    if (message.contains('invalid_username')) {
+      return 'usernameInvalid';
+    }
     if (message.contains('invalid login credentials') ||
         message.contains('invalid email or password')) {
       return 'errorInvalidCredentials';

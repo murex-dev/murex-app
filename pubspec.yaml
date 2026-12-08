@@ -37,7 +37,7 @@ dependencies:
   # Fonts: Cairo (Arabic) + Inter (Latin), loaded at runtime.
   # Bundled font files are used instead as soon as they can be added
   # under assets/fonts (see README).
-  google_fonts: ^6.2.1
+  google_fonts: ^8.2.1
 
 dev_dependencies:
   flutter_test:
