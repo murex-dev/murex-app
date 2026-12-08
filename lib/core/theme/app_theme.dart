@@ -17,6 +17,9 @@ class AppColors {
   static const lightAccent = Color(0xFF2563EB);
   static const lightBorder = Color(0xFFE5E5E5);
   static const lightDivider = Color(0xFFF0F0F0);
+  /// Incoming chat bubble: a step darker than the page so the bubble has
+  /// an edge instead of melting into the background (1.23:1 on white).
+  static const lightBubbleIncoming = Color(0xFFE2E8F0);
   static const lightSuccess = Color(0xFF16A34A);
   static const lightWarning = Color(0xFFD97706);
   static const lightError = Color(0xFFDC2626);
@@ -32,6 +35,8 @@ class AppColors {
   static const darkAccent = Color(0xFF3B82F6);
   static const darkBorder = Color(0xFF292929);
   static const darkDivider = Color(0xFF222222);
+  /// Incoming chat bubble in dark mode (1.31:1 on the near-black page).
+  static const darkBubbleIncoming = Color(0xFF262626);
   static const darkSuccess = Color(0xFF22C55E);
   static const darkWarning = Color(0xFFF59E0B);
   static const darkError = Color(0xFFEF4444);

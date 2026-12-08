@@ -45,7 +45,7 @@ class MessageBubble extends StatelessWidget {
     // the bubble uses the palette's own neutral instead of a role that can
     // come back transparent.
     final neutral =
-        isDark ? AppColors.darkElevatedSurface : AppColors.lightSecondaryBackground;
+        isDark ? AppColors.darkBubbleIncoming : AppColors.lightBubbleIncoming;
     final foreground = isMine ? Colors.white : theme.colorScheme.onSurface;
     final muted = isMine ? Colors.white70 : theme.colorScheme.onSurfaceVariant;
 

@@ -158,6 +158,7 @@ class PostCard extends StatelessWidget {
             Row(
               children: [
                 TextButton.icon(
+                  style: _counterStyle(theme),
                   onPressed: onLike,
                   icon: Icon(
                     isLiked ? Icons.favorite : Icons.favorite_border,
@@ -167,11 +168,13 @@ class PostCard extends StatelessWidget {
                   label: Text('$likeCount'),
                 ),
                 TextButton.icon(
+                  style: _counterStyle(theme),
                   onPressed: onComment,
                   icon: const Icon(Icons.chat_bubble_outline, size: 20),
                   label: Text('$commentCount'),
                 ),
                 TextButton.icon(
+                  style: _counterStyle(theme),
                   onPressed: () {
                     final text = _username.isNotEmpty
                         ? 'MuRex post by @$_username'
@@ -191,4 +194,13 @@ class PostCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Counters and the share label sit in the normal text colour: blue is
+  /// reserved for the primary action, so it keeps its meaning.
+  ButtonStyle _counterStyle(ThemeData theme) => TextButton.styleFrom(
+        foregroundColor: theme.colorScheme.onSurfaceVariant,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      );
 }
