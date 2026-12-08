@@ -92,9 +92,8 @@ class StoriesBar extends StatelessWidget {
               size: 62,
               thickness: 2.5,
               child: CircleAvatar(
-                backgroundColor: isDark
-                    ? AppColors.darkChipTint
-                    : AppColors.lightChipTint,
+                backgroundColor:
+                    isDark ? AppColors.darkChipTint : AppColors.lightChipTint,
                 backgroundImage: avatarUrl.isNotEmpty
                     ? CachedNetworkImageProvider(avatarUrl)
                     : null,

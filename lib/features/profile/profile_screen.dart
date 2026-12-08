@@ -11,6 +11,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../shared/widgets/shimmer.dart';
 
 /// My profile (spec §16): real profile row + my real posts, real
 /// follower/following counts. Projects / Timeline / Achievements tabs
@@ -49,7 +50,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('author_id', userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);
@@ -126,7 +128,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
-          final avatarUrl = (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
+          final avatarUrl =
+              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
+                  '';
 
           return DefaultTabController(
             length: 4,
@@ -141,31 +145,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         children: [
                           Row(
                             children: [
-                              CircleAvatar(
-                                radius: 36,
-                                backgroundColor:
-                                    theme.colorScheme.secondaryContainer,
-                                backgroundImage: avatarUrl.isNotEmpty
-                                    ? CachedNetworkImageProvider(avatarUrl)
-                                    : null,
-                                child: avatarUrl.isEmpty
-                                    ? Text(
-                                        displayName.isNotEmpty
-                                            ? displayName[0].toUpperCase()
-                                            : '?',
-                                        style: TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.bold,
-                                          color: theme
-                                              .colorScheme.onSecondaryContainer,
-                                        ),
-                                      )
-                                    : null,
+                              GradientRing(
+                                size: 82,
+                                thickness: 2,
+                                child: CircleAvatar(
+                                  radius: 36,
+                                  backgroundColor:
+                                      theme.colorScheme.secondaryContainer,
+                                  backgroundImage: avatarUrl.isNotEmpty
+                                      ? CachedNetworkImageProvider(avatarUrl)
+                                      : null,
+                                  child: avatarUrl.isEmpty
+                                      ? Text(
+                                          displayName.isNotEmpty
+                                              ? displayName[0].toUpperCase()
+                                              : '?',
+                                          style: TextStyle(
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.colorScheme
+                                                .onSecondaryContainer,
+                                          ),
+                                        )
+                                      : null,
+                                ),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
-                                child: FutureBuilder<
-                                    List<Map<String, dynamic>>>(
+                                child:
+                                    FutureBuilder<List<Map<String, dynamic>>>(
                                   future: _postsFuture,
                                   builder: (context, postsSnapshot) {
                                     final postsCount =
@@ -248,8 +256,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   FutureBuilder<List<Map<String, dynamic>>>(
                     future: _postsFuture,
                     builder: (context, snapshot) {
-                      if (snapshot.connectionState ==
-                          ConnectionState.waiting) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
                         return const LoadingSkeleton();
                       }
                       final posts = snapshot.data ?? [];

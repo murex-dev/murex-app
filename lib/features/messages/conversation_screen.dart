@@ -20,8 +20,7 @@ class ConversationScreen extends ConsumerStatefulWidget {
   final String conversationId;
 
   @override
-  ConsumerState<ConversationScreen> createState() =>
-      _ConversationScreenState();
+  ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
 
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
@@ -121,15 +120,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           },
         )
         .onPresenceSync((_) {
-          var others = 0;
-          for (final single in channel.presenceState()) {
-            for (final presence in single.presences) {
-              if (presence.payload['user_id']?.toString() != _myId) others++;
-            }
-          }
-          if (!mounted) return;
-          setState(() => _othersOnline = others);
-        });
+      var others = 0;
+      for (final single in channel.presenceState()) {
+        for (final presence in single.presences) {
+          if (presence.payload['user_id']?.toString() != _myId) others++;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _othersOnline = others);
+    });
     _channel = channel;
     channel.subscribe((status, error) async {
       if (status == RealtimeSubscribeStatus.subscribed && _myId.isNotEmpty) {
@@ -175,10 +174,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
 
-      final ids = messages
-          .map((m) => m['id']?.toString())
-          .whereType<String>()
-          .toList();
+      final ids =
+          messages.map((m) => m['id']?.toString()).whereType<String>().toList();
 
       final replyIds = messages
           .map((m) => m['reply_to_id']?.toString())
@@ -207,7 +204,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         for (final row in rows as List) {
           final map = Map<String, dynamic>.from(row as Map);
           final messageId = map['message_id'].toString();
-          reactions.putIfAbsent(messageId, () => {})[map['user_id'].toString()] =
+          reactions.putIfAbsent(
+                  messageId, () => {})[map['user_id'].toString()] =
               map['reaction'].toString();
         }
       }
@@ -322,7 +320,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: MessageBubble.reactionIcons.entries.map((entry) {
@@ -452,13 +451,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                           final message = _messages[index];
                           final isMine =
                               message['sender_id']?.toString() == _myId;
-                          final created =
-                              DateTime.tryParse(message['created_at']?.toString() ?? '')
-                                  ?.toLocal();
+                          final created = DateTime.tryParse(
+                                  message['created_at']?.toString() ?? '')
+                              ?.toLocal();
                           var showDate = index == 0;
                           if (!showDate && created != null) {
                             final previous = DateTime.tryParse(
-                              _messages[index - 1]['created_at']?.toString() ?? '',
+                              _messages[index - 1]['created_at']?.toString() ??
+                                  '',
                             )?.toLocal();
                             showDate = previous == null ||
                                 previous.year != created.year ||

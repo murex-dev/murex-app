@@ -9,6 +9,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../shared/widgets/shimmer.dart';
 
 /// Post details: the post on top, its real comments below, and a
 /// comment input that inserts into the `comments` table.
@@ -50,7 +51,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final row = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('id', widget.postId)
           .maybeSingle();
       if (row == null) return null;
@@ -64,7 +66,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final rows = await SupabaseService.client
           .from('comments')
-          .select('*, profiles!comments_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!comments_author_id_fkey(display_name, username, avatar_path)')
           .eq('post_id', widget.postId)
           .order('created_at', ascending: true);
       return (rows as List)
@@ -171,34 +174,36 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                             final profileMap = profile is Map
                                 ? Map<String, dynamic>.from(profile)
                                 : <String, dynamic>{};
-                            final name =
-                                (profileMap['display_name'] as String?)
-                                        ?.trim() ??
-                                    (profileMap['username'] as String?)
-                                            ?.trim() ??
-                                    '';
-                            final avatarUrl =
-                                (avatarPublicUrl(profileMap['avatar_path'] as String?))
-                                        ?.trim() ??
-                                    '';
+                            final name = (profileMap['display_name'] as String?)
+                                    ?.trim() ??
+                                (profileMap['username'] as String?)?.trim() ??
+                                '';
+                            final avatarUrl = (avatarPublicUrl(
+                                        profileMap['avatar_path'] as String?))
+                                    ?.trim() ??
+                                '';
                             return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.secondaryContainer,
-                                backgroundImage: avatarUrl.isNotEmpty
-                                    ? CachedNetworkImageProvider(avatarUrl)
-                                    : null,
-                                child: avatarUrl.isEmpty
-                                    ? Text(
-                                        name.isNotEmpty
-                                            ? name[0].toUpperCase()
-                                            : '?',
-                                        style: TextStyle(
-                                          color: theme
-                                              .colorScheme.onSecondaryContainer,
-                                        ),
-                                      )
-                                    : null,
+                              leading: GradientRing(
+                                size: 48,
+                                thickness: 2,
+                                child: CircleAvatar(
+                                  backgroundColor:
+                                      theme.colorScheme.secondaryContainer,
+                                  backgroundImage: avatarUrl.isNotEmpty
+                                      ? CachedNetworkImageProvider(avatarUrl)
+                                      : null,
+                                  child: avatarUrl.isEmpty
+                                      ? Text(
+                                          name.isNotEmpty
+                                              ? name[0].toUpperCase()
+                                              : '?',
+                                          style: TextStyle(
+                                            color: theme.colorScheme
+                                                .onSecondaryContainer,
+                                          ),
+                                        )
+                                      : null,
+                                ),
                               ),
                               title: Text(
                                 name,
@@ -216,8 +221,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                   Text(
                                     _formatDate(comment['created_at']),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme
-                                          .colorScheme.onSurfaceVariant,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],

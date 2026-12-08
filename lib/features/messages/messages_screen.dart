@@ -9,6 +9,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../shared/widgets/shimmer.dart';
 
 /// Messages inbox (spec §18): my conversations, with the other member's
 /// name and the latest message preview. Empty when there are none.
@@ -48,13 +49,12 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       final conversations = (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .where((conv) {
-            final members = conv['conversation_members'];
-            if (members is! List) return false;
-            return members.any(
-              (m) => m is Map && m['user_id']?.toString() == userId,
-            );
-          })
-          .toList();
+        final members = conv['conversation_members'];
+        if (members is! List) return false;
+        return members.any(
+          (m) => m is Map && m['user_id']?.toString() == userId,
+        );
+      }).toList();
       for (final conv in conversations) {
         final id = conv['id']?.toString() ?? '';
         if (id.isEmpty) continue;
@@ -131,27 +131,32 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 final other = _otherMember(conv, myId);
                 final displayName =
                     (other['display_name'] as String?)?.trim() ?? '';
-                final username =
-                    (other['username'] as String?)?.trim() ?? '';
+                final username = (other['username'] as String?)?.trim() ?? '';
                 final avatarUrl =
-                    (avatarPublicUrl(other['avatar_path'] as String?))?.trim() ?? '';
+                    (avatarPublicUrl(other['avatar_path'] as String?))
+                            ?.trim() ??
+                        '';
                 final preview = _previews[id] ?? '';
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: theme.colorScheme.secondaryContainer,
-                    backgroundImage: avatarUrl.isNotEmpty
-                        ? CachedNetworkImageProvider(avatarUrl)
-                        : null,
-                    child: avatarUrl.isEmpty
-                        ? Text(
-                            displayName.isNotEmpty
-                                ? displayName[0].toUpperCase()
-                                : '?',
-                            style: TextStyle(
-                              color: theme.colorScheme.onSecondaryContainer,
-                            ),
-                          )
-                        : null,
+                  leading: GradientRing(
+                    size: 48,
+                    thickness: 2,
+                    child: CircleAvatar(
+                      backgroundColor: theme.colorScheme.secondaryContainer,
+                      backgroundImage: avatarUrl.isNotEmpty
+                          ? CachedNetworkImageProvider(avatarUrl)
+                          : null,
+                      child: avatarUrl.isEmpty
+                          ? Text(
+                              displayName.isNotEmpty
+                                  ? displayName[0].toUpperCase()
+                                  : '?',
+                              style: TextStyle(
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                   title: Text(
                     displayName.isNotEmpty ? displayName : username,

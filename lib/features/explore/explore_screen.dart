@@ -10,6 +10,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../shared/widgets/shimmer.dart';
 
 /// Explore (spec §17): search users + posts, plus suggested developers
 /// and trending posts by default. All results are real backend rows.
@@ -47,10 +48,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       // profile_cards is the public face of every profile: it is the only
       // thing a private account exposes, so people can still find and follow
       final me = AuthService().currentUser?.id;
-      final rows = await SupabaseService.client
-          .from('profile_cards')
-          .select()
-          .limit(30);
+      final rows =
+          await SupabaseService.client.from('profile_cards').select().limit(30);
       final all = (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -78,7 +77,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(10);
       return (rows as List)
@@ -120,7 +120,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final postRows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .select(
+              '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .ilike('body', '%$q%')
           .limit(10);
       posts = (postRows as List)
@@ -141,21 +142,27 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final theme = Theme.of(context);
     final displayName = (user['display_name'] as String?)?.trim() ?? '';
     final username = (user['username'] as String?)?.trim() ?? '';
-    final avatarUrl = (avatarPublicUrl(user['avatar_path'] as String?))?.trim() ?? '';
+    final avatarUrl =
+        (avatarPublicUrl(user['avatar_path'] as String?))?.trim() ?? '';
     final id = user['id']?.toString() ?? '';
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.secondaryContainer,
-        backgroundImage:
-            avatarUrl.isNotEmpty ? CachedNetworkImageProvider(avatarUrl) : null,
-        child: avatarUrl.isEmpty
-            ? Text(
-                displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                style: TextStyle(
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-              )
-            : null,
+      leading: GradientRing(
+        size: 48,
+        thickness: 2,
+        child: CircleAvatar(
+          backgroundColor: theme.colorScheme.secondaryContainer,
+          backgroundImage: avatarUrl.isNotEmpty
+              ? CachedNetworkImageProvider(avatarUrl)
+              : null,
+          child: avatarUrl.isEmpty
+              ? Text(
+                  displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                )
+              : null,
+        ),
       ),
       title: Text(displayName.isNotEmpty ? displayName : username),
       subtitle: username.isNotEmpty ? Text('@$username') : null,

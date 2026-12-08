@@ -94,7 +94,8 @@ class PostCard extends StatelessWidget {
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: AppColors.brandViolet.withValues(alpha: isDark ? 0.06 : 0.035),
+            color:
+                AppColors.brandViolet.withValues(alpha: isDark ? 0.06 : 0.035),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),

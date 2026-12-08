@@ -10,6 +10,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/state/feed_refresh.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Create a post (spec §10): text and/or an image. The image is uploaded
 /// to the `posts` bucket; if the upload fails the post still goes out
@@ -55,8 +56,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     String? imagePath;
     if (_image != null) {
       try {
-        final path =
-            '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final path = '$userId/${DateTime.now().millisecondsSinceEpoch}.jpg';
         await SupabaseService.client.storage
             .from(AppConstants.postsBucket)
             .upload(path, File(_image!.path));
@@ -142,11 +142,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                     label: Text(l10n.t('addPhoto')),
                   ),
                   const Spacer(),
-                  FilledButton(
+                  GradientButton(
                     onPressed: _canPublish ? _publish : null,
-                    child: _publishing
-                        ? Text(l10n.t('publishing'))
-                        : Text(l10n.t('publish')),
+                    busy: _publishing,
+                    expand: false,
+                    height: 40,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Text(l10n.t('publish')),
+                    ),
                   ),
                 ],
               ),

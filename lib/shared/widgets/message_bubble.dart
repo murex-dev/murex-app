@@ -85,7 +85,9 @@ class MessageBubble extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
-                color: isMine ? const Color(0x26000000) : theme.colorScheme.surface,
+                color: isMine
+                    ? const Color(0x26000000)
+                    : theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -133,8 +135,7 @@ class MessageBubble extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: reactions.entries.map((entry) {
-                final icon =
-                    reactionIcons[entry.key] ?? Icons.circle_outlined;
+                final icon = reactionIcons[entry.key] ?? Icons.circle_outlined;
                 return Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: InkWell(
