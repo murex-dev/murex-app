@@ -27,12 +27,15 @@ class StoriesBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    // Five tiles is what fits a phone row without cutting a circle in half:
+    // your own story plus the four most recent. The rest stay behind «الكل».
+    final shown = stories.take(4).toList();
     return SizedBox(
-      height: 104,
+      height: 100,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        itemCount: stories.length + 1,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        itemCount: shown.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return _StoryTile(
@@ -73,7 +76,7 @@ class StoriesBar extends StatelessWidget {
             );
           }
 
-          final story = stories[index - 1];
+          final story = shown[index - 1];
           final profile = story['profiles'];
           final profileMap = profile is Map
               ? Map<String, dynamic>.from(profile)
@@ -93,7 +96,7 @@ class StoriesBar extends StatelessWidget {
               if (storyId.isNotEmpty) onViewStory(storyId);
             },
             child: GradientRing(
-              size: 54,
+              size: 52,
               thickness: 2.5,
               // A missing picture gets a designed monogram in the account's own
               // colour, never a bare Latin letter on a grey circle.
@@ -136,17 +139,17 @@ class _StoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(width: 62, height: 62, child: Center(child: child)),
+            SizedBox(width: 58, height: 58, child: Center(child: child)),
             const SizedBox(height: 6),
             SizedBox(
-              width: 68,
+              width: 60,
               child: Text(
                 label,
                 maxLines: 1,

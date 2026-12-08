@@ -375,7 +375,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               await _loadPulse();
             },
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 20),
+              // clear the bottom navigation
+              padding: const EdgeInsets.only(bottom: 96),
               children: [
                 StoriesBar(
                   stories: _stories,
