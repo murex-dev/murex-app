@@ -12,6 +12,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/state/feed_refresh.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
@@ -692,7 +693,7 @@ class _PeopleRow extends StatelessWidget {
                       thickness: 2,
                       child: CircleAvatar(
                         radius: 19,
-                        backgroundColor: AppColors.lightChipTint,
+                        backgroundColor: avatarColorFor(id),
                         backgroundImage: avatar != null && avatar.isNotEmpty
                             ? CachedNetworkImageProvider(avatar)
                             : null,
@@ -700,8 +701,8 @@ class _PeopleRow extends StatelessWidget {
                             ? Text(
                                 name.isNotEmpty ? name[0].toUpperCase() : '?',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.lightPrimaryText,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
                                 ),
                               )
                             : null,

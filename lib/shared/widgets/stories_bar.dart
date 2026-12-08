@@ -31,7 +31,7 @@ class StoriesBar extends StatelessWidget {
     // your own story plus the four most recent. The rest stay behind «الكل».
     final shown = stories.take(4).toList();
     return SizedBox(
-      height: 100,
+      height: 112,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -149,14 +149,14 @@ class _StoryTile extends StatelessWidget {
             SizedBox(width: 58, height: 58, child: Center(child: child)),
             const SizedBox(height: 6),
             SizedBox(
-              width: 60,
+              width: 62,
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
+                  fontSize: 10,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),

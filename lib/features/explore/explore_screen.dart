@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
+import 'suggested_people.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
-import '../../shared/widgets/shimmer.dart';
 
 /// Explore (spec §17): search users + posts, plus suggested developers
 /// and trending posts by default. All results are real backend rows.
@@ -23,6 +25,7 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _searchController = TextEditingController();
+  final Set<String> _followedHere = {};
   Future<List<Map<String, dynamic>>>? _suggestedFuture;
   Future<List<Map<String, dynamic>>>? _trendingFuture;
   List<Map<String, dynamic>>? _searchUsers;
@@ -43,31 +46,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     super.dispose();
   }
 
+  /// Ranked on what the schema holds today: shared skills, shared circles,
+  /// people who follow you, and recent activity. See suggested_people.dart.
   Future<List<Map<String, dynamic>>> _loadSuggested() async {
     try {
-      // profile_cards is the public face of every profile: it is the only
-      // thing a private account exposes, so people can still find and follow
-      final me = AuthService().currentUser?.id;
-      final rows =
-          await SupabaseService.client.from('profile_cards').select().limit(30);
-      final all = (rows as List)
-          .map((row) => Map<String, dynamic>.from(row as Map))
-          .toList();
-      if (me == null) return all.take(10).toList();
-      // Suggestions leave out me and everyone I already follow, so following
-      // someone actually changes the list instead of repeating it.
-      final followed = await SupabaseService.client
-          .from('follows')
-          .select('following_id')
-          .eq('follower_id', me);
-      final ids = (followed as List)
-          .map((row) => (row as Map)['following_id'])
-          .whereType<String>()
-          .toSet();
-      return all
-          .where((p) => p['id'] != me && !ids.contains(p['id']))
-          .take(10)
-          .toList();
+      return await loadSuggestedPeople();
     } catch (_) {
       return [];
     }
@@ -138,37 +121,177 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     });
   }
 
-  Widget _userTile(Map<String, dynamic> user) {
-    final theme = Theme.of(context);
+  Future<void> _follow(String id) async {
+    final me = AuthService().currentUser?.id;
+    if (me == null || id.isEmpty) return;
+    setState(() {
+      _followedHere.add(id);
+    });
+    try {
+      await SupabaseService.client
+          .from('follows')
+          .insert({'follower_id': me, 'following_id': id});
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _followedHere.remove(id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+      );
+    }
+  }
+
+  /// A person as a card: who they are, what they do, and why they are here.
+  Widget _personCard(Map<String, dynamic> user) {
     final displayName = (user['display_name'] as String?)?.trim() ?? '';
     final username = (user['username'] as String?)?.trim() ?? '';
     final avatarUrl =
         (avatarPublicUrl(user['avatar_path'] as String?))?.trim() ?? '';
     final id = user['id']?.toString() ?? '';
-    return ListTile(
-      leading: GradientRing(
-        size: 48,
-        thickness: 2,
-        child: CircleAvatar(
-          backgroundColor: theme.colorScheme.secondaryContainer,
-          backgroundImage: avatarUrl.isNotEmpty
-              ? CachedNetworkImageProvider(avatarUrl)
-              : null,
-          child: avatarUrl.isEmpty
-              ? Text(
-                  displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    color: theme.colorScheme.onSecondaryContainer,
-                  ),
-                )
-              : null,
-        ),
+    final reason = (user['reason'] as String?)?.trim() ?? '';
+    final learning = (user['current_learning'] as String?)?.trim() ?? '';
+    final rawSkills = user['skills'];
+    final skills = rawSkills is List
+        ? rawSkills
+            .map((skill) => skill.toString().trim())
+            .where((skill) => skill.isNotEmpty)
+            .take(3)
+            .toList()
+        : <String>[];
+    final followed = _followedHere.contains(id);
+    final label = displayName.isNotEmpty ? displayName : username;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lightTintBorder),
       ),
-      title: Text(displayName.isNotEmpty ? displayName : username),
-      subtitle: username.isNotEmpty ? Text('@$username') : null,
-      onTap: () {
-        if (id.isNotEmpty) context.push('/user/$id');
-      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: avatarColorFor(id),
+                  shape: BoxShape.circle,
+                  image: avatarUrl.isNotEmpty
+                      ? DecorationImage(
+                          image: CachedNetworkImageProvider(avatarUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: avatarUrl.isEmpty
+                    ? Text(
+                        avatarInitialFor(label),
+                        style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1B2130))),
+                    if (username.isNotEmpty)
+                      Text('@$username',
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.start,
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Color(0xFF8A93A8))),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: followed || id.isEmpty ? null : () => _follow(id),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: followed ? null : AppColors.brandGradient,
+                    color: followed ? Colors.white : null,
+                    borderRadius: BorderRadius.circular(20),
+                    border: followed
+                        ? Border.all(color: AppColors.lightTintBorder)
+                        : null,
+                  ),
+                  child: Text(
+                    followed ? 'متابَع' : 'متابعة',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: followed ? const Color(0xFF5B6478) : Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (skills.isNotEmpty || learning.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final skill in skills)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.lightTint,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: AppColors.lightTintBorder),
+                    ),
+                    child: Text(skill,
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF5B6478))),
+                  ),
+                if (skills.isEmpty && learning.isNotEmpty)
+                  Text('بيتعلم $learning',
+                      style: const TextStyle(
+                          fontSize: 11, color: Color(0xFF5B6478))),
+              ],
+            ),
+          ],
+          if (reason.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.auto_awesome,
+                    size: 12, color: AppColors.brandViolet),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(reason,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.brandViolet)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -208,7 +331,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               title: l10n.t('noResultsFound'),
             )
           else ...[
-            ...(_searchUsers ?? []).map(_userTile),
+            ...(_searchUsers ?? []).map(_personCard),
             if ((_searchPosts ?? []).isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
@@ -247,7 +370,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 );
               }
               return Column(
-                children: users.map(_userTile).toList(),
+                children: users.map(_personCard).toList(),
               );
             },
           ),
