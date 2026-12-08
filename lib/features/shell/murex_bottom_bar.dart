@@ -3,27 +3,29 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_logo.dart';
 
-/// The app's own bottom bar: a floating rounded surface above the bottom edge,
-/// the MuRex mark raised in the middle as the composer, and an indicator that
-/// travels between tabs instead of jumping.
+/// The app's own bottom bar.
+///
+/// The MuRex mark is the middle item and it *is* home, so the plain home tab is
+/// gone. Chat, explore, the mark, circles and profile fill the five slots, the
+/// indicator travels between the four tabs, and creating a post is a floating
+/// button above the bar instead of a tab.
 class MurexBottomBar extends StatelessWidget {
   const MurexBottomBar({
     super.key,
     required this.index,
     required this.onSelect,
-    required this.onCreate,
     required this.labels,
   });
 
-  /// 0 home, 1 explore, 2 circles, 3 profile.
+  /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
   final int index;
   final ValueChanged<int> onSelect;
-  final VoidCallback onCreate;
   final List<String> labels;
 
   static const _icons = [
-    (Icons.home_outlined, Icons.home_rounded),
+    (Icons.forum_outlined, Icons.forum_rounded),
     (Icons.explore_outlined, Icons.explore_rounded),
+    (Icons.home_outlined, Icons.home_rounded),
     (Icons.group_outlined, Icons.group_rounded),
     (Icons.person_outline_rounded, Icons.person_rounded),
   ];
@@ -56,30 +58,31 @@ class MurexBottomBar extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final slot = constraints.maxWidth / 5;
-                    // the travelling indicator: slots 0,1 then the mark, then 2,3
-                    final slotIndex = index < 2 ? index : index + 1;
                     return Stack(
                       children: [
-                        AnimatedPositionedDirectional(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          start: slotIndex * slot,
-                          top: 7,
-                          child: Container(
-                            width: slot,
-                            height: 48,
-                            alignment: Alignment.center,
+                        // the mark is home, so it carries its own state and the
+                        // travelling pill only serves the four tabs
+                        if (index != 2)
+                          AnimatedPositionedDirectional(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            start: index * slot,
+                            top: 7,
                             child: Container(
-                              width: slot * 0.62,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: AppColors.brandViolet
-                                    .withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(12),
+                              width: slot,
+                              height: 48,
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: slot * 0.62,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: AppColors.brandViolet
+                                      .withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
-                        ),
                         Row(
                           children: [
                             for (var i = 0; i < 2; i++)
@@ -91,14 +94,16 @@ class MurexBottomBar extends StatelessWidget {
                                 active: index == i,
                                 onTap: () => onSelect(i),
                               ),
-                            // the centre slot belongs to the mark
                             SizedBox(
                               width: slot,
                               child: Center(
-                                child: _ComposeButton(onTap: onCreate),
+                                child: _HomeMark(
+                                  active: index == 2,
+                                  onTap: () => onSelect(2),
+                                ),
                               ),
                             ),
-                            for (var i = 2; i < 4; i++)
+                            for (var i = 3; i < 5; i++)
                               _BarItem(
                                 width: slot,
                                 label: labels[i],
@@ -116,6 +121,57 @@ class MurexBottomBar extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Home, worn as the mark: raised out of the bar, and filled when it is the
+/// page you are on.
+class _HomeMark extends StatelessWidget {
+  const _HomeMark({required this.active, required this.onTap});
+
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.translate(
+      offset: const Offset(0, -14),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: active ? 54 : 50,
+            height: active ? 54 : 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.brandGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.brandViolet
+                      .withValues(alpha: active ? 0.42 : 0.28),
+                  blurRadius: active ? 20 : 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Container(
+                width: active ? 36 : 34,
+                height: active ? 36 : 34,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(child: AppLogo(size: active ? 23 : 21)),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -165,8 +221,9 @@ class _BarItem extends StatelessWidget {
               const SizedBox(height: 3),
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
-                style: (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                    .copyWith(
+                style:
+                    (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
+                        .copyWith(
                   fontSize: 9.5,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                   color:
@@ -175,53 +232,6 @@ class _BarItem extends StatelessWidget {
                 child: Text(label),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The mark, raised out of the bar, is the composer.
-class _ComposeButton extends StatelessWidget {
-  const _ComposeButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.translate(
-      offset: const Offset(0, -14),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: AppColors.brandGradient,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.brandViolet.withValues(alpha: 0.35),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(child: AppLogo(size: 22)),
-              ),
-            ),
           ),
         ),
       ),

@@ -390,7 +390,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
             child: ListView(
               // clear the bottom navigation
-              padding: const EdgeInsets.only(bottom: 118),
+              padding: const EdgeInsets.only(bottom: 150),
               children: [
                 _HomeStrip(
                   streak: _streak,
