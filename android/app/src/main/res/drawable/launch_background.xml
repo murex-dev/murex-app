@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- شاشة البداية الأصلية: خلفية بيضا وفي النص شعار التطبيق كصورة PNG.
+
+     مهم: <bitmap android:src="..."> بيقبل صورة نقطية بس (PNG/JPEG).
+     لو حطينا فيها @mipmap/ic_launcher على أجهزة API 26+ بتتحول لملف
+     adaptive icon (XML) وBitmapDrawable مش بيعرف يفتحه، فخلفية النافذة
+     بترمي استثناء وقت إنشاء الـ Activity والتطبيق بيقفل قبل ما فلاتر
+     يرسم أي فريم — بالظبط "شاشة بيضا وبعدين يقفل".
+     @mipmap/ic_launcher_foreground موجود PNG في كل المقاسات. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
     <item>
         <bitmap
             android:gravity="center"
-            android:src="@drawable/ic_launcher_foreground" />
+            android:src="@mipmap/ic_launcher_foreground" />
     </item>
 </layer-list>
