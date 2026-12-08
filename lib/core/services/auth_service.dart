@@ -104,13 +104,23 @@ class AuthService {
     String? avatarPath,
   }) async {
     final id = currentUser!.id;
-    await _client.from('profiles').upsert({
-      'id': id,
+    final values = <String, dynamic>{
       'username': username.trim(),
       'display_name': displayName.trim(),
       'bio': bio?.trim(),
       'avatar_path': avatarPath,
       'updated_at': DateTime.now().toIso8601String(),
-    });
+    };
+    // .upsert() is INSERT ... ON CONFLICT DO UPDATE and needs UPDATE on the
+    // whole table; the grants are per column on purpose (is_admin has to stay
+    // out of reach), so update the row and insert only when it is missing.
+    final updated = await _client
+        .from('profiles')
+        .update(values)
+        .eq('id', id)
+        .select('id');
+    if ((updated as List).isEmpty) {
+      await _client.from('profiles').insert({'id': id, ...values});
+    }
   }
 }

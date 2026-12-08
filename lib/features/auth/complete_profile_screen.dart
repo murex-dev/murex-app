@@ -41,6 +41,16 @@ class _CompleteProfileScreenState
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // the profile row is created on the server during sign-up, so a value
+    // cached before that (null) would leave every field empty
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(myProfileProvider);
+    });
+  }
+
+  @override
   void dispose() {
     _usernameController.dispose();
     _displayNameController.dispose();
@@ -143,6 +153,7 @@ class _CompleteProfileScreenState
       );
       if (!mounted) return;
       ref.read(routerNotifierProvider).markProfileComplete();
+      ref.invalidate(myProfileProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.t('profileSaved'))),
       );
@@ -163,6 +174,7 @@ class _CompleteProfileScreenState
     final theme = Theme.of(context);
     final profileState = ref.watch(myProfileProvider);
     _prefillIfNeeded(profileState);
+    final loadingProfile = profileState.isLoading && !_prefilled;
 
     ImageProvider? avatarImage;
     if (_avatarFile != null) {
@@ -175,7 +187,9 @@ class _CompleteProfileScreenState
     return Scaffold(
       appBar: AppBar(title: Text(l10n.t('completeProfile'))),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: loadingProfile
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Form(
             key: _formKey,
