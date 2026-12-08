@@ -473,7 +473,9 @@ class _CodeFragment extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,6 +499,7 @@ class _CodeFragment extends StatelessWidget {
                         fontSize: 11.5, color: Color(0xFF7C89A8)),
                   ),
               ],
+            ),
             ),
           ),
         ],
