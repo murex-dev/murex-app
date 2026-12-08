@@ -180,7 +180,7 @@ class _JobCard extends StatelessWidget {
               [
                 if (clientName.isNotEmpty) clientName,
                 if (city.isNotEmpty) city,
-                if (specialty.isNotEmpty) specialty,
+                if (specialty.isNotEmpty) specialtyLabel(specialty),
               ].join(' · '),
               style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
             ),
@@ -210,4 +210,32 @@ class _JobCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The specialty the database stores, said the way a person says it.
+String specialtyLabel(String key) {
+  switch (key) {
+    case 'developer':
+      return 'تطوير';
+    case 'designer':
+      return 'تصميم';
+    case 'marketing':
+      return 'تسويق';
+    case 'content':
+      return 'محتوى';
+    default:
+      return key;
+  }
+}
+
+/// 10000 -> 10,000 ج.م
+String moneyLabel(int? amount) {
+  if (amount == null) return '';
+  final digits = amount.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return '${buffer.toString()} ج.م';
 }

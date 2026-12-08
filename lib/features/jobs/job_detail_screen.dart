@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors/failure_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import 'jobs_screen.dart' show moneyLabel, specialtyLabel;
 
 /// One job, and the quick proposal a freelancer sends for it.
 ///
@@ -146,8 +147,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     Text(
                       [
                         if (clientName.isNotEmpty) clientName,
-                        if (specialty.isNotEmpty) specialty,
-                        if (budget != null) '$budget EGP',
+                        if (specialty.isNotEmpty) specialtyLabel(specialty),
+                        if (budget is num) moneyLabel(budget.toInt()),
                         if (duration != null) '$duration يوم',
                       ].join(' · '),
                       style: const TextStyle(
