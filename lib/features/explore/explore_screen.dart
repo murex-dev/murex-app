@@ -805,10 +805,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       }
                       final posts = postsSnapshot.data ?? [];
                       if (posts.isEmpty) {
-                        return EmptyState(
+                        return SectionEmpty(
                           icon: Icons.article_outlined,
-                          title: l10n.noPostsYet,
-                          subtitle: l10n.noPostsYetDesc,
+                          title: _t(context, 'لسه مفيش منشورات، كن أول واحد يشارك',
+                              'No posts yet, be the first to share'),
+                          actionLabel: _t(context, 'اكتب بوست', 'Write one'),
+                          onAction: () => context.push('/create'),
                         );
                       }
                       return Column(
