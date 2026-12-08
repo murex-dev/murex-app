@@ -194,6 +194,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverToBoxAdapter(child: _header(profile, l10n)),
+              SliverToBoxAdapter(child: _recordStrip(context)),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabBarHeader(_tabBar(l10n)),
@@ -210,6 +211,58 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// The five screens that carry the idea, reachable from the profile: the
+  /// streak, the record, the challenges, the badges, and the network pulse.
+  Widget _recordStrip(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const items = <(IconData, String, String)>[
+      (Icons.local_fire_department_rounded, 'الستريك', '/streak'),
+      (Icons.timeline_rounded, 'السجل', '/timeline'),
+      (Icons.flag_rounded, 'التحديات', '/challenges'),
+      (Icons.emoji_events_rounded, 'الإنجازات', '/achievements'),
+      (Icons.bolt_rounded, 'النبض', '/pulse'),
+    ];
+    return SizedBox(
+      height: 80,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return InkWell(
+            onTap: () => context.push(item.$3),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              width: 96,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(item.$1, size: 18, color: cs.primary),
+                  Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
