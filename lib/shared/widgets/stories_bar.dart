@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import 'shimmer.dart';
 
@@ -78,33 +79,36 @@ class StoriesBar extends StatelessWidget {
               ? Map<String, dynamic>.from(profile)
               : <String, dynamic>{};
           final username = (profileMap['username'] as String?)?.trim() ?? '';
+          final displayName =
+              (profileMap['display_name'] as String?)?.trim() ?? '';
+          final label = displayName.isNotEmpty ? displayName : username;
           final avatarUrl =
               (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ??
                   '';
           final storyId = story['id']?.toString() ?? '';
 
           return _StoryTile(
-            label: username,
+            label: label,
             onTap: () {
               if (storyId.isNotEmpty) onViewStory(storyId);
             },
             child: GradientRing(
               size: 54,
               thickness: 2.5,
+              // A missing picture gets a designed monogram in the account's own
+              // colour, never a bare Latin letter on a grey circle.
               child: CircleAvatar(
-                backgroundColor:
-                    isDark ? AppColors.darkChipTint : AppColors.lightChipTint,
+                backgroundColor: avatarColorFor(profileMap['id']?.toString()),
                 backgroundImage: avatarUrl.isNotEmpty
                     ? CachedNetworkImageProvider(avatarUrl)
                     : null,
                 child: avatarUrl.isEmpty
                     ? Text(
-                        username.isNotEmpty ? username[0].toUpperCase() : '?',
-                        style: TextStyle(
-                          color: isDark
-                              ? AppColors.darkPrimaryText
-                              : AppColors.lightPrimaryText,
-                          fontWeight: FontWeight.w700,
+                        avatarInitialFor(label),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                         ),
                       )
                     : null,
