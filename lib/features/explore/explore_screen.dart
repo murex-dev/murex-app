@@ -686,8 +686,9 @@ class _FilterChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          // No alignment: a Container with one fills the width it is offered,
+          // which inside a Wrap turned every chip into a full-width bar.
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? AppColors.brandViolet : Colors.white,
             borderRadius: BorderRadius.circular(20),
