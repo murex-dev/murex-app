@@ -33,6 +33,8 @@ grant select, insert, update, delete on
 -- messages: the sender may edit or soft-delete their own message only
 grant select, insert, delete on public.messages to authenticated;
 grant update (body, edited_at, deleted_at) on public.messages to authenticated;
+-- v10 chat: reactions are the reader's own rows, nothing else
+grant select, insert, delete on public.message_reactions to authenticated;
 
 grant select, insert, delete on
   public.follows, public.post_likes, public.comment_likes, public.project_likes,
@@ -61,14 +63,23 @@ grant select on public.conversations to authenticated;
 grant select on public.profile_cards to authenticated;
 
 -- read-only reference data
+grant select on public.reserved_usernames to authenticated;
+
 grant select on
   public.achievements, public.user_achievements, public.challenges,
   public.daily_pulses, public.daily_pulse_options, public.streaks,
   public.streak_activities
   to authenticated;
 
--- profiles: update is column-scoped so nobody can make themselves admin
-grant select, insert on public.profiles to authenticated;
+-- profiles: insert and update are column-scoped so nobody can make themselves
+-- admin. is_admin is written only by server-side flows (service role), never
+-- by the client: a table-level insert grant would let a user delete their
+-- profile and re-insert it with is_admin = true.
+grant select on public.profiles to authenticated;
+grant insert (id, username, display_name, bio, country, skills,
+              current_learning, github_url, portfolio_url, avatar_path,
+              cover_path, is_private, updated_at)
+  on public.profiles to authenticated;
 grant update (username, display_name, bio, country, skills, current_learning,
               github_url, portfolio_url, avatar_path, cover_path, is_private,
               updated_at)
@@ -102,14 +113,20 @@ grant execute on function
   public.complete_challenge(uuid),
   public.pulse_results(uuid),
   public.post_poll_results(uuid),
-  public.set_my_timezone(text),
-  public.delete_my_account()
+  public.set_my_timezone(text)
   to authenticated;
+
+-- delete_my_account() stays defined but not callable from the app: it only
+-- removed the profile row, which is not an account deletion, and it let a user
+-- wipe their own row and re-insert one with is_admin = true. Real deletion
+-- needs the auth.users row, so it goes back on this list once the server-side
+-- admin flow exists.
 
 -- ---------------------------------------------------------------------------
 -- 1. Enable RLS everywhere
 -- ---------------------------------------------------------------------------
 alter table public.profiles              enable row level security;
+alter table public.reserved_usernames    enable row level security;
 alter table public.user_settings         enable row level security;
 alter table public.follows               enable row level security;
 alter table public.projects              enable row level security;
@@ -139,6 +156,7 @@ alter table public.user_achievements     enable row level security;
 alter table public.conversations         enable row level security;
 alter table public.conversation_members  enable row level security;
 alter table public.messages              enable row level security;
+alter table public.message_reactions     enable row level security;
 alter table public.notifications         enable row level security;
 alter table public.reports               enable row level security;
 alter table public.blocks                enable row level security;
@@ -172,12 +190,18 @@ create policy profiles_select on public.profiles
     or public.is_following(auth.uid(), id)
   );
 
+-- a user may create their own row, never an admin one
 create policy profiles_insert on public.profiles
-  for insert to authenticated with check (id = auth.uid());
+  for insert to authenticated
+  with check (id = auth.uid() and coalesce(is_admin, false) = false);
 
 create policy profiles_update on public.profiles
   for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
+
+-- the app checks a name against this list before submitting it
+create policy reserved_usernames_select on public.reserved_usernames
+  for select to authenticated using (true);
 
 create policy user_settings_select on public.user_settings
   for select to authenticated using (user_id = auth.uid());
@@ -661,6 +685,35 @@ create policy messages_update on public.messages
 
 create policy messages_delete on public.messages
   for delete to authenticated using (sender_id = auth.uid());
+
+-- reactions: readable by whoever can read the message, removable by their owner
+create policy message_reactions_select on public.message_reactions
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.messages m
+       where m.id = message_id
+         and (
+           m.sender_id = auth.uid()
+           or (m.deleted_at is null and public.is_conversation_member(m.conversation_id, auth.uid()))
+         )
+    )
+  );
+
+create policy message_reactions_insert on public.message_reactions
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.messages m
+       where m.id = message_id
+         and m.deleted_at is null
+         and public.is_conversation_member(m.conversation_id, auth.uid())
+    )
+  );
+
+create policy message_reactions_delete on public.message_reactions
+  for delete to authenticated using (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------------
 -- 16. notifications  (server writes them; the owner reads and clears them)

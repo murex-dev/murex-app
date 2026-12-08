@@ -38,7 +38,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   String? _validatePassword(String? value) {
     final l10n = AppLocalizations.of(context);
     if ((value ?? '').isEmpty) return l10n.t('passwordRequired');
-    if (value!.length < 6) return l10n.t('passwordTooShort');
+    if (value!.length < 8) return l10n.t('passwordTooShort');
     return null;
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -45,12 +46,28 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       // profile_cards is the public face of every profile: it is the only
       // thing a private account exposes, so people can still find and follow
+      final me = AuthService().currentUser?.id;
       final rows = await SupabaseService.client
           .from('profile_cards')
           .select()
-          .limit(10);
-      return (rows as List)
+          .limit(30);
+      final all = (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (me == null) return all.take(10).toList();
+      // Suggestions leave out me and everyone I already follow, so following
+      // someone actually changes the list instead of repeating it.
+      final followed = await SupabaseService.client
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', me);
+      final ids = (followed as List)
+          .map((row) => (row as Map)['following_id'])
+          .whereType<String>()
+          .toSet();
+      return all
+          .where((p) => p['id'] != me && !ids.contains(p['id']))
+          .take(10)
           .toList();
     } catch (_) {
       return [];

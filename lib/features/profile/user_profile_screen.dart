@@ -28,6 +28,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   Future<List<Map<String, dynamic>>>? _postsFuture;
   bool _isFollowing = false;
   bool _followBusy = false;
+  int? _followersCount;
+  int? _followingCount;
 
   @override
   void initState() {
@@ -41,6 +43,32 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       _postsFuture = _loadPosts();
     });
     _loadFollowState();
+    _loadCounts();
+  }
+
+  /// The two counters on the profile. They are re-read after a follow or an
+  /// unfollow, so the number moves the moment the button does.
+  Future<void> _loadCounts() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('follows')
+          .select('follower_id, following_id')
+          .or('following_id.eq.${widget.userId},follower_id.eq.${widget.userId}');
+      if (!mounted) return;
+      var followers = 0;
+      var following = 0;
+      for (final row in (rows as List)) {
+        final map = Map<String, dynamic>.from(row as Map);
+        if (map['following_id']?.toString() == widget.userId) followers++;
+        if (map['follower_id']?.toString() == widget.userId) following++;
+      }
+      setState(() {
+        _followersCount = followers;
+        _followingCount = following;
+      });
+    } catch (_) {
+      // counters stay empty rather than showing a wrong number
+    }
   }
 
   Future<Map<String, dynamic>?> _loadProfile() async {
@@ -148,6 +176,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         });
       }
       if (mounted) setState(() => _isFollowing = !wasFollowing);
+      await _loadCounts();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -244,6 +273,20 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     const SizedBox(height: 12),
                     Text(bio, style: theme.textTheme.bodyMedium),
                   ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _ProfileStat(
+                        value: _followersCount,
+                        label: l10n.followers,
+                      ),
+                      const SizedBox(width: 24),
+                      _ProfileStat(
+                        value: _followingCount,
+                        label: l10n.t('followingCount'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -298,6 +341,37 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+
+/// One number with its label under it (followers / following).
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
+
+  final int? value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value == null ? '–' : '$value',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }
