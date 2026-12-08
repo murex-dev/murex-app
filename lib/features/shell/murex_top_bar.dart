@@ -12,6 +12,7 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.title,
     this.showMark = false,
+    this.showWordmark = true,
     this.actions = const [],
     this.showBack = false,
     this.onBack,
@@ -23,6 +24,10 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// The app's own mark and wordmark, for the top of the main tabs.
   final bool showMark;
+
+  /// The mark alone, for a bar that carries the brand without spending the
+  /// width the wordmark needs.
+  final bool showWordmark;
 
   final List<Widget> actions;
   final bool showBack;
@@ -96,7 +101,7 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
               const SizedBox(width: 2)
             else
               const SizedBox(width: 18),
-            if (showMark)
+            if (showMark && showWordmark)
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,

@@ -28,7 +28,11 @@ final currentStreakProvider = FutureProvider.autoDispose<int>((ref) async {
 
 /// The streak as it appears in the top bar: the same pill home uses.
 class StreakChip extends ConsumerWidget {
-  const StreakChip({super.key});
+  const StreakChip({super.key, this.quiet = false});
+
+  /// Warm and low-contrast: for a bar that already carries the brand mark and
+  /// two actions, where a solid blue pill competes with all three.
+  final bool quiet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,19 +48,23 @@ class StreakChip extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
+            gradient: quiet ? null : AppColors.brandGradient,
+            color: quiet ? const Color(0xFFFFF3E4) : null,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.local_fire_department_rounded,
-                  size: 14, color: Colors.white),
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 14,
+                color: quiet ? const Color(0xFFD97706) : Colors.white,
+              ),
               const SizedBox(width: 3),
               Text(
                 loading ? '·' : '$count',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: quiet ? const Color(0xFFB45309) : Colors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
