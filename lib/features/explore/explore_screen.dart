@@ -37,12 +37,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   bool _searching = false;
   String _query = '';
 
+  /// 0 talents, 1 opportunities. The spec puts the two halves of the market
+  /// side by side in explore instead of scattering them.
+  int _tab = 0;
+  Future<List<Map<String, dynamic>>>? _opportunitiesFuture;
+
   @override
   void initState() {
     super.initState();
     _suggestedFuture = _loadSuggested();
     _trendingFuture = _loadTrending();
     _projectsFuture = _loadProjects();
+    _opportunitiesFuture = _loadOpportunities();
   }
 
   @override
@@ -69,6 +75,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(10);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// What business owners are asking for. The table arrives with the spec's
+  /// migration set; until it is applied this stays empty rather than failing
+  /// the whole screen.
+  Future<List<Map<String, dynamic>>> _loadOpportunities() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('opportunities')
+          .select(
+              '*, profiles!opportunities_client_id_fkey(display_name, username, avatar_path, city)')
+          .eq('status', 'open')
+          .order('created_at', ascending: false)
+          .limit(20);
       return (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -507,6 +533,140 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
+
+  /// The other half of the market: what business owners are asking for.
+  Widget _opportunitiesSection(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _opportunitiesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingSkeleton();
+        }
+        final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        if (rows.isEmpty) {
+          return EmptyState(
+            icon: Icons.work_outline_rounded,
+            title: _t(context, 'مفيش فرص منشورة لسه', 'No open opportunities yet'),
+            subtitle: _t(
+              context,
+              'أصحاب الأعمال ينشروا احتياجهم هنا، وأصحاب الخبرات يقدموا عروضهم.',
+              'Business owners post what they need here, and talent applies.',
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionTitle(_t(context, 'فرص مفتوحة', 'Open opportunities')),
+            ...rows.map(_opportunityCard),
+          ],
+        );
+      },
+    );
+  }
+
+  /// One opportunity as it is stored: what is needed, the budget, the time.
+  Widget _opportunityCard(Map<String, dynamic> row) {
+    final title = (row['title'] as String?)?.trim() ?? '';
+    final specialty = (row['specialty'] as String?)?.trim() ?? '';
+    final currency = (row['currency'] as String?)?.trim() ?? 'EGP';
+    final budgetMin = int.tryParse('${row['budget_min'] ?? ''}');
+    final budgetMax = int.tryParse('${row['budget_max'] ?? ''}');
+    final days = int.tryParse('${row['duration_days'] ?? ''}');
+    final skills = row['required_skills'] is List
+        ? (row['required_skills'] as List)
+            .map((skill) => skill.toString())
+            .where((skill) => skill.isNotEmpty)
+            .toList()
+        : const <String>[];
+    final client = row['profiles'];
+    final clientName = client is Map
+        ? ((client['display_name'] ?? client['username'] ?? '').toString())
+        : '';
+    final city = client is Map ? (client['city']?.toString() ?? '') : '';
+    final money = budgetMin != null && budgetMax != null
+        ? '$budgetMin – $budgetMax $currency'
+        : (budgetMax != null ? '$budgetMax $currency' : null);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lightTintBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1B2130),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              if (clientName.isNotEmpty) clientName,
+              if (city.isNotEmpty) city,
+              if (specialty.isNotEmpty) specialty,
+            ].join(' · '),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+          ),
+          if (skills.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final skill in skills)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F6FB),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      skill,
+                      style: const TextStyle(
+                          fontSize: 10.5, color: Color(0xFF5B6478)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (money != null || days != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (money != null)
+                  Text(
+                    money,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1B2130),
+                    ),
+                  ),
+                const Spacer(),
+                if (days != null)
+                  Text(
+                    days == 1 ? 'يوم واحد' : '$days يوم',
+                    style:
+                        const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -526,8 +686,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           textInputAction: TextInputAction.search,
           onSubmitted: _search,
         ),
+        const SizedBox(height: 14),
+        _ExploreTabs(
+          index: _tab,
+          onSelect: (index) => setState(() => _tab = index),
+          talentLabel: _t(context, 'أصحاب الخبرات', 'Talent'),
+          opportunityLabel: _t(context, 'فرص ومشاريع', 'Opportunities'),
+        ),
         const SizedBox(height: 16),
-        if (_searching)
+        if (_tab == 1)
+          _opportunitiesSection(context)
+        else if (_searching)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
@@ -705,6 +874,72 @@ class _FilterChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// The two halves of the market, side by side at the top of explore.
+class _ExploreTabs extends StatelessWidget {
+  const _ExploreTabs({
+    required this.index,
+    required this.onSelect,
+    required this.talentLabel,
+    required this.opportunityLabel,
+  });
+
+  final int index;
+  final ValueChanged<int> onSelect;
+  final String talentLabel;
+  final String opportunityLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(String label, int value) {
+      final selected = index == value;
+      return Expanded(
+        child: InkWell(
+          onTap: () => onSelect(value),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected
+                    ? AppColors.brandViolet.withValues(alpha: 0.35)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected
+                    ? AppColors.brandViolet
+                    : const Color(0xFF8A93A8),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F6FB),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          tab(talentLabel, 0),
+          tab(opportunityLabel, 1),
+        ],
       ),
     );
   }

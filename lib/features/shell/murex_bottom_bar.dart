@@ -16,7 +16,7 @@ class MurexBottomBar extends StatelessWidget {
     required this.onSelect,
   });
 
-  /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
+  /// 0 home, 1 explore, 2 create (the mark), 3 events, 4 profile.
   final int index;
   final ValueChanged<int> onSelect;
 
@@ -34,7 +34,7 @@ class MurexBottomBar extends StatelessWidget {
     const activeColor = AppColors.brandViolet;
 
     const items = <(IconData, IconData)>[
-      (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+      (Icons.home_outlined, Icons.home_rounded),
       (Icons.explore_outlined, Icons.explore_rounded),
       (Icons.event_outlined, Icons.event_rounded),
       (Icons.person_outline_rounded, Icons.person_rounded),

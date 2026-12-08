@@ -19,18 +19,19 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  /// 0 chat, 1 explore, 2 home (the mark), 3 events, 4 profile.
+  /// The spec's five destinations: home, explore, create in the middle,
+  /// events, profile. Messages moved up to the top bar.
   static const _routes = [
-    '/messages',
-    '/explore',
     '/home',
+    '/explore',
+    '/create',
     '/events',
     '/profile',
   ];
 
   int _selectedIndex(String path) {
     final index = _routes.indexOf(path);
-    return index < 0 ? 2 : index;
+    return index < 0 ? 0 : index;
   }
 
   @override
@@ -46,10 +47,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         showMark: true,
         actions: [
           MurexTopBarAction(
-            icon: Icons.add_rounded,
-            filled: true,
-            tooltip: 'اكتب بوست',
-            onPressed: () => context.push('/create'),
+            icon: Icons.chat_bubble_outline_rounded,
+            tooltip: l10n.messages,
+            onPressed: () => context.push('/messages'),
           ),
           MurexTopBarAction(
             icon: Icons.notifications_outlined,
@@ -63,7 +63,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: widget.child,
       bottomNavigationBar: MurexBottomBar(
         index: _selectedIndex(path),
-        onSelect: (index) => context.go(_routes[index]),
+        onSelect: (index) {
+          // the middle slot is the create action, not a page
+          if (index == 2) {
+            context.push('/create');
+            return;
+          }
+          context.go(_routes[index]);
+        },
       ),
     );
   }
