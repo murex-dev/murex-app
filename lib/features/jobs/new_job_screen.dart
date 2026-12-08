@@ -113,7 +113,29 @@ class _NewJobScreenState extends State<NewJobScreen> {
                   ChoiceChip(
                     label: Text(entry.value),
                     selected: _specialty == entry.key,
+                    showCheckmark: false,
                     onSelected: (_) => setState(() => _specialty = entry.key),
+                    backgroundColor: Colors.white,
+                    selectedColor: const Color(0xFF2563EB),
+                    side: BorderSide(
+                      color: _specialty == entry.key
+                          ? const Color(0xFF2563EB)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _specialty == entry.key
+                          ? Colors.white
+                          : const Color(0xFF475569),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                   ),
               ],
             ),
