@@ -230,7 +230,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('post'))),
+      appBar: AppBar(),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _postFuture,
         builder: (context, postSnapshot) {
@@ -304,15 +304,31 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                         else ...[
                           ..._buildThread(comments, l10n),
                           Padding(
-                            padding: const EdgeInsets.only(top: 18, bottom: 26),
-                            child: Center(
-                              child: Text(
-                                l10n.t('endOfComments'),
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  color: Color(0xFFA6AEC0),
+                            padding: const EdgeInsets.only(top: 16, bottom: 26),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 22,
+                                  height: 2,
+                                  color: const Color(0xFFD7DCEA),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  l10n.t('endOfComments'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF6E7891),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 22,
+                                  height: 2,
+                                  color: const Color(0xFFD7DCEA),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -553,7 +569,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
             padding: const EdgeInsetsDirectional.only(
                 start: 62, end: 16, top: 2),
             child: Container(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 10, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 10, 6),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: BorderDirectional(
