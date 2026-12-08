@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import 'auth_provider.dart';
+import '../../shared/widgets/auth_scaffold.dart';
+import '../../shared/widgets/gradient_button.dart';
 
 /// Sign-up screen (spec §9): username, display name, email, password,
 /// confirm password. On success the user is sent to email verification.
@@ -107,134 +109,83 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.t('createAccount'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _usernameController,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.username],
-                  decoration: InputDecoration(
-                    labelText: l10n.username,
-                    prefixIcon: const Icon(Icons.alternate_email),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateUsername,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _displayNameController,
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: l10n.displayName,
-                    prefixIcon: const Icon(Icons.person_outline),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateDisplayName,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(
-                    labelText: l10n.email,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateEmail,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.newPassword],
-                  decoration: InputDecoration(
-                    labelText: l10n.password,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
-                    ),
-                  ),
-                  validator: _validatePassword,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _confirmPasswordController,
-                  obscureText: _obscureConfirmPassword,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.newPassword],
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: l10n.confirmPassword,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () => setState(
-                        () =>
-                            _obscureConfirmPassword = !_obscureConfirmPassword,
-                      ),
-                    ),
-                  ),
-                  validator: _validateConfirmPassword,
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: isLoading ? null : _submit,
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.signUp),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: TextButton(
-                    onPressed: isLoading ? null : () => context.go('/login'),
-                    child: Text(l10n.t('alreadyHaveAccount')),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return AuthShell(
+      title: l10n.t('createAccount'),
+      subtitle: l10n.t('signupSubtitle'),
+      showBack: true,
+      onBack: () => context.pop(),
+      footer: Center(
+        child: TextButton(
+          onPressed: isLoading ? null : () => context.push('/login'),
+          child: Text(l10n.t('alreadyHaveAccount')),
         ),
       ),
+      children: [
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthField(
+                controller: _usernameController,
+                label: l10n.username,
+                icon: Icons.alternate_email_rounded,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                validator: _validateUsername,
+              ),
+              AuthField(
+                controller: _displayNameController,
+                label: l10n.displayName,
+                icon: Icons.person_outline_rounded,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
+                validator: _validateDisplayName,
+              ),
+              AuthField(
+                controller: _emailController,
+                label: l10n.email,
+                icon: Icons.mail_outline_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                validator: _validateEmail,
+              ),
+              AuthField(
+                controller: _passwordController,
+                label: l10n.password,
+                icon: Icons.lock_outline_rounded,
+                obscure: _obscurePassword,
+                onToggleObscure: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: _validatePassword,
+              ),
+              AuthField(
+                controller: _confirmPasswordController,
+                label: l10n.confirmPassword,
+                icon: Icons.lock_outline_rounded,
+                obscure: _obscureConfirmPassword,
+                onToggleObscure: () => setState(
+                    () => _obscureConfirmPassword = !_obscureConfirmPassword),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                validator: _validateConfirmPassword,
+              ),
+              const SizedBox(height: 6),
+              GradientButton(
+                onPressed: isLoading ? null : _submit,
+                busy: isLoading,
+                child: Text(l10n.t('signUp')),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/providers/locale_provider.dart';
-import '../../shared/widgets/app_logo.dart';
+import '../../shared/widgets/auth_scaffold.dart';
 import 'auth_provider.dart';
 import '../../shared/widgets/gradient_button.dart';
 
@@ -94,159 +94,100 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Language switch before login: settings are behind the
-                // login, so the switch has to be here too.
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      final current =
-                          Localizations.localeOf(context).languageCode;
-                      ref.read(localeProvider.notifier).setLocale(
-                            Locale(current == 'ar' ? 'en' : 'ar'),
-                          );
-                    },
-                    icon: const Icon(Icons.language, size: 18),
-                    label: Text(
-                      Localizations.localeOf(context).languageCode == 'ar'
-                          ? 'English'
-                          : 'العربية',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // The approved mark only; the app name is drawn below it.
-                const Center(child: AppLogo(size: 88)),
-                const SizedBox(height: 16),
-                Text(
-                  'MuRex',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.appTagline,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Text(
-                  l10n.t('welcomeBack'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.t('loginToContinue'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(
-                    labelText: l10n.email,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateEmail,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.password],
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: l10n.password,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
-                    ),
-                  ),
-                  validator: _validatePassword,
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: isLoading
-                        ? null
-                        : () => context.push('/forgot-password'),
-                    child: Text(l10n.t('forgotPassword')),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                GradientButton(
-                  onPressed: isLoading ? null : _submit,
-                  busy: isLoading,
-                  child: Text(l10n.login),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        l10n.t('orContinueWith'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: isLoading ? null : _signInWithGoogle,
-                  icon: const Icon(Icons.g_mobiledata, size: 28),
-                  label: Text(l10n.t('googleSignIn')),
-                ),
-                const SizedBox(height: 24),
-                Center(
-                  child: TextButton(
-                    onPressed: isLoading ? null : () => context.push('/signup'),
-                    child: Text(l10n.t('dontHaveAccount')),
-                  ),
-                ),
-              ],
-            ),
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    return AuthShell(
+      title: l10n.t('welcomeBack'),
+      subtitle: l10n.t('loginToContinue'),
+      headerTrailing: TextButton(
+        onPressed: () {
+          ref.read(localeProvider.notifier).setLocale(
+                Locale(isArabic ? 'en' : 'ar'),
+              );
+        },
+        child: Text(
+          isArabic ? 'English' : 'العربية',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
+      footer: Center(
+        child: TextButton(
+          onPressed: isLoading ? null : () => context.push('/signup'),
+          child: Text(l10n.t('dontHaveAccount')),
+        ),
+      ),
+      children: [
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthField(
+                controller: _emailController,
+                label: l10n.email,
+                icon: Icons.alternate_email_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                validator: _validateEmail,
+              ),
+              AuthField(
+                controller: _passwordController,
+                label: l10n.password,
+                icon: Icons.lock_outline_rounded,
+                obscure: _obscurePassword,
+                onToggleObscure: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _submit(),
+                validator: _validatePassword,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed:
+                      isLoading ? null : () => context.push('/forgot-password'),
+                  child: Text(l10n.t('forgotPassword')),
+                ),
+              ),
+              const SizedBox(height: 2),
+              GradientButton(
+                onPressed: isLoading ? null : _submit,
+                busy: isLoading,
+                child: Text(l10n.login),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  const Expanded(child: Divider(color: Color(0xFFE8EBF3))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      l10n.t('orContinueWith'),
+                      style: const TextStyle(
+                          fontSize: 11.5, color: Color(0xFF8A93A8)),
+                    ),
+                  ),
+                  const Expanded(child: Divider(color: Color(0xFFE8EBF3))),
+                ],
+              ),
+              const SizedBox(height: 14),
+              AuthSecondaryButton(
+                onPressed: isLoading ? null : _signInWithGoogle,
+                label: l10n.t('googleSignIn'),
+                icon: Icons.g_mobiledata,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

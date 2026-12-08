@@ -81,6 +81,7 @@ const Map<String, String> arStrings = {
   'forgotPasswordDesc':
       'أدخل بريدك الإلكتروني وسنرسل لك رابطًا لإعادة تعيين كلمة المرور.',
   'resetPassword': 'إعادة تعيين كلمة المرور',
+  'resetPasswordDesc': 'عيّن كلمة مرور جديدة لحسابك.',
   'sendResetLink': 'إرسال رابط إعادة التعيين',
   'emailVerification': 'تأكيد البريد الإلكتروني',
   'verifyEmail': 'أكّد بريدك الإلكتروني',
@@ -88,6 +89,7 @@ const Map<String, String> arStrings = {
   'completeProfile': 'أكمل ملفك الشخصي',
   'welcomeBack': 'أهلًا بعودتك',
   'createAccount': 'أنشئ حسابك',
+  'signupSubtitle': 'اعمل حسابك وابدأ رحلتك على MuRex.',
   'alreadyHaveAccount': 'عندك حساب؟ سجّل دخولك',
   'dontHaveAccount': 'معندكش حساب؟ أنشئ حساب',
   'orContinueWith': 'أو أكمل باستخدام',

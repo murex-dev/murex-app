@@ -82,6 +82,7 @@ const Map<String, String> enStrings = {
   'forgotPasswordDesc':
       'Enter your email and we will send you a link to reset your password.',
   'resetPassword': 'Reset Password',
+  'resetPasswordDesc': 'Set a new password for your account.',
   'sendResetLink': 'Send Reset Link',
   'emailVerification': 'Email Verification',
   'verifyEmail': 'Verify your email',
@@ -89,6 +90,7 @@ const Map<String, String> enStrings = {
   'completeProfile': 'Complete Profile',
   'welcomeBack': 'Welcome back',
   'createAccount': 'Create your account',
+  'signupSubtitle': 'Set up your account and start your journey on MuRex.',
   'alreadyHaveAccount': 'Already have an account? Log in',
   'dontHaveAccount': "Don't have an account? Sign up",
   'orContinueWith': 'or continue with',
