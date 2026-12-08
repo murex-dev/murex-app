@@ -79,10 +79,11 @@ class _EmailVerificationScreenState
       children: [
         if (signedInEmail != null)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(18),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFE3E7F2)),
+              ),
             ),
             child: Row(
               children: [
