@@ -848,6 +848,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       // The header says who you are talking to and opens them: a chat with no
       // name and no way through to the person is a chat you cannot leave.
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () {
@@ -860,8 +864,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         ),
         titleSpacing: 0,
         title: InkWell(
-          onTap:
-              _otherId.isEmpty ? null : () => context.push('/user/$_otherId'),
+          onTap: _otherId.isEmpty
+              ? null
+              : () => context.push(
+                  '/chat-person/$_otherId?conversation=${widget.conversationId}'),
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
@@ -1078,11 +1084,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2, color: Colors.white),
                                 )
-                              : const Directionality(
-                                  // the paper plane is drawn left to right; in
-                                  // an RTL row it mirrored into a play button
-                                  textDirection: TextDirection.ltr,
-                                  child: Icon(Icons.arrow_upward_rounded,
+                              : Transform.flip(
+                                  // the paper plane points the way the text
+                                  // runs, so it reads as send in both directions
+                                  flipX: Directionality.of(context) ==
+                                      TextDirection.rtl,
+                                  child: const Icon(Icons.send_rounded,
                                       size: 19, color: Colors.white),
                                 ),
                         ),

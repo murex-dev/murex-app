@@ -230,7 +230,8 @@ class _ConversationPersonScreenState
                           _accountLabel()),
                       if (_phoneVisible && _phone.isNotEmpty)
                         _row(Icons.phone_outlined, _t('الموبايل', 'Phone'),
-                            _phone),
+                            _phone,
+                            ltr: true),
                     ]),
                     if (_links().isNotEmpty) ...[
                       const SizedBox(height: 14),
@@ -345,8 +346,8 @@ class _ConversationPersonScreenState
   String _accountLabel() {
     final type = _text('account_type');
     return type == 'business'
-        ? _t('صاحب شغل', 'Business owner')
-        : _t('صاحب مهارة', 'Skill owner');
+        ? _t('بشغّل', 'Business owner')
+        : _t('بشتغل', 'Skill owner');
   }
 
   List<Widget> _links() {
@@ -354,7 +355,7 @@ class _ConversationPersonScreenState
     void add(String label, String key, IconData icon) {
       final value = _text(key);
       if (value.isEmpty) return;
-      rows.add(_row(icon, label, _shortLink(value)));
+      rows.add(_row(icon, label, _shortLink(value), ltr: true));
     }
 
     add('GitHub', 'github_url', Icons.code_rounded);
@@ -456,7 +457,7 @@ class _ConversationPersonScreenState
     );
   }
 
-  Widget _row(IconData icon, String label, String value) {
+  Widget _row(IconData icon, String label, String value, {bool ltr = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
@@ -469,15 +470,20 @@ class _ConversationPersonScreenState
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1B2130),
+            child: Directionality(
+              // A number and a link are read left to right whatever the page
+              // direction is; without this the plus lands at the wrong end.
+              textDirection: ltr ? TextDirection.ltr : Directionality.of(context),
+              child: Text(
+                value,
+                textAlign: ltr ? TextAlign.left : TextAlign.end,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1B2130),
+                ),
               ),
             ),
           ),
