@@ -211,7 +211,28 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(),
+      // The back control is pinned to the reading-start side of the bar, which
+      // is the right in Arabic, whatever the surrounding app bar defaults do.
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AppBar(
+            automaticallyImplyLeading: false,
+            leading: IconButton(
+              tooltip: l10n.t('back'),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ),
+        ),
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _postFuture,
         builder: (context, postSnapshot) {

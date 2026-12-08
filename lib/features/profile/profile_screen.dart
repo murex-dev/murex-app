@@ -8,6 +8,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
@@ -265,29 +266,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             PositionedDirectional(
               bottom: -42,
               start: 16,
-              child: GradientRing(
-                size: 92,
-                thickness: 3,
-                spin: false,
-                child: CircleAvatar(
-                  radius: 41,
-                  backgroundColor: Colors.white,
-                  backgroundImage: (avatarUrl ?? '').isNotEmpty
-                      ? CachedNetworkImageProvider(avatarUrl!)
-                      : null,
-                  child: (avatarUrl ?? '').isEmpty
-                      ? Text(
-                          displayName.isNotEmpty
-                              ? displayName.characters.first
-                              : '؟',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.brandBlue,
-                          ),
+              child: Container(
+                width: 92,
+                height: 92,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: avatarColorFor(profile['id']?.toString()),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                  image: (avatarUrl ?? '').isNotEmpty
+                      ? DecorationImage(
+                          image: CachedNetworkImageProvider(avatarUrl!),
+                          fit: BoxFit.cover,
                         )
                       : null,
                 ),
+                child: (avatarUrl ?? '').isEmpty
+                    ? Text(
+                        avatarInitialFor(displayName),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      )
+                    : null,
               ),
             ),
             PositionedDirectional(

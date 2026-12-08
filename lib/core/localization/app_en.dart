@@ -304,4 +304,5 @@ const Map<String, String> enStrings = {
   'portfolio': 'Portfolio',
   'noProjectsYetDesc': 'Your first project shows up here',
   'likedByCount': '%s liked this',
+  'back': 'Back',
 };

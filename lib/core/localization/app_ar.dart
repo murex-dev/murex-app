@@ -299,4 +299,5 @@ const Map<String, String> arStrings = {
   'portfolio': 'بورتفوليو',
   'noProjectsYetDesc': 'أول مشروع تبنيه هيظهر هنا',
   'likedByCount': '%s أعجبهم',
+  'back': 'رجوع',
 };
