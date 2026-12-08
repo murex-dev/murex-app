@@ -76,6 +76,8 @@ grant execute on function
   public.is_blocked_between(uuid, uuid),
   public.is_following(uuid, uuid),
   public.can_view_profile(uuid),
+  public.can_view_post(uuid),
+  public.can_view_project(uuid),
   public.can_view_story(uuid),
   public.story_visible_to(uuid),
   public.is_circle_member(uuid, uuid),
