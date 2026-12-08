@@ -9,7 +9,13 @@ class LoadingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A plain shrink-wrapped list, not a viewport: this widget is dropped in
+    // two places inside another scrolling list (explore and the profile tabs),
+    // and a nested viewport there threw "vertical viewport was given unbounded
+    // height" and painted the red error box instead of the skeleton.
     return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
       itemCount: 3,
       separatorBuilder: (context, index) => const SizedBox(height: 12),

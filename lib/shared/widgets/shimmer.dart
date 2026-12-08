@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 
 /// One shimmering placeholder block. The gradient sweeps across on a loop, so
 /// a loading screen looks alive instead of frozen (spec §7 asks for a
@@ -65,9 +64,10 @@ class _ShimmerBoxState extends State<ShimmerBox>
     );
   }
 }
-
-/// Rotating brand ring, used around avatars that have something new.
-class GradientRing extends StatefulWidget {
+/// Kept for every call site that used to draw a brand ring around an avatar.
+/// Abdo asked for the rings gone, so this now just reserves the same square
+/// and hands back the avatar itself; nothing else at the call sites changes.
+class GradientRing extends StatelessWidget {
   const GradientRing({
     super.key,
     required this.child,
@@ -82,65 +82,7 @@ class GradientRing extends StatefulWidget {
   final bool spin;
 
   @override
-  State<GradientRing> createState() => _GradientRingState();
-}
-
-class _GradientRingState extends State<GradientRing>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 6),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.spin) _controller.repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final inner = widget.size - widget.thickness * 2 - 4;
-    final ring = Container(
-      width: widget.size,
-      height: widget.size,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: AppColors.brandSweep,
-      ),
-    );
-    final spinning = widget.spin
-        ? AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) => Transform.rotate(
-                angle: _controller.value * 6.283, child: child),
-            child: ring,
-          )
-        : ring;
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          spinning,
-          Container(
-            width: inner + 4,
-            height: inner + 4,
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-          SizedBox(width: inner, height: inner, child: widget.child),
-        ],
-      ),
-    );
+    return SizedBox(width: size, height: size, child: child);
   }
 }

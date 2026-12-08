@@ -13,8 +13,8 @@ import '../../core/services/supabase_client.dart';
 import '../../core/state/feed_refresh.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
-import '../../shared/widgets/shimmer.dart';
 
 /// Composer: the text is the surface, the author is visible, media sits in a
 /// grid above the toolbar, and publishing is the primary action in the bar.
@@ -302,29 +302,22 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                       ),
                     Row(
                       children: [
-                        GradientRing(
-                          size: 46,
-                          thickness: 2,
-                          spin: false,
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor: AppColors.lightTint,
-                            backgroundImage: (_avatarUrl ?? '').isNotEmpty
-                                ? NetworkImage(_avatarUrl!)
-                                : null,
-                            child: (_avatarUrl ?? '').isEmpty
-                                ? Text(
-                                    _name.isNotEmpty
-                                        ? _name.characters.first
-                                        : '؟',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.brandBlue,
-                                    ),
-                                  )
-                                : null,
-                          ),
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: avatarColorFor(_handle),
+                          backgroundImage: (_avatarUrl ?? '').isNotEmpty
+                              ? NetworkImage(_avatarUrl!)
+                              : null,
+                          child: (_avatarUrl ?? '').isEmpty
+                              ? Text(
+                                  _name.isNotEmpty ? _name.characters.first : '؟',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : null,
                         ),
                         const SizedBox(width: 12),
                         Expanded(

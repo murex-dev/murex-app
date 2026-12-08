@@ -13,7 +13,6 @@ import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
-import '../../shared/widgets/shimmer.dart';
 
 /// My profile: cover behind the avatar, bio, streak, and four tabs
 /// (posts, projects, achievements, about) reading real tables.
