@@ -31,7 +31,8 @@ const Map<String, String> enStrings = {
   'likedBy': 'Liked by',
   'streakMissionTitle': "Today's mission",
   'streakMissionShort': 'a post or a reply',
-  'streakMissionBody': 'Post something or reply to someone to keep the streak alive.',
+  'streakMissionBody':
+      'Post something or reply to someone to keep the streak alive.',
   'streakDayEmpty': 'No activity recorded that day.',
   'activityPost': 'Post',
   'activityComment': 'Reply',
@@ -95,6 +96,9 @@ const Map<String, String> enStrings = {
   'deleteAccount': 'Delete Account',
   'report': 'Report',
   'block': 'Block',
+  'unblock': 'Unblock',
+  'blocked': 'Blocked',
+  'unblocked': 'Unblocked',
   'cancel': 'Cancel',
   'saveChanges': 'Save Changes',
   'tryAgain': 'Try Again',
@@ -265,8 +269,7 @@ const Map<String, String> enStrings = {
   'errorInvalidCredentials': 'Wrong email or password.',
   'errorEmailExists': 'An account with this email already exists.',
   'errorWeakPassword': 'Password is too weak.',
-  'errorEmailNotConfirmed':
-      'Please verify your email first, then log in.',
+  'errorEmailNotConfirmed': 'Please verify your email first, then log in.',
   'errorNetwork': 'No internet connection. Check your connection.',
   'errorProviderNotEnabled':
       'Google sign-in is not enabled for this project yet.',
@@ -278,7 +281,8 @@ const Map<String, String> enStrings = {
       'If that address has an account, a confirmation email is on its way.',
   'errorSignupFailed':
       'We could not finish signing up. Try a different username, or log in if you already have an account.',
-  'deleteAccountUnavailable': 'Deleting your account from the app is not available yet. Contact the MuRex team to delete it.',
+  'deleteAccountUnavailable':
+      'Deleting your account from the app is not available yet. Contact the MuRex team to delete it.',
   'backendNotReady': 'The backend for this is not ready yet.',
   'circleName': 'Circle name',
   'circleDescription': 'Description',
@@ -315,7 +319,8 @@ const Map<String, String> enStrings = {
   'peopleEmpty': 'No other members yet',
   'member': 'Member',
   'attachImage': 'Attach image',
-  'imageSendFailed': 'The image did not send. Check that chat uploads are set up.',
+  'imageSendFailed':
+      'The image did not send. Check that chat uploads are set up.',
   'logToday': 'Log today',
   'privacyPublic': 'Public',
   'privacyFollowers': 'Followers',
@@ -327,7 +332,8 @@ const Map<String, String> enStrings = {
   'draftResume': 'Resume it',
   'draftRestore': 'Resume it',
   'newPost': 'New post',
-  'whatsNew': 'What is on your mind? A thought, a question, something you built…',
+  'whatsNew':
+      'What is on your mind? A thought, a question, something you built…',
   'addMedia': 'Add photo',
   'you': 'You',
   'whoSees': 'Who can see this?',

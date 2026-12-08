@@ -97,6 +97,9 @@ const Map<String, String> arStrings = {
   'deleteAccount': 'حذف الحساب',
   'report': 'إبلاغ',
   'block': 'حظر',
+  'unblock': 'إلغاء الحظر',
+  'blocked': 'اتحظر',
+  'unblocked': 'اتلغى الحظر',
   'cancel': 'إلغاء',
   'saveChanges': 'حفظ التغييرات',
   'tryAgain': 'حاول مرة أخرى',
@@ -152,10 +155,8 @@ const Map<String, String> arStrings = {
   'passwordsDoNotMatch': 'كلمتا المرور غير متطابقتين',
   'usernameRequired': 'من فضلك اختر اسم مستخدم',
   'errorUsernameReserved': 'اليوزر نيم ده غير متاح.',
-  'errorUsernameChangeTooSoon':
-      'تقدر تغيّر اليوزر نيم مرة كل 30 يوم.',
-  'usernameInvalid':
-      'اسم المستخدم يقبل الحروف والأرقام و _ فقط',
+  'errorUsernameChangeTooSoon': 'تقدر تغيّر اليوزر نيم مرة كل 30 يوم.',
+  'usernameInvalid': 'اسم المستخدم يقبل الحروف والأرقام و _ فقط',
   'displayNameRequired': 'من فضلك أدخل الاسم المعروض',
   'newPassword': 'كلمة المرور الجديدة',
   'updatePassword': 'تحديث كلمة المرور',
@@ -265,16 +266,16 @@ const Map<String, String> arStrings = {
   'errorWeakPassword': 'كلمة المرور ضعيفة.',
   'errorEmailNotConfirmed': 'من فضلك أكّد بريدك أولًا ثم سجّل دخولك.',
   'errorNetwork': 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك.',
-  'errorProviderNotEnabled': 'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع بعد.',
+  'errorProviderNotEnabled':
+      'تسجيل الدخول عبر Google غير مفعّل لهذا المشروع بعد.',
   'errorUnknown': 'حدث خطأ غير متوقع.',
   'emailConfirmedNow': 'تم تأكيد إيميلك. أهلاً بيك في MuRex.',
-  'googleContinueInBrowser':
-      'كمّل الدخول بجوجل في المتصفح وارجع للتطبيق.',
-  'verificationSentNeutral':
-      'لو الإيميل ده عنده حساب، هيوصلك إيميل تأكيد.',
+  'googleContinueInBrowser': 'كمّل الدخول بجوجل في المتصفح وارجع للتطبيق.',
+  'verificationSentNeutral': 'لو الإيميل ده عنده حساب، هيوصلك إيميل تأكيد.',
   'errorSignupFailed':
       'مش قادرين نكمّل التسجيل. جرّب يوزر نيم تاني، أو سجّل دخول لو عندك حساب.',
-  'deleteAccountUnavailable': 'حذف الحساب من التطبيق لسه مش متاح. كلّم فريق MuRex وهيمسحه لك.',
+  'deleteAccountUnavailable':
+      'حذف الحساب من التطبيق لسه مش متاح. كلّم فريق MuRex وهيمسحه لك.',
   'backendNotReady': 'الخادم الخاص بهذه الميزة ليس جاهزًا بعد.',
   'circleName': 'اسم الدائرة',
   'circleDescription': 'الوصف',

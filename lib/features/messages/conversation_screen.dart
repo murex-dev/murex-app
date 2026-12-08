@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -43,6 +45,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   bool _otherTyping = false;
   String _myId = '';
 
+  // the other person in this conversation, for the header: who you are talking
+  // to, and a way to reach them or block them without leaving the chat
+  String _otherId = '';
+  String _otherName = '';
+  String _otherHandle = '';
+  String _otherAvatar = '';
+  bool _isBlocked = false;
+  bool _blockBusy = false;
+
   RealtimeChannel? _channel;
   Timer? _typingStop;
   Timer? _typingClear;
@@ -55,6 +66,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     _myId = AuthService().currentUser?.id ?? '';
     _messageController.addListener(_onTyping);
     _load();
+    _loadHeader();
     _subscribe();
     _markRead();
   }
@@ -153,6 +165,113 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       payload: {'user_id': _myId},
     );
     _typingStop?.cancel();
+  }
+
+  /// Who the header is about: the member who is not me, with the name and
+  /// avatar the rest of the app already shows for them.
+  Future<void> _loadHeader() async {
+    if (_myId.isEmpty) return;
+    try {
+      final row = await SupabaseService.client
+          .from('conversations')
+          .select('*, conversation_members(user_id, '
+              'profiles!conversation_members_user_id_fkey('
+              'display_name, username, avatar_path))')
+          .eq('id', widget.conversationId)
+          .maybeSingle();
+      final members = (row?['conversation_members'] as List?) ?? const [];
+      Map<String, dynamic>? other;
+      for (final member in members) {
+        final map = Map<String, dynamic>.from(member as Map);
+        if (map['user_id']?.toString() != _myId) {
+          other = map;
+          break;
+        }
+      }
+      final person = other?['profiles'] is Map
+          ? Map<String, dynamic>.from(other!['profiles'] as Map)
+          : const <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _otherId = other?['user_id']?.toString() ?? '';
+        _otherHandle = (person['username'] as String?)?.trim() ?? '';
+        final display = (person['display_name'] as String?)?.trim() ?? '';
+        _otherName = display.isNotEmpty ? display : _otherHandle;
+        _otherAvatar =
+            avatarPublicUrl(person['avatar_path'] as String?)?.trim() ?? '';
+      });
+      await _loadBlockState();
+    } catch (_) {
+      // a missing header is not a reason to lose the messages
+    }
+  }
+
+  Future<void> _loadBlockState() async {
+    if (_otherId.isEmpty) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('blocks')
+          .select('blocked_id')
+          .eq('blocker_id', _myId)
+          .eq('blocked_id', _otherId)
+          .limit(1);
+      if (!mounted) return;
+      setState(() => _isBlocked = (rows as List).isNotEmpty);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBlock() async {
+    if (_otherId.isEmpty || _blockBusy) return;
+    setState(() => _blockBusy = true);
+    final wasBlocked = _isBlocked;
+    try {
+      if (wasBlocked) {
+        await SupabaseService.client
+            .from('blocks')
+            .delete()
+            .eq('blocker_id', _myId)
+            .eq('blocked_id', _otherId);
+      } else {
+        await SupabaseService.client.from('blocks').insert({
+          'blocker_id': _myId,
+          'blocked_id': _otherId,
+        });
+      }
+      if (!mounted) return;
+      setState(() => _isBlocked = !wasBlocked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasBlocked
+                ? AppLocalizations.of(context).t('unblocked')
+                : AppLocalizations.of(context).t('blocked'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
+    }
+  }
+
+  /// Deleting your own message leaves the row and its place in the thread, so
+  /// the other side sees that something was removed rather than a gap.
+  Future<void> _deleteMessage(Map<String, dynamic> message) async {
+    try {
+      await SupabaseService.client.from('messages').update({
+        'deleted_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', message['id']);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    }
   }
 
   Future<void> _markRead() async {
@@ -392,10 +511,41 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   setState(() => _replyTo = message);
                 },
               ),
+              if (message['sender_id']?.toString() == _myId &&
+                  message['deleted_at'] == null)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: Text(l10n.t('delete')),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _deleteMessage(message);
+                  },
+                ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _headerAvatar(ThemeData theme) {
+    final initial = _otherName.isNotEmpty ? _otherName.substring(0, 1) : '?';
+    return CircleAvatar(
+      radius: 19,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      backgroundImage: _otherAvatar.isNotEmpty
+          ? CachedNetworkImageProvider(_otherAvatar)
+          : null,
+      child: _otherAvatar.isEmpty
+          ? Text(
+              initial,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          : null,
     );
   }
 
@@ -459,25 +609,89 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      // The header says who you are talking to and opens them: a chat with no
+      // name and no way through to the person is a chat you cannot leave.
       appBar: AppBar(
-        title: Text(l10n.messages),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, bottom: 4),
-              child: Text(
-                _otherTyping
-                    ? l10n.t('typingNow')
-                    : (_othersOnline > 0 ? l10n.t('onlineNow') : ''),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/messages');
+            }
+          },
+        ),
+        titleSpacing: 0,
+        title: InkWell(
+          onTap:
+              _otherId.isEmpty ? null : () => context.push('/user/$_otherId'),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            child: Row(
+              children: [
+                _headerAvatar(theme),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _otherName.isEmpty ? l10n.messages : _otherName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        _otherTyping
+                            ? l10n.t('typingNow')
+                            : (_othersOnline > 0
+                                ? l10n.t('onlineNow')
+                                : (_otherHandle.isEmpty
+                                    ? ''
+                                    : '@$_otherHandle')),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
+        actions: [
+          if (_otherId.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: l10n.t('block'),
+              onSelected: (value) {
+                if (value == 'block') _toggleBlock();
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(
+                        _isBlocked
+                            ? Icons.lock_open_rounded
+                            : Icons.block_rounded,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(_isBlocked ? l10n.t('unblock') : l10n.t('block')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: Column(
         children: [
