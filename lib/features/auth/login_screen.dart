@@ -13,7 +13,16 @@ import '../../shared/widgets/gradient_button.dart';
 /// Shows the approved mark (AppLogo) and a language switch, because the user
 /// must be able to read this screen before they have an account.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.headerTone = AuthHeaderTone.gradient,
+    this.markInTile = true,
+  });
+
+  /// Presentation of the header, so the same screen can be seen with the
+  /// alternative treatments before one is chosen.
+  final AuthHeaderTone headerTone;
+  final bool markInTile;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -99,6 +108,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return AuthShell(
+      headerTone: widget.headerTone,
+      markInTile: widget.markInTile,
       title: l10n.t('welcomeBack'),
       subtitle: l10n.t('loginToContinue'),
       headerTrailing: TextButton(
@@ -109,8 +120,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         },
         child: Text(
           isArabic ? 'English' : 'العربية',
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: widget.headerTone == AuthHeaderTone.light
+                ? const Color(0xFF11162B)
+                : Colors.white,
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
           ),

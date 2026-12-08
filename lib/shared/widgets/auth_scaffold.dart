@@ -6,6 +6,20 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_logo.dart';
 
+/// How the auth header is painted. The gradient is what ships today; the other
+/// two are the calm alternatives, kept so a choice can be seen rather than
+/// argued about.
+enum AuthHeaderTone {
+  /// Brand gradient, the current default.
+  gradient,
+
+  /// One deep tone, no gradient.
+  deep,
+
+  /// Light surface, dark text, the mark in its own colours.
+  light,
+}
+
 /// One surface for the whole auth family: splash, onboarding, login, signup,
 /// forgot, verify, reset and complete profile.
 ///
@@ -23,6 +37,8 @@ class AuthShell extends StatefulWidget {
     this.headerTrailing,
     this.footer,
     this.headerHeight = 160,
+    this.headerTone = AuthHeaderTone.gradient,
+    this.markInTile = true,
   });
 
   final String title;
@@ -33,6 +49,11 @@ class AuthShell extends StatefulWidget {
   final Widget? headerTrailing;
   final Widget? footer;
   final double headerHeight;
+  final AuthHeaderTone headerTone;
+
+  /// The white rounded tile behind the mark. It is optional because the tile
+  /// can be what makes the mark read as a sticker instead of a logo.
+  final bool markInTile;
 
   @override
   State<AuthShell> createState() => _AuthShellState();
@@ -104,10 +125,40 @@ class _AuthShellState extends State<AuthShell> {
     final height = lerpDouble(widget.headerHeight, 96, t)!;
     final tile = lerpDouble(44, 28, t)!;
     final tilePad = lerpDouble(10, 5, t)!;
+    final tone = widget.headerTone;
+    final onLight = tone == AuthHeaderTone.light;
+    final foreground = onLight ? const Color(0xFF11162B) : Colors.white;
+
+    final BoxDecoration decoration;
+    switch (tone) {
+      case AuthHeaderTone.gradient:
+        decoration = const BoxDecoration(gradient: AppColors.brandGradient);
+      case AuthHeaderTone.deep:
+        decoration = const BoxDecoration(color: Color(0xFF101534));
+      case AuthHeaderTone.light:
+        decoration = const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: Color(0xFFE9EDFB))),
+        );
+    }
+
+    final mark = widget.markInTile
+        ? Container(
+            padding: EdgeInsets.all(tilePad),
+            decoration: BoxDecoration(
+              color: onLight
+                  ? const Color(0xFFF2F5FF)
+                  : Colors.white.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: AppLogo(size: tile),
+          )
+        : AppLogo(size: lerpDouble(58, 34, t)!);
+
     return Container(
       height: height,
       width: double.infinity,
-      decoration: const BoxDecoration(gradient: AppColors.brandGradient),
+      decoration: decoration,
       child: SafeArea(
         bottom: false,
         child: Stack(
@@ -118,8 +169,7 @@ class _AuthShellState extends State<AuthShell> {
               child: widget.showBack
                   ? IconButton(
                       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                      icon: const Icon(Icons.arrow_forward_rounded,
-                          color: Colors.white),
+                      icon: Icon(Icons.arrow_forward_rounded, color: foreground),
                       onPressed: widget.onBack ??
                           () => Navigator.of(context).maybePop(),
                     )
@@ -133,14 +183,7 @@ class _AuthShellState extends State<AuthShell> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: EdgeInsets.all(tilePad),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.94),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: AppLogo(size: tile),
-                  ),
+                  mark,
                   SizedBox(
                     height: lerpDouble(10, 0, t),
                   ),
@@ -151,7 +194,7 @@ class _AuthShellState extends State<AuthShell> {
                       style: TextStyle(
                         fontSize: lerpDouble(19, 15, t),
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: foreground,
                         letterSpacing: 0.2,
                       ),
                     ),
