@@ -19,6 +19,7 @@ import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/challenges/challenges_screen.dart';
 import '../../features/circles/circles_screen.dart';
+import '../../features/messages/conversation_person_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/events/events_screen.dart';
 import '../../features/posts/create_post_screen.dart';
@@ -312,6 +313,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/circles',
             builder: (context, state) => const CirclesScreen(),
+          ),
+          GoRoute(
+            path: '/chat-person/:id',
+            builder: (context, state) => ConversationPersonScreen(
+              userId: state.pathParameters['id'] ?? '',
+              conversationId: state.uri.queryParameters['conversation'] ?? '',
+            ),
           ),
           GoRoute(
             path: '/edit-profile',

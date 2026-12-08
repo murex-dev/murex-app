@@ -57,9 +57,9 @@ class MessageBubble extends StatelessWidget {
     // The app theme leaves the Material 3 surface roles at their defaults, so
     // the bubble uses the palette's own neutral instead of a role that can
     // come back transparent.
-    final neutral = isDark ? AppColors.darkSurface : Colors.white;
+    final neutral = isDark ? AppColors.darkChipTint : const Color(0xFFE4EAFB);
     final bubbleBorder =
-        isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder;
+        isDark ? AppColors.darkTintBorder : const Color(0xFFD8E0F6);
     final foreground = isMine ? Colors.white : theme.colorScheme.onSurface;
     final muted = isMine ? Colors.white70 : theme.colorScheme.onSurfaceVariant;
 

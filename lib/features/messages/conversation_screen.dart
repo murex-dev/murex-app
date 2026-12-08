@@ -602,43 +602,47 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   /// keeps the screen.
   Widget _proStrip(ThemeData theme, AppLocalizations l10n) {
     final craft = _craftLabel();
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              craft.isEmpty ? _t('عضو في MuRex', 'On MuRex') : craft,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.lightTintBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                craft.isEmpty ? _t('عضو في MuRex', 'On MuRex') : craft,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 34,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brandViolet,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: _otherId.isEmpty ? null : _openRequestSheet,
-              icon: const Icon(Icons.assignment_outlined, size: 16),
-              label: Text(
-                _t('اطلب شغل', 'Request work'),
-                style: const TextStyle(fontSize: 12.5),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 34,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.brandViolet,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: _otherId.isEmpty ? null : _openRequestSheet,
+                icon: const Icon(Icons.assignment_outlined, size: 16),
+                label: Text(
+                  _t('اطلب شغل', 'Request work'),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -838,7 +842,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
+    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
       // The header says who you are talking to and opens them: a chat with no
       // name and no way through to the person is a chat you cannot leave.
       appBar: AppBar(
@@ -1076,7 +1082,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                                   // the paper plane is drawn left to right; in
                                   // an RTL row it mirrored into a play button
                                   textDirection: TextDirection.ltr,
-                                  child: Icon(Icons.send_rounded,
+                                  child: Icon(Icons.arrow_upward_rounded,
                                       size: 19, color: Colors.white),
                                 ),
                         ),
