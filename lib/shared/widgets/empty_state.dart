@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 /// Honest empty state used everywhere a list has no real data yet.
 /// Never shows fake content — only a message and an optional action.
 class EmptyState extends StatelessWidget {
@@ -28,16 +30,21 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 76,
+              height: 76,
               decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer,
+                gradient: AppColors.brandGradientSoft,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color: theme.brightness == Brightness.dark
+                      ? AppColors.darkTintBorder
+                      : AppColors.lightTintBorder,
+                ),
               ),
               child: Icon(
                 icon,
                 size: 32,
-                color: theme.colorScheme.onSecondaryContainer,
+                color: AppColors.brandBlue,
               ),
             ),
             const SizedBox(height: 16),

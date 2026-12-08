@@ -44,8 +44,9 @@ class MessageBubble extends StatelessWidget {
     // The app theme leaves the Material 3 surface roles at their defaults, so
     // the bubble uses the palette's own neutral instead of a role that can
     // come back transparent.
-    final neutral =
-        isDark ? AppColors.darkBubbleIncoming : AppColors.lightBubbleIncoming;
+    final neutral = isDark ? AppColors.darkSurface : Colors.white;
+    final bubbleBorder =
+        isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder;
     final foreground = isMine ? Colors.white : theme.colorScheme.onSurface;
     final muted = isMine ? Colors.white70 : theme.colorScheme.onSurfaceVariant;
 
@@ -56,13 +57,24 @@ class MessageBubble extends StatelessWidget {
         maxWidth: MediaQuery.of(context).size.width * 0.75,
       ),
       decoration: BoxDecoration(
-        color: isMine ? theme.colorScheme.primary : neutral,
+        gradient: isMine ? AppColors.brandGradient : null,
+        color: isMine ? null : neutral,
+        border: isMine ? null : Border.all(color: bubbleBorder),
         borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(isMine ? 18 : 4),
-          bottomRight: Radius.circular(isMine ? 4 : 18),
+          topLeft: const Radius.circular(20),
+          topRight: const Radius.circular(20),
+          bottomLeft: Radius.circular(isMine ? 20 : 6),
+          bottomRight: Radius.circular(isMine ? 6 : 20),
         ),
+        boxShadow: isMine
+            ? [
+                BoxShadow(
+                  color: AppColors.brandViolet.withValues(alpha: 0.22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                )
+              ]
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

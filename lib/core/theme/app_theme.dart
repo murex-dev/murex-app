@@ -41,6 +41,41 @@ class AppColors {
   static const darkWarning = Color(0xFFF59E0B);
   static const darkError = Color(0xFFEF4444);
 
+  // ---- Brand gradient (MuRex blue is the anchor, violet is the far stop) ----
+  static const brandBlue = Color(0xFF2563EB);
+  static const brandIndigo = Color(0xFF4F46E5);
+  static const brandViolet = Color(0xFF7C3AED);
+
+  /// Used for primary actions, story rings and my own chat bubbles. Blue
+  /// carries two thirds of the ramp so the app still reads as MuRex.
+  static const brandGradient = LinearGradient(
+    colors: [brandBlue, brandBlue, brandIndigo, brandViolet],
+    stops: [0.0, 0.35, 0.7, 1.0],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
+
+  static const brandGradientSoft = LinearGradient(
+    colors: [Color(0xFFEFF6FF), Color(0xFFF5F3FF)],
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+  );
+
+  static const brandSweep = SweepGradient(
+    colors: [brandBlue, brandIndigo, brandViolet, brandBlue],
+    stops: [0.0, 0.45, 0.75, 1.0],
+  );
+
+  // ---- Direction C surfaces ----
+  static const lightTint = Color(0xFFF7F9FF);
+  static const lightTintBorder = Color(0xFFE9EDFB);
+  static const lightChipTint = Color(0xFFF2F5FF);
+  static const lightRoseTint = Color(0xFFFDF2F8);
+  static const darkTint = Color(0xFF141826);
+  static const darkTintBorder = Color(0xFF232A44);
+  static const darkChipTint = Color(0xFF1B2136);
+  static const darkRoseTint = Color(0xFF2A1626);
+
   // ---- Shape ----
   static const double radius = 12.0;
   static const double buttonRadius = 10.0;
@@ -68,8 +103,7 @@ class AppTheme {
       secondary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
       onSecondary: Colors.white,
       // Neutral, flat surfaces for chips, avatars and secondary tiles.
-      secondaryContainer:
-          isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9),
+      secondaryContainer: isDark ? AppColors.darkChipTint : AppColors.lightChipTint,
       onSecondaryContainer:
           isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
       tertiary: isDark ? AppColors.darkAccent : AppColors.lightAccent,
@@ -97,8 +131,7 @@ class AppTheme {
           isDark ? const Color(0xFF1B1B1B) : const Color(0xFFF7F8FA),
       surfaceContainerHigh:
           isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF5F5F7),
-      surfaceContainerHighest:
-          isDark ? const Color(0xFF202020) : const Color(0xFFF3F4F6),
+      surfaceContainerHighest: isDark ? const Color(0xFF1B2136) : const Color(0xFFF1F5F9),
       outline: isDark ? AppColors.darkBorder : AppColors.lightBorder,
       outlineVariant:
           isDark ? AppColors.darkDivider : AppColors.lightDivider,
@@ -121,6 +154,15 @@ class AppTheme {
 
     return base.copyWith(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,

@@ -189,7 +189,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           child: ListView.separated(
             itemCount: posts.length + 1,
-            separatorBuilder: (context, index) => const Divider(height: 1),
+            separatorBuilder: (context, index) => const SizedBox.shrink(),
             itemBuilder: (context, index) {
               if (index == 0) {
                 return StoriesBar(
