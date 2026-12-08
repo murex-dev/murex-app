@@ -110,7 +110,10 @@ class _OnboardingBodyState extends ConsumerState<_OnboardingBody> {
                           child: Icon(
                             page.icon,
                             size: 48,
-                            color: theme.colorScheme.primary,
+                            // The circle is the accent colour, so the icon has
+                            // to be its matching foreground: primary on primary
+                            // made the mark invisible.
+                            color: theme.colorScheme.onSecondaryContainer,
                           ),
                         ),
                         const SizedBox(height: 32),

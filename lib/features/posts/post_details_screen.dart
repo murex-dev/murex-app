@@ -193,6 +193,10 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                                         name.isNotEmpty
                                             ? name[0].toUpperCase()
                                             : '?',
+                                        style: TextStyle(
+                                          color: theme
+                                              .colorScheme.onSecondaryContainer,
+                                        ),
                                       )
                                     : null,
                               ),
