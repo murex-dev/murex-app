@@ -123,7 +123,7 @@ class _NewJobScreenState extends State<NewJobScreen> {
                           : const Color(0xFFE2E8F0),
                     ),
                     labelStyle: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: _specialty == entry.key
                           ? Colors.white
@@ -132,8 +132,11 @@ class _NewJobScreenState extends State<NewJobScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    labelPadding: EdgeInsets.zero,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: 12,
                       vertical: 10,
                     ),
                   ),
