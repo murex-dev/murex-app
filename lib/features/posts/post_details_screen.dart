@@ -179,6 +179,34 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                 );
               },
             ),
+            if (!isOwn)
+              ListTile(
+                leading: const Icon(Icons.block_rounded,
+                    color: Color(0xFFDC2626)),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'ar'
+                      ? 'احظر صاحب البوست'
+                      : 'Block the author',
+                  style: const TextStyle(color: Color(0xFFDC2626)),
+                ),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final me = AuthService().currentUser?.id;
+                  final author = post['author_id']?.toString() ?? '';
+                  if (me == null || author.isEmpty) return;
+                  try {
+                    await SupabaseService.client
+                        .from('blocks')
+                        .insert({'blocker_id': me, 'blocked_id': author});
+                    if (mounted) context.pop();
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.t('backendNotReady'))));
+                    }
+                  }
+                },
+              ),
             if (isOwn)
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded,

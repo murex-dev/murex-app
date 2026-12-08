@@ -516,10 +516,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _statCell('${_postsFuture == null ? 0 : ''}',
                         l10n.posts, () async => (await _postsFuture)?.length),
                     _divider(),
-                    _statCell('', l10n.followers, () async => _followers),
+                    _statCell('', l10n.followers, () async => _followers,
+                        onTap: () => context.push(
+                            '/connections/${AuthService().currentUser?.id ?? ''}/followers')),
                     _divider(),
                     _statCell('', l10n.t('followingCount'),
-                        () async => _following),
+                        () async => _following,
+                        onTap: () => context.push(
+                            '/connections/${AuthService().currentUser?.id ?? ''}/following')),
                   ],
                 ),
               ),
@@ -531,30 +535,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _statCell(String _,
-          String label, Future<int?> Function() value) =>
+  Widget _statCell(String _, String label, Future<int?> Function() value,
+          {VoidCallback? onTap}) =>
       Expanded(
         child: FutureBuilder<int?>(
           future: value(),
           builder: (context, snapshot) {
             final count = snapshot.data ?? 0;
-            return Column(
-              children: [
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1B2130),
+            return InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Column(
+                children: [
+                  Text(
+                    '$count',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1B2130),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: const TextStyle(
-                      fontSize: 10.5, color: Color(0xFF8A93A8)),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: Color(0xFF8A93A8)),
+                  ),
+                ],
+              ),
             );
           },
         ),

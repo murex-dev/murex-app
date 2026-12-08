@@ -27,6 +27,7 @@ import '../../features/messages/conversation_screen.dart';
 import '../../features/messages/messages_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/profile/connections_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/user_profile_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -324,6 +325,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/connections/:id/:kind',
+        builder: (context, state) => ConnectionsScreen(
+          userId: state.pathParameters['id']!,
+          kind: state.pathParameters['kind']!,
+        ),
       ),
       GoRoute(
         path: '/settings',

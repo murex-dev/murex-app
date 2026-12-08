@@ -31,6 +31,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   Future<List<Map<String, dynamic>>>? _postsFuture;
   bool _isFollowing = false;
   bool _followBusy = false;
+  bool _isBlocked = false;
+  bool _blockBusy = false;
   late final Future<List<Map<String, dynamic>>> _projectsFuture =
       _loadProjects();
 
@@ -54,6 +56,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _loadBlocked();
     _reload();
   }
 
@@ -175,6 +178,65 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _messageBusy = false);
+    }
+  }
+
+  /// Blocking is a row in `blocks`, and the policies already hide the rest:
+  /// this only has to write the row and say so.
+  Future<void> _loadBlocked() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    try {
+      final row = await SupabaseService.client
+          .from('blocks')
+          .select('blocked_id')
+          .eq('blocker_id', me)
+          .eq('blocked_id', widget.userId)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() => _isBlocked = row != null);
+    } catch (_) {
+      // a profile that cannot be read is already handled by the page itself
+    }
+  }
+
+  Future<void> _toggleBlock() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    setState(() => _blockBusy = true);
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    try {
+      if (_isBlocked) {
+        await SupabaseService.client
+            .from('blocks')
+            .delete()
+            .eq('blocker_id', me)
+            .eq('blocked_id', widget.userId);
+      } else {
+        await SupabaseService.client
+            .from('blocks')
+            .insert({'blocker_id': me, 'blocked_id': widget.userId});
+      }
+      if (!mounted) return;
+      setState(() => _isBlocked = !_isBlocked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isBlocked
+                ? (ar ? 'اتحظر' : 'Blocked')
+                : (ar ? 'اتشال الحظر' : 'Unblocked'),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ar ? 'مقدرتش أحظره' : 'Could not block'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
     }
   }
 
@@ -412,6 +474,27 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                                 shape: const StadiumBorder(),
                                               ),
                                               child: Text(l10n.message),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: OutlinedButton(
+                                            onPressed: _blockBusy
+                                                ? null
+                                                : _toggleBlock,
+                                            style: OutlinedButton.styleFrom(
+                                              padding: EdgeInsets.zero,
+                                              shape: const StadiumBorder(),
+                                            ),
+                                            child: Icon(
+                                              _isBlocked
+                                                  ? Icons.person_add_alt_1_rounded
+                                                  : Icons.block_rounded,
+                                              size: 18,
+                                              color: const Color(0xFFDC2626),
                                             ),
                                           ),
                                         ),
