@@ -12,6 +12,7 @@ import '../../core/services/supabase_client.dart';
 import '../../core/state/feed_refresh.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar_palette.dart';
+import '../../core/utils/role_label.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
@@ -787,39 +788,6 @@ void _showDayDialog(
   );
 }
 
-/// The account type reads first on a person card: who they are decides
-/// whether the card is worth opening, not the two skills they listed.
-String? _roleLabel(AppLocalizations l10n, Map<String, dynamic> person) {
-  final type = (person['account_type'] as String?)?.trim();
-  final specialty = (person['specialty'] as String?)?.trim();
-  final workKind = (person['work_kind'] as String?)?.trim();
-  if (type == 'business') {
-    switch (workKind) {
-      case 'company':
-        return l10n.t('roleCompany');
-      case 'project':
-        return l10n.t('roleProject');
-      case 'hiring':
-        return l10n.t('roleHiring');
-      default:
-        return l10n.t('roleBusinessOwner');
-    }
-  }
-  if (type == null || type.isEmpty) return null;
-  switch (specialty) {
-    case 'developer':
-      return l10n.t('roleDeveloper');
-    case 'designer':
-      return l10n.t('roleDesigner');
-    case 'marketing':
-      return l10n.t('roleMarketing');
-    case 'content':
-      return l10n.t('roleContent');
-    default:
-      return l10n.t('roleSkillOwner');
-  }
-}
-
 String _activityLabel(AppLocalizations l10n, String kind) {
   switch (kind) {
     case 'post':
@@ -927,7 +895,7 @@ class _PeopleRow extends StatelessWidget {
           final years = person['years_experience'];
           final avatar = avatarPublicUrl(person['avatar_path'] as String?);
           final isFollowing = following.contains(id);
-          final role = _roleLabel(l10n, person);
+          final role = roleLabel(l10n, person);
           return Padding(
             padding: const EdgeInsetsDirectional.only(start: 14, bottom: 4),
             child: Material(

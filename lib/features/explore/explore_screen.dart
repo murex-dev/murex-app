@@ -12,6 +12,7 @@ import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar_palette.dart';
+import '../../core/utils/role_label.dart';
 import '../../core/utils/storage_urls.dart';
 
 /// Explore (spec §17): search users + posts, plus suggested developers
@@ -202,13 +203,29 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1B2130))),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B2130))),
+                        ),
+                        if (roleLabel(AppLocalizations.of(context), user) !=
+                            null) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: RoleBadge(
+                              label: roleLabel(
+                                  AppLocalizations.of(context), user)!,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                     if (username.isNotEmpty)
                       Text('@$username',
                           textDirection: TextDirection.ltr,

@@ -11,6 +11,7 @@ import '../../core/services/supabase_client.dart';
 ///  * shared circles         4 points each
 ///  * follows you            5 points
 ///  * posted in the last 30 days   2 points, plus 1 for a current streak
+///  * same city              6 points, only when both profiles carry one
 ///  * recently joined        1 point as a tie-breaker
 ///
 /// Each result carries a [reason] so the card can say why it is there instead
@@ -24,6 +25,7 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
       : const [];
 
   var mySkills = <String>[];
+  String? myCity;
   var myCircleIds = <String>[];
   var followedIds = <String>{};
   var followerIds = <String>{};
@@ -33,13 +35,15 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
     if (me != null) {
       final mine = await client
           .from('profiles')
-          .select('skills')
+          .select('*')
           .eq('id', me)
           .maybeSingle();
       mySkills = (mine?['skills'] as List?)
               ?.map((skill) => skill.toString().toLowerCase())
               .toList() ??
           const [];
+      final city = mine?['city']?.toString().trim();
+      myCity = (city == null || city.isEmpty) ? null : city;
     }
   } catch (_) {}
 
@@ -119,8 +123,9 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
 
   final rows = await client
       .from('profiles')
-      .select(
-          'id, display_name, username, avatar_path, bio, skills, current_learning, created_at')
+      // * so the card can show the account type and the city when they exist,
+      // without breaking before the migration lands
+      .select('*')
       .limit(60);
 
   final people = <Map<String, dynamic>>[];
@@ -136,22 +141,30 @@ Future<List<Map<String, dynamic>>> loadSuggestedPeople() async {
         .toList();
     final circles = sharedCircles[id] ?? 0;
 
+    final city = person['city']?.toString().trim() ?? '';
+    final sameCity = myCity != null && city.isNotEmpty && city == myCity;
+
     var score = 0;
+    // the city is a bucket, not a distance: same city first, then the signals
+    if (sameCity) score += 6;
     score += (shared.length * 3).clamp(0, 9);
     score += circles * 4;
     if (followerIds.contains(id)) score += 5;
     if (activeIds.contains(id)) score += 2;
     if (streaking.contains(id)) score += 1;
 
+    // plain words about what is actually shared, in the order it matters
     final reason = shared.isNotEmpty
-        ? '${shared.take(2).join(' · ')} مشتركة معاك'
-        : circles > 0
-            ? 'معاك في $circles دائرة'
-            : followerIds.contains(id)
-                ? 'بيتابعك'
-                : activeIds.contains(id)
-                    ? 'نشط على MuRex'
-                    : '';
+        ? 'نفس التقنيات: ${shared.take(2).join(' · ')}'
+        : sameCity
+            ? 'في نفس المدينة: $city'
+            : circles > 0
+                ? 'معاك في $circles دائرة'
+                : followerIds.contains(id)
+                    ? 'بيتابعك'
+                    : activeIds.contains(id)
+                        ? 'نشط على MuRex'
+                        : '';
 
     people.add({
       ...person,
