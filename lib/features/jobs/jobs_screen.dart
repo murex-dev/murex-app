@@ -189,7 +189,7 @@ class _JobCard extends StatelessWidget {
               children: [
                 if (budget != null)
                   Text(
-                    '$budget EGP',
+                    moneyLabel(budget),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
