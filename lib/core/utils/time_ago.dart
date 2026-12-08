@@ -1,5 +1,5 @@
-/// Small date/time helpers. Kept dependency-free and locale-neutral
-/// (plain day/month/year) so they work before any l10n is loaded.
+// Small date/time helpers. Kept dependency-free and locale-neutral
+// (plain day/month/year) so they work before any l10n is loaded.
 
 /// Formats [date] as `d/m/yyyy` (e.g. 7/12/2026). Returns '' for null.
 String formatShortDate(DateTime? date) {

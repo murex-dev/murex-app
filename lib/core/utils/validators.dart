@@ -1,5 +1,5 @@
-/// Input validators shared by auth + forms (spec §29: validate inputs).
-/// Error strings are localisation keys (see lib/l10n maps).
+// Input validators shared by auth + forms (spec §29: validate inputs).
+// Error strings are localisation keys (see lib/l10n maps).
 
 class Validators {
   static final RegExp _emailRegex =
