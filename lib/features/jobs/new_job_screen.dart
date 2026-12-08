@@ -69,7 +69,14 @@ class _NewJobScreenState extends State<NewJobScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.lightTint,
-      appBar: AppBar(title: const Text('انشر فرصة عمل')),
+      appBar: AppBar(
+        title: const Text('انشر فرصة'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_forward_rounded),
+          tooltip: 'رجوع',
+          onPressed: () => context.pop(),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(

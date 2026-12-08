@@ -102,7 +102,7 @@ class _JobsScreenState extends State<JobsScreen> {
                     child: FilledButton.icon(
                       onPressed: _openForm,
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(_t('انشر فرصة عمل', 'Post a job')),
+                      label: Text(_t('انشر فرصة', 'Post a job')),
                     ),
                   ),
                 ],
@@ -110,13 +110,38 @@ class _JobsScreenState extends State<JobsScreen> {
             }
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-              itemCount: rows.length,
+              itemCount: rows.length + 1,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _JobCard(
-                job: rows[index],
-                onTap: () => context.push('/jobs/${rows[index]['id']}').then(
-                    (_) => mounted ? setState(() => _future = _load()) : null),
-              ),
+              itemBuilder: (context, index) {
+                // the list ends on purpose, so a short list does not trail
+                // off into bare background
+                if (index == rows.length) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 14, bottom: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.work_outline_rounded,
+                            size: 14, color: Color(0xFFB6BECD)),
+                        const SizedBox(width: 6),
+                        Text(
+                          _t('وصلت لآخر الفرص المتاحة', 'You have seen every job'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF9AA3B7),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return _JobCard(
+                  job: rows[index],
+                  onTap: () => context.push('/jobs/${rows[index]['id']}').then(
+                      (_) => mounted ? setState(() => _future = _load()) : null),
+                );
+              },
             );
           },
         ),

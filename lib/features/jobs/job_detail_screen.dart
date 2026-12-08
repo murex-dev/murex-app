@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/failure_text.dart';
@@ -89,7 +90,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.lightTint,
-      appBar: AppBar(title: const Text('تفاصيل الفرصة')),
+      appBar: AppBar(
+        title: const Text('تفاصيل الفرصة'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_forward_rounded),
+          tooltip: 'رجوع',
+          onPressed: () => context.pop(),
+        ),
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _future,
         builder: (context, snapshot) {
@@ -228,7 +236,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('ابعت العرض'),
+                      : const Text('إبعت عرضك'),
                 ),
               ],
             ],
