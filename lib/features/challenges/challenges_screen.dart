@@ -222,7 +222,9 @@ class _ChallengeCard extends StatelessWidget {
                 ),
               ),
               ChipPill(
-                label: tr(context, '$days يوم', '$days days'),
+                label: days == 1
+                    ? tr(context, 'يوم واحد', '1 day')
+                    : tr(context, '$days يوم', '$days days'),
                 icon: Icons.timer_outlined,
                 tone: PillTone.muted,
               ),
@@ -247,8 +249,9 @@ class _ChallengeCard extends StatelessWidget {
                   child: Text(
                     tr(
                       context,
-                      'بتاخد شارة في سجلك وستريك اليوم',
-                      'Earns a badge on your record and today’s streak',
+                      'بتاخد شارة «$title» في سجلك، وستريك اليوم بيكمل',
+                      'Earns the “$title” badge on your record and keeps today’s '
+                          'streak',
                     ),
                     style: TextStyle(
                       fontSize: 11.5,

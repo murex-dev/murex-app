@@ -146,7 +146,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final themeMode = ref.watch(themeModeProvider);
-    final locale = ref.watch(localeProvider);
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -404,7 +403,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   Icons.language_rounded,
                                 ),
                               ],
-                              value: Locale(locale.languageCode),
+                              value: Localizations.localeOf(context),
                               onChanged: (value) => ref
                                   .read(localeProvider.notifier)
                                   .setLocale(value),

@@ -272,22 +272,10 @@ class _PersonRow extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
         child: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                name.trim().isEmpty ? '?' : name.trim().substring(0, 1),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
+            PersonAvatar(
+              id: person['id'] as String?,
+              path: person['avatar_path'] as String?,
+              name: name,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -368,18 +356,71 @@ class _PostResult extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            (post['body'] as String?) ?? '',
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.6,
-              color: cs.onSurfaceVariant,
-            ),
-          ),
+          _Body(body: (post['body'] as String?) ?? ''),
         ],
       ),
+    );
+  }
+}
+
+
+/// Post bodies can carry fenced code. Printing the fence marks themselves is
+/// what makes a result look like raw text, so the fence becomes a block.
+class _Body extends StatelessWidget {
+  const _Body({required this.body});
+
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final parts = body.split('```');
+    if (parts.length == 1) {
+      return Text(
+        body,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13, height: 1.6, color: cs.onSurfaceVariant),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < parts.length; i++)
+          if (parts[i].trim().isNotEmpty)
+            if (i.isOdd)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 6, bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  parts[i].trim(),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 11.5,
+                    height: 1.5,
+                    color: cs.onSurface,
+                  ),
+                ),
+              )
+            else
+              Text(
+                parts[i].trim(),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+      ],
     );
   }
 }

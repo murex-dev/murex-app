@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Small shared pieces so the screens that carry the network's idea
 /// (pulse, streak, timeline, challenges, achievements, search) read as one
@@ -271,6 +272,85 @@ class Hairline extends StatelessWidget {
       thickness: 1,
       indent: indent,
       color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+    );
+  }
+}
+
+
+/// A person's avatar. Until a photo is uploaded it is a tinted tile whose hue
+/// comes from the account id, so two people never look the same in a list.
+class PersonAvatar extends StatelessWidget {
+  const PersonAvatar({
+    super.key,
+    required this.name,
+    this.id,
+    this.path,
+    this.size = 34,
+  });
+
+  final String name;
+  final String? id;
+  final String? path;
+  final double size;
+
+  static const _hues = <int>[
+    258, 214, 190, 32, 340, 128, 12, 280,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    String? url;
+    if (path != null && path!.isNotEmpty) {
+      try {
+        url = Supabase.instance.client.storage.from('avatars').getPublicUrl(path!);
+      } catch (_) {
+        url = null;
+      }
+    }
+    final key = (id ?? name).codeUnits.fold<int>(0, (a, b) => a + b);
+    final hue = _hues[key % _hues.length];
+    final base = HSLColor.fromAHSL(1, hue.toDouble(), 0.55, 0.62).toColor();
+    final deep = HSLColor.fromAHSL(1, hue.toDouble(), 0.60, 0.44).toColor();
+    final initial = name.trim().isEmpty ? '?' : name.trim().substring(0, 1);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 2.8),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [base, deep],
+          ),
+        ),
+        alignment: Alignment.center,
+        child: url == null
+            ? Text(
+                initial,
+                style: TextStyle(
+                  fontSize: size * 0.42,
+                  fontWeight: FontWeight.w800,
+                  color: cs.onPrimary,
+                ),
+              )
+            : Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Text(
+                  initial,
+                  style: TextStyle(
+                    fontSize: size * 0.42,
+                    fontWeight: FontWeight.w800,
+                    color: cs.onPrimary,
+                  ),
+                ),
+              ),
+      ),
     );
   }
 }

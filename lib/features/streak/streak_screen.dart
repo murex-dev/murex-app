@@ -394,17 +394,18 @@ class _MonthGrid extends StatelessWidget {
     final first = DateTime(month.year, month.month, 1);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     // Sunday-first grid; Dart's weekday is 1=Mon..7=Sun.
-    final leading = first.weekday % 7;
+    final leading = (first.weekday + 1) % 7;
     final today = DateTime.now();
     final weeks = ((leading + daysInMonth) / 7).ceil();
+    // Arabic weeks start on Saturday: س ح ن ث ر خ ج.
     final weekdays = [
+      tr(context, 'س', 'S'),
       tr(context, 'ح', 'S'),
       tr(context, 'ن', 'M'),
       tr(context, 'ث', 'T'),
       tr(context, 'ر', 'W'),
       tr(context, 'خ', 'T'),
       tr(context, 'ج', 'F'),
-      tr(context, 'س', 'S'),
     ];
 
     return Column(

@@ -193,6 +193,25 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
   }
 }
 
+IconData _glyphFor(String? code) {
+  switch (code) {
+    case 'first_post':
+      return Icons.edit_note_rounded;
+    case 'week_streak':
+      return Icons.local_fire_department_rounded;
+    case 'first_project':
+      return Icons.rocket_launch_rounded;
+    case 'helper':
+      return Icons.volunteer_activism_rounded;
+    case 'hundred':
+      return Icons.military_tech_rounded;
+    case 'verified':
+      return Icons.verified_rounded;
+    default:
+      return Icons.emoji_events_rounded;
+  }
+}
+
 class _BadgeTile extends StatelessWidget {
   const _BadgeTile({required this.achievement, required this.earned});
 
@@ -224,7 +243,7 @@ class _BadgeTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
-              Icons.emoji_events_rounded,
+              _glyphFor(achievement['code'] as String?),
               size: 17,
               color: earned ? cs.onPrimary : cs.onSurfaceVariant,
             ),
@@ -268,7 +287,7 @@ class _LockedRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
-              Icons.lock_outline_rounded,
+              _glyphFor(achievement['code'] as String?),
               size: 16,
               color: cs.onSurfaceVariant,
             ),

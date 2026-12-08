@@ -8,10 +8,11 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/feature_page.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../../shared/widgets/role_badge.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
-import '../../shared/widgets/shimmer.dart';
 import '../../shared/widgets/gradient_button.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
@@ -30,6 +31,23 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   Future<List<Map<String, dynamic>>>? _postsFuture;
   bool _isFollowing = false;
   bool _followBusy = false;
+  late final Future<List<Map<String, dynamic>>> _projectsFuture =
+      _loadProjects();
+
+  Future<List<Map<String, dynamic>>> _loadProjects() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select('id, name, description, technologies, status')
+          .eq('owner_id', widget.userId)
+          .filter('deleted_at', 'is', null)
+          .order('created_at', ascending: false)
+          .limit(6);
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
   int? _followersCount;
   int? _followingCount;
 
@@ -196,10 +214,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(),
+      backgroundColor: cs.surface,
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _profileFuture,
         builder: (context, snapshot) {
@@ -219,139 +237,415 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
+          final city = (profile['city'] as String?)?.trim() ?? '';
+          final years = profile['years_experience'] as int?;
+          final openToWork = profile['open_to_work'] == true;
+          final skills = (profile['skills'] as List?)?.cast<String>() ?? const [];
           final avatarUrl =
-              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
-                  '';
+              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
 
           return FutureBuilder<List<Map<String, dynamic>>>(
-            future: _postsFuture,
-            builder: (context, postsSnapshot) {
-              final posts = postsSnapshot.data ?? [];
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Row(
-                    children: [
-                      GradientRing(
-                        size: 82,
-                        thickness: 2,
-                        child: CircleAvatar(
-                          radius: 36,
-                          backgroundColor: theme.colorScheme.secondaryContainer,
-                          backgroundImage: avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(avatarUrl)
-                              : null,
-                          child: avatarUrl.isEmpty
-                              ? Text(
-                                  displayName.isNotEmpty
-                                      ? displayName[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        theme.colorScheme.onSecondaryContainer,
-                                  ),
-                                )
-                              : null,
+            future: _projectsFuture,
+            builder: (context, projectsSnapshot) {
+              final works = projectsSnapshot.data ?? const [];
+              return FutureBuilder<List<Map<String, dynamic>>>(
+                future: _postsFuture,
+                builder: (context, postsSnapshot) {
+                  final posts = postsSnapshot.data ?? [];
+                  return CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: _Cover(
+                          profile: profile,
+                          onBack: () => context.pop(),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (displayName.isNotEmpty)
-                              Text(
-                                displayName,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            20,
+                            0,
+                            20,
+                            0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Transform.translate(
+                                offset: const Offset(0, -34),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        color: cs.surface,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: CircleAvatar(
+                                        radius: 34,
+                                        backgroundColor:
+                                            cs.surfaceContainerHighest,
+                                        backgroundImage: avatarUrl.isNotEmpty
+                                            ? CachedNetworkImageProvider(
+                                                avatarUrl)
+                                            : null,
+                                        child: avatarUrl.isEmpty
+                                            ? Text(
+                                                displayName.isNotEmpty
+                                                    ? displayName
+                                                        .substring(0, 1)
+                                                    : '?',
+                                                style: TextStyle(
+                                                  fontSize: 28,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: cs.onSurfaceVariant,
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            if (username.isNotEmpty)
-                              Text(
-                                '@$username',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
+                              Transform.translate(
+                                offset: const Offset(0, -20),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.w800,
+                                              color: cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        if (profile['verification_status'] ==
+                                            'approved')
+                                          Icon(
+                                            Icons.verified_rounded,
+                                            size: 18,
+                                            color: cs.primary,
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '@$username',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        RoleBadge(
+                                          accountType:
+                                              profile['account_type'] as String?,
+                                          specialty:
+                                              profile['specialty'] as String?,
+                                          years: years,
+                                        ),
+                                        if (openToWork)
+                                          const ChipPill(
+                                            label: 'متاح للشغل',
+                                            icon: Icons.work_outline_rounded,
+                                            tone: PillTone.success,
+                                          ),
+                                        if (city.isNotEmpty)
+                                          ChipPill(
+                                            label: city,
+                                            icon: Icons.place_outlined,
+                                            tone: PillTone.muted,
+                                          ),
+                                      ],
+                                    ),
+                                    if (bio.isNotEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        bio,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.65,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                    if (skills.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final skill in skills.take(6))
+                                            ChipPill(
+                                              label: skill,
+                                              tone: PillTone.neutral,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: _followersCount,
+                                            label: l10n.followers,
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: _followingCount,
+                                            label: l10n.t('followingCount'),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: posts.length,
+                                            label: l10n.posts,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: GradientButton(
+                                            onPressed:
+                                                _followBusy ? null : _toggleFollow,
+                                            busy: _followBusy,
+                                            height: 44,
+                                            child: Text(
+                                              _isFollowing
+                                                  ? l10n.following
+                                                  : l10n.follow,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 44,
+                                            child: OutlinedButton(
+                                              onPressed: _messageBusy
+                                                  ? null
+                                                  : _openConversation,
+                                              style: OutlinedButton.styleFrom(
+                                                shape: const StadiumBorder(),
+                                              ),
+                                              child: Text(l10n.message),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (bio.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(bio, style: theme.textTheme.bodyMedium),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _ProfileStat(
-                        value: _followersCount,
-                        label: l10n.followers,
-                      ),
-                      const SizedBox(width: 24),
-                      _ProfileStat(
-                        value: _followingCount,
-                        label: l10n.t('followingCount'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GradientButton(
-                          onPressed: _followBusy ? null : _toggleFollow,
-                          busy: _followBusy,
-                          height: 44,
-                          child: Text(
-                            _isFollowing ? l10n.following : l10n.follow,
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _messageBusy ? null : _openConversation,
-                          child: Text(l10n.message),
+                      if (works.isNotEmpty) ...[
+                        SliverToBoxAdapter(
+                          child: SectionHead(
+                            tr(context, 'الأعمال', 'Works'),
+                            top: 4,
+                          ),
                         ),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.25,
+                            ),
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) =>
+                                  _WorkCard(project: works[index]),
+                              childCount: works.length,
+                            ),
+                          ),
+                        ),
+                      ],
+                      SliverToBoxAdapter(
+                        child: SectionHead(l10n.posts, top: 24),
                       ),
+                      if (postsSnapshot.connectionState ==
+                          ConnectionState.waiting)
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        )
+                      else if (posts.isEmpty)
+                        SliverToBoxAdapter(
+                          child: EmptyState(
+                            icon: Icons.article_outlined,
+                            title: l10n.noPostsYet,
+                            subtitle: l10n.noPostsYetDesc,
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverList.separated(
+                            itemCount: posts.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) => PostCard(
+                              post: posts[index],
+                              onTap: () {
+                                final id = posts[index]['id']?.toString() ?? '';
+                                if (id.isNotEmpty) context.push('/post/$id');
+                              },
+                            ),
+                          ),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 40)),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.posts,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  if (postsSnapshot.connectionState == ConnectionState.waiting)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (posts.isEmpty)
-                    EmptyState(
-                      icon: Icons.article_outlined,
-                      title: l10n.noPostsYet,
-                      subtitle: l10n.noPostsYetDesc,
-                    )
-                  else
-                    ...posts.map(
-                      (post) => PostCard(
-                        post: post,
-                        onTap: () {
-                          final id = post['id']?.toString() ?? '';
-                          if (id.isNotEmpty) context.push('/post/$id');
-                        },
-                      ),
-                    ),
-                ],
+                  );
+                },
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({required this.profile, required this.onBack});
+
+  final Map<String, dynamic> profile;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final coverUrl =
+        (avatarPublicUrl(profile['cover_path'] as String?))?.trim() ?? '';
+    return Stack(
+      children: [
+        Container(
+          height: 150,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [
+                cs.primary.withValues(alpha: 0.85),
+                cs.primary.withValues(alpha: 0.45),
+              ],
+            ),
+          ),
+          child: coverUrl.isEmpty
+              ? null
+              : Image.network(
+                  coverUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+        ),
+        PositionedDirectional(
+          top: 8,
+          start: 8,
+          child: SafeArea(
+            child: IconButton(
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.85),
+                foregroundColor: cs.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WorkCard extends StatelessWidget {
+  const _WorkCard({required this.project});
+
+  final Map<String, dynamic> project;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final technologies =
+        (project['technologies'] as List?)?.cast<String>() ?? const [];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.folder_outlined,
+                  size: 14,
+                  color: cs.primary,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            (project['name'] as String?) ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: cs.onSurface,
+            ),
+          ),
+          if (technologies.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              technologies.take(2).join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

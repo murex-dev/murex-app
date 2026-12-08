@@ -277,7 +277,11 @@ class _WorkingCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                _Avatar(path: person['avatar_path'] as String?, name: name),
+                PersonAvatar(
+                  id: person['id'] as String?,
+                  path: person['avatar_path'] as String?,
+                  name: name,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -426,7 +430,8 @@ class _LeaderRow extends StatelessWidget {
               ),
             ),
           ),
-          _Avatar(
+          PersonAvatar(
+            id: profile is Map ? profile['id'] as String? : null,
             path: profile is Map ? profile['avatar_path'] as String? : null,
             name: name,
             size: 30,
@@ -460,62 +465,6 @@ class _LeaderRow extends StatelessWidget {
             color: const Color(0xFFF97316).withValues(alpha: 0.9),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({this.path, required this.name, this.size = 34});
-
-  final String? path;
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    String? url;
-    if (path != null && path!.isNotEmpty) {
-      try {
-        url = Supabase.instance.client.storage
-            .from('avatars')
-            .getPublicUrl(path!);
-      } catch (_) {
-        url = null;
-      }
-    }
-    final initial = name.trim().isEmpty ? '?' : name.trim().substring(0, 1);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size / 2.6),
-      child: Container(
-        width: size,
-        height: size,
-        color: cs.surfaceContainerHighest,
-        alignment: Alignment.center,
-        child: url == null
-            ? Text(
-                initial,
-                style: TextStyle(
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurfaceVariant,
-                ),
-              )
-            : Image.network(
-                url,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Text(
-                  initial,
-                  style: TextStyle(
-                    fontSize: size * 0.42,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
       ),
     );
   }
