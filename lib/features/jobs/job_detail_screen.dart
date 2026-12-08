@@ -22,6 +22,7 @@ class JobDetailScreen extends StatefulWidget {
 
 class _JobDetailScreenState extends State<JobDetailScreen> {
   Future<Map<String, dynamic>?>? _future;
+  Future<List<Map<String, dynamic>>>? _proposalsFuture;
   final _budget = TextEditingController();
   final _days = TextEditingController();
   final _message = TextEditingController();
@@ -32,6 +33,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   void initState() {
     super.initState();
     _future = _load();
+    _proposalsFuture = _loadProposals();
   }
 
   @override
@@ -68,12 +70,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         'proposed_duration': int.tryParse(_days.text.trim()),
         'cover_letter':
             _message.text.trim().isEmpty ? null : _message.text.trim(),
-        'status': 'pending',
+        'status': 'sent',
       });
       if (!mounted) return;
       setState(() {
         _sending = false;
         _sent = true;
+        _proposalsFuture = _loadProposals();
       });
     } catch (e) {
       if (!mounted) return;
@@ -166,11 +169,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (isMine)
-                const Text(
-                  'دي فرصتك انت. العروض اللي بتوصلك هتظهر هنا.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF8A93A8)),
-                )
+              if (isMine) _ownerPanel(context)
               else if (_sent)
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -245,4 +244,214 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       ),
     );
   }
+
+  /// RLS decides what comes back: the job owner gets every proposal on the
+  /// job, anyone else gets only their own.
+  Future<List<Map<String, dynamic>>> _loadProposals() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('job_proposals')
+          .select('*, profiles!job_proposals_freelancer_id_fkey('
+              'display_name, username, city)')
+          .eq('job_id', widget.jobId)
+          .order('created_at', ascending: false);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Accept or reject. The database guards the move; the app only offers the
+  /// moves that are legal from where the proposal stands.
+  Future<void> _setStatus(String id, String status) async {
+    try {
+      await Supabase.instance.client
+          .from('job_proposals')
+          .update({'status': status}).eq('id', id);
+      if (!mounted) return;
+      setState(() => _proposalsFuture = _loadProposals());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    }
+  }
+
+  static const _statusLabel = <String, String>{
+    'sent': 'لسه مراجعة',
+    'under_review': 'قيد المراجعة',
+    'accepted': 'مقبول',
+    'rejected': 'مرفوض',
+    'withdrawn': 'مسحوب',
+  };
+
+  static const _statusColor = <String, Color>{
+    'sent': Color(0xFF6B7385),
+    'under_review': Color(0xFFB45309),
+    'accepted': Color(0xFF15803D),
+    'rejected': Color(0xFFB91C1C),
+    'withdrawn': Color(0xFF6B7385),
+  };
+
+  Widget _stat(String label, int value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text('$value',
+                style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w800, color: color)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusPill(String status) {
+    final label = _statusLabel[status] ?? status;
+    final color = _statusColor[status] ?? const Color(0xFF6B7385);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+    );
+  }
+
+  /// The job owner's view: how the proposals stand, and the two moves that
+  /// are theirs to make.
+  Widget _ownerPanel(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _proposalsFuture,
+      builder: (context, snap) {
+        final rows = snap.data ?? const <Map<String, dynamic>>[];
+        final waiting = rows
+            .where((p) => p['status'] == 'sent' || p['status'] == 'under_review')
+            .length;
+        final accepted = rows.where((p) => p['status'] == 'accepted').length;
+        final rejected = rows.where((p) => p['status'] == 'rejected').length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _stat('متقدمين', rows.length, const Color(0xFF2563EB)),
+                const SizedBox(width: 8),
+                _stat('مقبول', accepted, const Color(0xFF15803D)),
+                const SizedBox(width: 8),
+                _stat('مرفوض', rejected, const Color(0xFFB91C1C)),
+                const SizedBox(width: 8),
+                _stat('لسه مراجعة', waiting, const Color(0xFFB45309)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text('العروض اللي وصلتك',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            if (snap.connectionState == ConnectionState.waiting)
+              const LoadingSkeleton()
+            else if (rows.isEmpty)
+              const Text('لسه مفيش عروض على الفرصة دي.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF8A93A8)))
+            else
+              ...rows.map((proposal) => _applicantCard(context, proposal)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _applicantCard(BuildContext context, Map<String, dynamic> proposal) {
+    final profile = proposal['profiles'];
+    final name = profile is Map
+        ? ((profile['display_name'] ?? profile['username'] ?? '').toString())
+        : '';
+    final city = profile is Map ? (profile['city']?.toString() ?? '') : '';
+    final status = (proposal['status'] ?? 'sent').toString();
+    final price = proposal['proposed_budget'];
+    final days = proposal['proposed_duration'];
+    final canMove =
+        status == 'sent' || status == 'under_review' || status == 'rejected';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.lightTintBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(name.isEmpty ? 'متقدم' : name,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1B2130))),
+              ),
+              _statusPill(status),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            [
+              if (city.isNotEmpty) city,
+              if (price is num) moneyLabel(price.toInt()),
+              if (days is num) '$days يوم',
+            ].join(' · '),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+          ),
+          if (canMove) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        _setStatus(proposal['id'].toString(), 'rejected'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB91C1C),
+                      minimumSize: const Size(0, 38),
+                    ),
+                    child: const Text('رفض'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        _setStatus(proposal['id'].toString(), 'accepted'),
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 38)),
+                    child: const Text('قبول'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
 }
