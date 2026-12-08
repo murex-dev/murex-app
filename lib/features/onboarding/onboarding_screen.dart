@@ -38,7 +38,8 @@ class _OnboardingBodyState extends ConsumerState<_OnboardingBody> {
     if (_finishing) return;
     _finishing = true;
     await ref.read(routerNotifierProvider).markOnboardingDone();
-    if (context.mounted) context.go('/home');
+    if (!mounted) return;
+    context.go('/home');
   }
 
   void _next() {
