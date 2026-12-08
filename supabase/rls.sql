@@ -171,7 +171,16 @@ create policy user_settings_update on public.user_settings
 -- 4. follows
 -- ---------------------------------------------------------------------------
 create policy follows_select on public.follows
-  for select to authenticated using (true);
+  for select to authenticated
+  using (
+    follower_id = auth.uid()
+    or following_id = auth.uid()
+    or (
+      public.can_view_profile(follower_id)
+      and public.can_view_profile(following_id)
+      and not public.is_blocked_between(auth.uid(), follower_id)
+    )
+  );
 
 create policy follows_insert on public.follows
   for insert to authenticated
@@ -206,13 +215,13 @@ create policy projects_delete on public.projects
 
 create policy project_likes_select on public.project_likes
   for select to authenticated
-  using (exists (select 1 from public.projects p where p.id = project_id));
+  using (public.can_view_project(project_id));
 
 create policy project_likes_insert on public.project_likes
   for insert to authenticated
   with check (
     user_id = auth.uid()
-    and exists (select 1 from public.projects p where p.id = project_id)
+    and public.can_view_project(project_id)
   );
 
 create policy project_likes_delete on public.project_likes
@@ -244,13 +253,13 @@ create policy posts_delete on public.posts
 
 create policy post_likes_select on public.post_likes
   for select to authenticated
-  using (exists (select 1 from public.posts p where p.id = post_id));
+  using (public.can_view_post(post_id));
 
 create policy post_likes_insert on public.post_likes
   for insert to authenticated
   with check (
     user_id = auth.uid()
-    and exists (select 1 from public.posts p where p.id = post_id)
+    and public.can_view_post(post_id)
   );
 
 create policy post_likes_delete on public.post_likes
@@ -258,7 +267,7 @@ create policy post_likes_delete on public.post_likes
 
 create policy post_poll_options_select on public.post_poll_options
   for select to authenticated
-  using (exists (select 1 from public.posts p where p.id = post_id));
+  using (public.can_view_post(post_id));
 
 create policy post_poll_options_insert on public.post_poll_options
   for insert to authenticated
@@ -295,10 +304,7 @@ create policy comments_select on public.comments
     author_id = auth.uid()
     or (
       deleted_at is null
-      and (
-        (post_id is not null and exists (select 1 from public.posts p where p.id = post_id))
-        or (project_id is not null and exists (select 1 from public.projects p where p.id = project_id))
-      )
+      and (public.can_view_post(post_id) or public.can_view_project(project_id))
     )
   );
 
@@ -306,12 +312,7 @@ create policy comments_insert on public.comments
   for insert to authenticated
   with check (
     author_id = auth.uid()
-    and (
-      (post_id is not null and exists (
-        select 1 from public.posts p where p.id = post_id and p.deleted_at is null))
-      or (project_id is not null and exists (
-        select 1 from public.projects p where p.id = project_id and p.deleted_at is null))
-    )
+    and (public.can_view_post(post_id) or public.can_view_project(project_id))
   );
 
 create policy comments_update on public.comments
@@ -329,13 +330,28 @@ create policy comments_delete on public.comments
 
 create policy comment_likes_select on public.comment_likes
   for select to authenticated
-  using (exists (select 1 from public.comments c where c.id = comment_id));
+  using (exists (
+    select 1 from public.comments c
+     where c.id = comment_id
+       and (
+         c.author_id = auth.uid()
+         or (
+           c.deleted_at is null
+           and (public.can_view_post(c.post_id) or public.can_view_project(c.project_id))
+         )
+       )
+  ));
 
 create policy comment_likes_insert on public.comment_likes
   for insert to authenticated
   with check (
     user_id = auth.uid()
-    and exists (select 1 from public.comments c where c.id = comment_id)
+    and exists (
+      select 1 from public.comments c
+       where c.id = comment_id
+         and c.deleted_at is null
+         and (public.can_view_post(c.post_id) or public.can_view_project(c.project_id))
+    )
   );
 
 create policy comment_likes_delete on public.comment_likes
@@ -413,7 +429,14 @@ create policy circles_delete on public.circles
 
 -- joining a public circle is open; a private circle needs an invitation
 create policy circle_members_select on public.circle_members
-  for select to authenticated using (true);
+  for select to authenticated
+  using (
+    public.is_circle_member(circle_id, auth.uid())
+    or exists (
+      select 1 from public.circles c
+       where c.id = circle_id and not c.is_private and c.deleted_at is null
+    )
+  );
 
 create policy circle_members_insert on public.circle_members
   for insert to authenticated
@@ -541,7 +564,14 @@ create policy challenges_admin_write on public.challenges
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 create policy challenge_participants_select on public.challenge_participants
-  for select to authenticated using (true);
+  for select to authenticated
+  using (
+    user_id = auth.uid()
+    or exists (
+      select 1 from public.challenges c
+       where c.id = challenge_id and c.is_active
+    )
+  );
 
 create policy challenge_participants_insert on public.challenge_participants
   for insert to authenticated

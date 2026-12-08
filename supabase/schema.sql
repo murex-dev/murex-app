@@ -508,6 +508,40 @@ returns boolean language sql stable security definer set search_path = public, p
   end;
 $$;
 
+-- can the current user see this post at all? one copy of the visibility rule,
+-- so comments, likes and poll options can never leak a post that posts_select
+-- would hide (private author, non-follower, or soft-deleted post).
+create or replace function public.can_view_post(p_post uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (
+    select 1
+      from public.posts p
+     where p.id = p_post
+       and (
+         p.author_id = auth.uid()
+         or (
+           p.deleted_at is null
+           and public.can_view_profile(p.author_id)
+           and (p.visibility = 'public' or public.is_following(auth.uid(), p.author_id))
+         )
+       )
+  );
+$$;
+
+-- same idea for projects: the owner, or a public project whose owner is visible.
+create or replace function public.can_view_project(p_project uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (
+    select 1
+      from public.projects p
+     where p.id = p_project
+       and (
+         p.owner_id = auth.uid()
+         or (p.deleted_at is null and p.is_public and public.can_view_profile(p.owner_id))
+       )
+  );
+$$;
+
 -- stories respect who_can_view_stories, blocks, 24h TTL and soft delete ------
 -- story_visible_to() reads settings/follows only, never the stories table, so a
 -- policy can call it on a row that is being inserted (INSERT ... RETURNING).
@@ -944,9 +978,10 @@ begin
    limit 1;
 
   if v_conv is not null then
+    -- reopening a chat has to bring it back for both sides, not just the caller
     update public.conversation_members
        set deleted_at = null
-     where conversation_id = v_conv and user_id = v_me;
+     where conversation_id = v_conv and user_id in (v_me, p_other);
     return v_conv;
   end if;
 
@@ -1027,17 +1062,51 @@ returns trigger language plpgsql security definer set search_path = public, pg_t
 declare
   v_username text := lower(coalesce(new.raw_user_meta_data ->> 'username', ''));
   v_display  text;
+  v_base     text;
+  v_n        int := 0;
 begin
-  v_display := coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), v_username);
-  if v_username !~ '^[a-z0-9_]{3,30}$' then
+  -- A username typed by the user is validated; a provider (Google) sends none,
+  -- so one is derived from the email instead of failing the sign-up.
+  if v_username <> '' and v_username !~ '^[a-z0-9_]{3,30}$' then
     raise exception 'invalid_username: use 3-30 characters, lowercase letters, numbers or underscore'
       using errcode = 'P0001';
   end if;
+
+  v_display := coalesce(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), v_username);
+
+  if v_username = '' then
+    v_base := lower(split_part(coalesce(new.email, ''), '@', 1));
+    v_base := regexp_replace(v_base, '[^a-z0-9_]+', '_', 'g');
+    v_base := btrim(v_base, '_');
+    if char_length(v_base) < 3 then
+      v_base := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
+    end if;
+    v_base := left(v_base, 24);
+    v_username := v_base;
+    loop
+      exit when not exists (select 1 from public.profiles p where p.username = v_username);
+      v_n := v_n + 1;
+      exit when v_n > 50;
+      v_username := left(v_base, 24) || '_' || v_n::text;
+    end loop;
+    if v_n > 50 then
+      v_username := left(v_base, 16) || '_' || substr(md5(random()::text), 1, 8);
+    end if;
+  end if;
+
+  if v_display = '' then v_display := v_username; end if;
+
   begin
     insert into public.profiles (id, username, display_name) values (new.id, v_username, v_display);
   exception when unique_violation then
-    raise exception 'username_taken: this username is already in use' using errcode = 'P0001';
+    -- only a name the user picked can be "taken"; a generated one just retries
+    if coalesce(new.raw_user_meta_data ->> 'username', '') <> '' then
+      raise exception 'username_taken: this username is already in use' using errcode = 'P0001';
+    end if;
+    v_username := left(v_base, 16) || '_' || substr(md5(random()::text), 1, 8);
+    insert into public.profiles (id, username, display_name) values (new.id, v_username, v_display);
   end;
+
   insert into public.user_settings (user_id) values (new.id) on conflict do nothing;
   insert into public.streaks (user_id, timezone)
   values (new.id, coalesce(nullif(new.raw_user_meta_data ->> 'timezone', ''), 'UTC'))
