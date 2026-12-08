@@ -373,4 +373,83 @@ create policy task_completions_insert on public.user_task_completions
 revoke insert, update, delete on public.streaks from authenticated;
 grant select on public.streaks to authenticated;
 
+-- ── the market itself: a job and the offers it gets ────────────────────────
+-- These two are the tables the app already queries (الفرص والمشاريع and the
+-- proposal form). Without them those screens can only show an empty state.
+create table if not exists public.jobs (
+  id              uuid primary key default gen_random_uuid(),
+  client_id       uuid not null references public.profiles(id) on delete cascade,
+  title           text not null check (char_length(title) between 4 and 140),
+  description     text not null check (char_length(description) between 10 and 4000),
+  specialty       text not null check (specialty in ('developer','designer','marketing','content')),
+  budget          integer check (budget is null or budget >= 0),
+  duration_days   integer check (duration_days is null or duration_days between 1 and 365),
+  city            text,
+  status          text not null default 'open' check (status in ('open','closed','draft')),
+  created_at      timestamptz not null default now()
+);
+create index if not exists jobs_status_created_idx on public.jobs (status, created_at desc);
+create index if not exists jobs_client_idx on public.jobs (client_id);
+create index if not exists jobs_specialty_idx on public.jobs (specialty);
+
+alter table public.jobs enable row level security;
+
+drop policy if exists jobs_read on public.jobs;
+create policy jobs_read on public.jobs
+  for select to authenticated using (true);
+
+drop policy if exists jobs_insert on public.jobs;
+create policy jobs_insert on public.jobs
+  for insert to authenticated with check (client_id = auth.uid());
+
+drop policy if exists jobs_update on public.jobs;
+create policy jobs_update on public.jobs
+  for update to authenticated
+  using (client_id = auth.uid() or public.is_admin())
+  with check (client_id = auth.uid() or public.is_admin());
+
+drop policy if exists jobs_delete on public.jobs;
+create policy jobs_delete on public.jobs
+  for delete to authenticated using (client_id = auth.uid() or public.is_admin());
+
+create table if not exists public.job_proposals (
+  id                 uuid primary key default gen_random_uuid(),
+  job_id             uuid not null references public.jobs(id) on delete cascade,
+  freelancer_id      uuid not null references public.profiles(id) on delete cascade,
+  proposed_budget    integer check (proposed_budget is null or proposed_budget >= 0),
+  proposed_duration  integer check (proposed_duration is null or proposed_duration between 1 and 365),
+  cover_letter       text check (cover_letter is null or char_length(cover_letter) <= 2000),
+  status             text not null default 'pending'
+                       check (status in ('pending','accepted','declined','withdrawn')),
+  created_at         timestamptz not null default now(),
+  unique (job_id, freelancer_id)
+);
+create index if not exists job_proposals_job_idx on public.job_proposals (job_id);
+create index if not exists job_proposals_freelancer_idx on public.job_proposals (freelancer_id);
+
+alter table public.job_proposals enable row level security;
+
+drop policy if exists job_proposals_read on public.job_proposals;
+create policy job_proposals_read on public.job_proposals
+  for select to authenticated using (
+    freelancer_id = auth.uid()
+    or exists (select 1 from public.jobs j where j.id = job_id and j.client_id = auth.uid())
+    or public.is_admin()
+  );
+
+drop policy if exists job_proposals_insert on public.job_proposals;
+create policy job_proposals_insert on public.job_proposals
+  for insert to authenticated with check (
+    freelancer_id = auth.uid()
+    and exists (select 1 from public.jobs j where j.id = job_id and j.status = 'open')
+  );
+
+drop policy if exists job_proposals_update on public.job_proposals;
+create policy job_proposals_update on public.job_proposals
+  for update to authenticated using (
+    freelancer_id = auth.uid()
+    or exists (select 1 from public.jobs j where j.id = job_id and j.client_id = auth.uid())
+    or public.is_admin()
+  );
+
 commit;

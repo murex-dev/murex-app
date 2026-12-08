@@ -97,12 +97,19 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
             else
               const SizedBox(width: 18),
             if (showMark)
-              Text(
-                'MuRex',
-                style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                  color: ink,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'MuRex',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
                 ),
               )
             else if (title != null)

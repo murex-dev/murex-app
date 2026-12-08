@@ -779,13 +779,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       final projects = projectsSnapshot.data ??
                           const <Map<String, dynamic>>[];
                       if (projects.isEmpty) {
-                        return Text(
-                          _t(context, 'مفيش مشاريع معروضة لسه',
+                        return SectionEmpty(
+                          icon: Icons.work_outline_rounded,
+                          title: _t(context, 'مفيش مشاريع معروضة لسه',
                               'No projects on show yet'),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF8A93A8),
-                          ),
+                          actionLabel: _t(context, 'انشر مشروعك', 'Post one'),
+                          onAction: () => context.push('/create'),
                         );
                       }
                       return Column(

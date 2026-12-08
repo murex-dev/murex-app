@@ -20,7 +20,7 @@ class MurexBottomBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   static const _barHeight = 62.0;
-  static const _notchRadius = 34.0;
+  static const _notchRadius = 26.0;
   static const _markSize = 56.0;
 
   @override
