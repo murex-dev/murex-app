@@ -23,6 +23,7 @@ class JobDetailScreen extends StatefulWidget {
 class _JobDetailScreenState extends State<JobDetailScreen> {
   Future<Map<String, dynamic>?>? _future;
   Future<List<Map<String, dynamic>>>? _proposalsFuture;
+  List<Map<String, dynamic>>? _cachedProposals;
   final _budget = TextEditingController();
   final _days = TextEditingController();
   final _message = TextEditingController();
@@ -33,7 +34,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   void initState() {
     super.initState();
     _future = _load();
-    _proposalsFuture = _loadProposals();
+    _proposalsFuture = _loadProposals().then((rows) {
+      if (mounted) setState(() {});
+      return rows;
+    });
   }
 
   @override
@@ -122,6 +126,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   .toString())
               : '';
           final isMine = me != null && job['client_id'] == me.id;
+          final myProposal = (_cachedProposals ?? const <Map<String, dynamic>>[])
+              .where((p) => p['freelancer_id'] == me?.id)
+              .toList();
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
@@ -170,7 +177,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ),
               const SizedBox(height: 16),
               if (isMine) _ownerPanel(context)
-              else if (_sent)
+              else if (_sent || myProposal.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -178,14 +185,33 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.lightTintBorder),
                   ),
-                  child: const Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.check_circle_outline_rounded,
-                          color: Color(0xFF16A34A)),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text('وصل عرضك لصاحب العمل.'),
+                      const Row(
+                        children: [
+                          Icon(Icons.check_circle_outline_rounded,
+                              color: Color(0xFF16A34A)),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text('وصل عرضك لصاحب العمل.'),
+                          ),
+                        ],
                       ),
+                      if (myProposal.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Text('حالة عرضك: ',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF5B6478))),
+                            _statusPill(
+                                (myProposal.first['status'] ?? 'sent')
+                                    .toString()),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 )
@@ -255,9 +281,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               'display_name, username, city)')
           .eq('job_id', widget.jobId)
           .order('created_at', ascending: false);
-      return (rows as List)
+      final list = (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
+      _cachedProposals = list;
+      return list;
     } catch (_) {
       return [];
     }
