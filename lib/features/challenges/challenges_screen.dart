@@ -257,17 +257,36 @@ class _ChallengeCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                SizedBox(
-                  height: 36,
-                  child: FilledButton(
-                    onPressed: busy ? null : onJoin,
+                InkWell(
+                  onTap: busy ? null : onJoin,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     child: busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(cs.onPrimary),
+                            ),
                           )
-                        : Text(tr(context, 'انضم', 'Join')),
+                        : Text(
+                            tr(context, 'انضم', 'Join'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onPrimary,
+                            ),
+                          ),
                   ),
                 ),
               ],

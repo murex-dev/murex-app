@@ -54,7 +54,7 @@ class _PulseScreenState extends State<PulseScreen> {
           .limit(12);
       final shipped = await db
           .from('projects')
-          .select('id, title, description, created_at, owner_id, '
+          .select('id, name, description, created_at, owner_id, '
               'profiles!projects_owner_id_fkey(username, display_name, avatar_path)')
           .gte('created_at', startOfDay)
           .order('created_at', ascending: false)
@@ -366,7 +366,7 @@ class _ShippedRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  (project['title'] as String?) ?? '',
+                  (project['name'] as String?) ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

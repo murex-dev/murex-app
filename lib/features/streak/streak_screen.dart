@@ -264,7 +264,11 @@ class _HeroCard extends StatelessWidget {
                 CustomPaint(
                   size: const Size(170, 170),
                   painter: _RingPainter(
-                    progress: doneToday ? 1 : 0.62,
+                    // The ring fills toward the next milestone, so it always
+                    // means something: how far the current streak has to go.
+                    progress: (current % 7) / 7 == 0 && current > 0
+                        ? 1
+                        : (current % 7) / 7,
                     color: cs.primary,
                     track: cs.surfaceContainerHighest,
                   ),
@@ -273,24 +277,25 @@ class _HeroCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           '$current',
                           style: TextStyle(
-                            fontSize: 56,
+                            fontSize: 46,
                             height: 1,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: -2,
+                            letterSpacing: -1.5,
                             fontFeatures: const [FontFeature.tabularFigures()],
                             color: cs.onSurface,
                           ),
                         ),
                         const Padding(
-                          padding: EdgeInsets.only(top: 8),
+                          padding: EdgeInsets.only(top: 6),
                           child: Icon(
                             Icons.local_fire_department_rounded,
-                            size: 24,
+                            size: 20,
                             color: Color(0xFFF97316),
                           ),
                         ),
@@ -391,6 +396,7 @@ class _MonthGrid extends StatelessWidget {
     // Sunday-first grid; Dart's weekday is 1=Mon..7=Sun.
     final leading = first.weekday % 7;
     final today = DateTime.now();
+    final weeks = ((leading + daysInMonth) / 7).ceil();
     final weekdays = [
       tr(context, 'ح', 'S'),
       tr(context, 'ن', 'M'),
@@ -422,26 +428,42 @@ class _MonthGrid extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Wrap(
+        Column(
           children: [
-            for (var i = 0; i < leading; i++)
-              const SizedBox(width: 0, height: 0),
-            for (var day = 1; day <= daysInMonth; day++)
-              SizedBox(
-                width: MediaQuery.of(context).size.width / 7 - 11,
-                height: 38,
-                child: Center(
-                  child: _DayCell(
-                    day: day,
-                    active: activeDays.contains(
-                      '${month.year}-${month.month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}',
-                    ),
-                    isToday: month.year == today.year &&
-                        month.month == today.month &&
-                        day == today.day,
-                    isFuture: DateTime(month.year, month.month, day)
-                        .isAfter(DateTime(today.year, today.month, today.day)),
-                  ),
+            for (var week = 0; week < weeks; week++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    for (var slot = 0; slot < 7; slot++)
+                      Expanded(
+                        child: Builder(
+                          builder: (context) {
+                            final day = week * 7 + slot - leading + 1;
+                            if (day < 1 || day > daysInMonth) {
+                              return const SizedBox(height: 36);
+                            }
+                            return SizedBox(
+                              height: 36,
+                              child: Center(
+                                child: _DayCell(
+                                  day: day,
+                                  active: activeDays.contains(
+                                    '${month.year}-${month.month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}',
+                                  ),
+                                  isToday: month.year == today.year &&
+                                      month.month == today.month &&
+                                      day == today.day,
+                                  isFuture: DateTime(month.year, month.month, day)
+                                      .isAfter(DateTime(
+                                          today.year, today.month, today.day)),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],
