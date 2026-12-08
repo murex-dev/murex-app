@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 
@@ -74,8 +75,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     try {
       await SupabaseService.client
           .from('notifications')
-          .update({'is_read': true})
-          .eq('id', notificationId);
+          .update({'is_read': true}).eq('id', notificationId);
       _reload();
     } catch (_) {
       // Read state is best-effort; the list still shows.
@@ -159,17 +159,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 final title = _titleFor(l10n, kind);
                 final id = notification['id']?.toString() ?? '';
                 return ListTile(
-                  leading: isRead
-                      ? const Icon(Icons.notifications_outlined)
-                      : Container(
-                          width: 10,
-                          height: 10,
-                          margin: const EdgeInsets.only(top: 6),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                  leading: _NotificationIcon(kind: kind, isRead: isRead),
                   title: Text(
                     title.isNotEmpty ? title : l10n.notifications,
                     style: isRead
@@ -198,6 +188,76 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// A coloured tile per notification kind, with a small unread dot on the
+/// corner. Colour is the cheapest way to tell a like from a follow at a glance.
+class _NotificationIcon extends StatelessWidget {
+  const _NotificationIcon({required this.kind, required this.isRead});
+
+  final String kind;
+  final bool isRead;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    IconData icon;
+    Color color;
+    Color tint;
+    switch (kind) {
+      case 'like':
+        icon = Icons.favorite_rounded;
+        color = const Color(0xFFEC4899);
+        tint = isDark ? AppColors.darkRoseTint : AppColors.lightRoseTint;
+        break;
+      case 'comment':
+        icon = Icons.chat_bubble_rounded;
+        color = AppColors.brandBlue;
+        tint = isDark ? const Color(0xFF152036) : const Color(0xFFEFF6FF);
+        break;
+      case 'follow':
+        icon = Icons.person_add_alt_1_rounded;
+        color = AppColors.brandViolet;
+        tint = isDark ? const Color(0xFF1E1733) : const Color(0xFFF5F3FF);
+        break;
+      default:
+        icon = Icons.notifications_rounded;
+        color = AppColors.brandIndigo;
+        tint = isDark ? AppColors.darkChipTint : AppColors.lightChipTint;
+    }
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 20, color: color),
+        ),
+        if (!isRead)
+          PositionedDirectional(
+            top: -3,
+            end: -3,
+            child: Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                color: AppColors.brandBlue,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isDark ? AppColors.darkSurface : Colors.white,
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
