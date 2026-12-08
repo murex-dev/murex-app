@@ -6,6 +6,7 @@ import '../../core/localization/app_localizations.dart';
 import 'auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/auth_scaffold.dart';
+import '../../shared/widgets/language_switch.dart';
 import 'location_fields.dart';
 import '../../shared/widgets/gradient_button.dart';
 
@@ -131,15 +132,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     return AuthShell(
       headerHeight: 118,
       // always reachable, even before the form scrolls
-      headerTrailing: TextButton(
-        onPressed: isLoading ? null : () => context.push('/login'),
-        child: Text(
-          l10n.t('login'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
+      headerTrailing: const LanguageSwitch(onDark: true),
+      footer: Center(
+        child: TextButton(
+          onPressed: isLoading ? null : () => context.push('/login'),
+          child: Text(l10n.t('alreadyHaveAccount')),
         ),
       ),
       title: l10n.t('createAccount'),
@@ -220,7 +217,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ),
               const SizedBox(height: 6),
               GradientButton(
-              pill: true,
+                pill: true,
                 onPressed: isLoading ? null : _submit,
                 busy: isLoading,
                 child: Text(l10n.t('signUp')),
@@ -339,9 +336,8 @@ class _AccountTypePicker extends StatelessWidget {
                 _ChoicePill(
                   label: l10n.t(option.$2),
                   selected: selected == option.$1,
-                  onTap: () => isSkill
-                      ? onSpecialty(option.$1)
-                      : onWorkKind(option.$1),
+                  onTap: () =>
+                      isSkill ? onSpecialty(option.$1) : onWorkKind(option.$1),
                 ),
             ],
           ),
@@ -450,9 +446,7 @@ class _ChoicePill extends StatelessWidget {
             color: selected ? AppColors.brandViolet : Colors.white,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected
-                  ? AppColors.brandViolet
-                  : const Color(0xFFDDE1EC),
+              color: selected ? AppColors.brandViolet : const Color(0xFFDDE1EC),
               width: selected ? 1.4 : 1,
             ),
           ),

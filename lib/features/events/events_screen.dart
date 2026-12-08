@@ -74,83 +74,96 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('الفعاليات', 'Events')),
-        actions: [
-          IconButton(
-            tooltip: _t('تحديث', 'Refresh'),
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _reload,
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          _reload();
-          await _future;
-        },
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LoadingSkeleton();
-            }
-            if (snapshot.hasError || _error != null) {
-              return ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  const SizedBox(height: 60),
-                  Icon(
-                    Icons.event_busy_rounded,
-                    size: 44,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    failureText(context, _error ?? snapshot.error),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: FilledButton.tonal(
-                      onPressed: _reload,
-                      child: Text(_t('حاول تاني', 'Try again')),
-                    ),
-                  ),
-                ],
-              );
-            }
-            final events = snapshot.data ?? const <Map<String, dynamic>>[];
-            if (events.isEmpty) {
-              return ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  const SizedBox(height: 40),
-                  EmptyState(
-                    icon: Icons.event_available_rounded,
-                    title: _t('مفيش فعاليات لسه', 'No events yet'),
-                    subtitle: _t(
-                      'الفعاليات اللي بتنزلها إدارة MuRex هتظهر هنا.',
-                      'Events published by the MuRex team will show up here.',
-                    ),
-                  ),
-                ],
-              );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-              itemCount: events.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) => _EventCard(
-                event: events[index],
-                onOpen: () => _openLink(events[index]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 12, 2),
+          child: Row(
+            children: [
+              Text(
+                _t('الفعاليات', 'Events'),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
               ),
-            );
-          },
+              const Spacer(),
+              IconButton(
+                tooltip: _t('تحديث', 'Refresh'),
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _reload,
+              ),
+            ],
+          ),
         ),
-      ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              await _future;
+            },
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const LoadingSkeleton();
+                }
+                if (snapshot.hasError || _error != null) {
+                  return ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      const SizedBox(height: 60),
+                      Icon(
+                        Icons.event_busy_rounded,
+                        size: 44,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        failureText(context, _error ?? snapshot.error),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      Center(
+                        child: FilledButton.tonal(
+                          onPressed: _reload,
+                          child: Text(_t('حاول تاني', 'Try again')),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                final events = snapshot.data ?? const <Map<String, dynamic>>[];
+                if (events.isEmpty) {
+                  return ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      const SizedBox(height: 40),
+                      EmptyState(
+                        icon: Icons.event_available_rounded,
+                        title: _t('مفيش فعاليات لسه', 'No events yet'),
+                        subtitle: _t(
+                          'الفعاليات اللي بتنزلها إدارة MuRex هتظهر هنا.',
+                          'Events published by the MuRex team will show up here.',
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                  itemCount: events.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) => _EventCard(
+                    event: events[index],
+                    onOpen: () => _openLink(events[index]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 

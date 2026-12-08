@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/routing/app_router.dart';
 import '../../core/localization/app_localizations.dart';
-import '../../shared/providers/locale_provider.dart';
+import '../../shared/widgets/language_switch.dart';
 import '../../shared/widgets/auth_scaffold.dart';
 import 'auth_provider.dart';
 import '../../shared/widgets/gradient_button.dart';
@@ -106,28 +106,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
 
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     return AuthShell(
       headerTone: widget.headerTone,
       markInTile: widget.markInTile,
       title: l10n.t('welcomeBack'),
       subtitle: l10n.t('loginToContinue'),
-      headerTrailing: TextButton(
-        onPressed: () {
-          ref.read(localeProvider.notifier).setLocale(
-                Locale(isArabic ? 'en' : 'ar'),
-              );
-        },
-        child: Text(
-          isArabic ? 'English' : 'العربية',
-          style: TextStyle(
-            color: widget.headerTone == AuthHeaderTone.light
-                ? const Color(0xFF11162B)
-                : Colors.white,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+      headerTrailing: LanguageSwitch(
+        onDark: widget.headerTone != AuthHeaderTone.light,
       ),
       footer: Center(
         child: TextButton(
@@ -172,7 +157,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 2),
               GradientButton(
-              pill: true,
+                pill: true,
                 onPressed: isLoading ? null : _submit,
                 busy: isLoading,
                 child: Text(l10n.login),

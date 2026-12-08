@@ -10,6 +10,7 @@ import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../shell/murex_top_bar.dart';
 
 /// The two counts on a profile are lists: this is one of them, opened by
 /// tapping the number. Followers and following are the same screen with the
@@ -71,18 +72,18 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/explore');
-            }
-          },
-        ),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkTint
+          : AppColors.lightTint,
+      appBar: MurexTopBar(
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/explore');
+          }
+        },
         title: Text(_isFollowers ? l10n.followers : l10n.t('followingCount')),
       ),
       body: RefreshIndicator(

@@ -37,6 +37,18 @@ String failureText(BuildContext context, Object? error) {
       return pick('مش لاقي العنصر ده.', 'That item no longer exists.');
     }
     final message = error.message.trim();
+    final lower = message.toLowerCase();
+    // The database speaks in its own words; a person should not have to read
+    // "permission denied for table events" to learn they cannot see this yet.
+    if (lower.contains('permission denied') || lower.contains('row-level')) {
+      return pick('مالكش صلاحية تعمل ده.', 'You are not allowed to do that.');
+    }
+    if (lower.contains('does not exist') || lower.contains('could not find')) {
+      return pick(
+        'الميزة دي محتاجة تحديث في قاعدة البيانات ولسه ما اتطبقش.',
+        'This needs a database update that has not been applied yet.',
+      );
+    }
     if (message.isNotEmpty && message.length <= 140) return message;
   }
   if (error is AuthException) {

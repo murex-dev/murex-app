@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../shared/providers/locale_provider.dart';
 import '../../shared/providers/theme_mode_provider.dart';
+import '../../shared/widgets/language_switch.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Settings.
 ///
@@ -73,10 +74,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           )
           .eq('user_id', uid)
           .maybeSingle();
-      final blocked = await _db
-          .from('blocks')
-          .select('blocked_id')
-          .eq('blocker_id', uid);
+      final blocked =
+          await _db.from('blocks').select('blocked_id').eq('blocker_id', uid);
       if (!mounted) return;
       setState(() {
         _username = (profile?['username'] as String?) ?? '';
@@ -150,7 +149,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeMode = ref.watch(themeModeProvider);
 
     return Scaffold(
-      backgroundColor: cs.surface,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkTint
+          : AppColors.lightTint,
       body: SafeArea(
         bottom: false,
         child: _loading
@@ -170,7 +171,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: [
                       _Row(
                         icon: Icons.person_outline_rounded,
-                        title: _l(context, 'الاسم واليوزر', 'Name and username'),
+                        title:
+                            _l(context, 'الاسم واليوزر', 'Name and username'),
                         subtitle: _displayName.isEmpty
                             ? '@$_username'
                             : '$_displayName · @$_username',
@@ -181,9 +183,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         icon: Icons.alternate_email_rounded,
                         title: _l(context, 'البريد الإلكتروني', 'Email'),
                         subtitle: _email,
-                        onTap: _email == ''
-                            ? null
-                            : () => _showEmailSheet(),
+                        onTap: _email == '' ? null : () => _showEmailSheet(),
                       ),
                       _Divider(),
                       _Row(
@@ -392,23 +392,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            _Segmented<Locale>(
-                              segments: [
-                                (
-                                  const Locale('ar'),
-                                  _l(context, 'عربي', 'Arabic'),
-                                  Icons.translate_rounded,
-                                ),
-                                (
-                                  const Locale('en'),
-                                  _l(context, 'إنجليزي', 'English'),
-                                  Icons.language_rounded,
-                                ),
-                              ],
-                              value: Localizations.localeOf(context),
-                              onChanged: (value) => ref
-                                  .read(localeProvider.notifier)
-                                  .setLocale(value),
+                            const Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: LanguageSwitch(),
                             ),
                           ],
                         ),
@@ -583,7 +569,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   validator: (value) {
                     final text = (value ?? '').trim();
                     if (!text.contains('@') || !text.contains('.')) {
-                      return _l(context, 'اكتب بريد صحيح', 'Enter a valid email');
+                      return _l(
+                          context, 'اكتب بريد صحيح', 'Enter a valid email');
                     }
                     return null;
                   },
@@ -734,7 +721,8 @@ class _BlockedSheetState extends State<_BlockedSheet> {
     try {
       final rows = await Supabase.instance.client
           .from('blocks')
-          .select('blocked_id, profiles!blocks_blocked_id_fkey(username, display_name)')
+          .select(
+              'blocked_id, profiles!blocks_blocked_id_fkey(username, display_name)')
           .eq('blocker_id', uid);
       if (!mounted) return;
       setState(() {
@@ -982,7 +970,8 @@ class _Divider extends StatelessWidget {
       height: 1,
       thickness: 1,
       indent: 52,
-      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+      color:
+          Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
     );
   }
 }
@@ -1013,7 +1002,8 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: danger ? cs.error : cs.onSurfaceVariant),
+            Icon(icon,
+                size: 20, color: danger ? cs.error : cs.onSurfaceVariant),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1154,9 +1144,8 @@ class _Segmented<T> extends StatelessWidget {
                   curve: Curves.easeOut,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
-                    color: segment.$1 == value
-                        ? cs.surface
-                        : Colors.transparent,
+                    color:
+                        segment.$1 == value ? cs.surface : Colors.transparent,
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Row(

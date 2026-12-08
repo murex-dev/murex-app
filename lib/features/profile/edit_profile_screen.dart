@@ -13,6 +13,7 @@ import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
+import '../shell/murex_top_bar.dart';
 
 /// The whole identity in one place: who you are, what you do, where you are,
 /// how to reach you, and the work you want to be found for.
@@ -259,17 +260,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/profile');
-            }
-          },
-        ),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkTint
+          : AppColors.lightTint,
+      appBar: MurexTopBar(
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/profile');
+          }
+        },
         title: Text(_t('تعديل الملف', 'Edit profile')),
       ),
       body: _loading

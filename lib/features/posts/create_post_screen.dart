@@ -15,6 +15,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
+import '../shell/murex_top_bar.dart';
 
 /// Composer: the text is the surface, the author is visible, media sits in a
 /// grid above the toolbar, and publishing is the primary action in the bar.
@@ -232,20 +233,15 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final showCounter = length > _maxLength * 0.8;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkTint
+          : AppColors.lightTint,
+      appBar: MurexTopBar(
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () => context.pop(),
         ),
-        titleSpacing: 0,
-        title: Text(
-          l10n.t('newPost'),
-          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-        ),
+        title: Text(l10n.t('newPost')),
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),

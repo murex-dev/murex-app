@@ -140,8 +140,8 @@ class PostCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1B2130)
-                .withValues(alpha: isDark ? 0.20 : 0.07),
+            color:
+                const Color(0xFF1B2130).withValues(alpha: isDark ? 0.20 : 0.07),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -474,19 +474,19 @@ class _CodeFragment extends StatelessWidget {
               ],
             ),
           ),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final line in lines.take(14))
                   Text(
                     line.isEmpty ? ' ' : line,
                     textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.start,
+                    textAlign: TextAlign.left,
+                    // A long line wraps inside the block. Cut off at the card's
+                    // edge it reads as a broken post, not as code.
+                    softWrap: true,
                     style: const TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10.5,
@@ -497,13 +497,13 @@ class _CodeFragment extends StatelessWidget {
                 if (lines.length > 14)
                   const Text(
                     '…',
+                    textAlign: TextAlign.left,
                     style: TextStyle(
                         fontFamily: 'JetBrainsMono',
                         fontSize: 11,
                         color: Color(0xFF7C89A8)),
                   ),
               ],
-            ),
             ),
           ),
         ],

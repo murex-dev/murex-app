@@ -11,6 +11,7 @@ import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
+import '../shell/murex_top_bar.dart';
 
 /// The person behind a conversation, as a page rather than a header: who they
 /// are as a professional, how to reach them, and the controls a person expects
@@ -225,19 +226,15 @@ class _ConversationPersonScreenState
     final username = (_person['username'] as String?)?.trim() ?? '';
     return Scaffold(
       backgroundColor: AppColors.lightTint,
-      appBar: AppBar(
-        backgroundColor: AppColors.lightTint,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/messages');
-            }
-          },
-        ),
+      appBar: MurexTopBar(
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/messages');
+          }
+        },
         title: Text(_t('الحساب', 'Account')),
       ),
       body: _loading

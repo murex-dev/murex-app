@@ -46,7 +46,9 @@ Future<void> main() async {
     orElse: () => ThemeMode.system,
   );
   final localeRaw = await SecureStorage.read(StorageKeys.locale);
-  final initialLocale = Locale(localeRaw == 'ar' ? 'ar' : 'en');
+  // Arabic unless the person chose English: the app is Arabic first, and a
+  // first launch should not land in a language they have to hunt a switch for.
+  final initialLocale = Locale(localeRaw == 'en' ? 'en' : 'ar');
 
   runApp(
     ProviderScope(

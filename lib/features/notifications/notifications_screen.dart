@@ -7,6 +7,8 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/feature_page.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../shell/murex_top_bar.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Notifications, newest first inside a group, and the ones that can be
 /// answered are answered in the row itself instead of sending the reader
@@ -25,8 +27,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkTint
+          : AppColors.lightTint,
+      appBar: MurexTopBar(
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/home');
+          }
+        },
         title: Text(l10n.notifications),
         actions: [
           TextButton(

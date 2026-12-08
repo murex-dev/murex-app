@@ -18,9 +18,20 @@ class MessagesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(AppLocalizations.of(context).messages)),
-      body: const MessagesList(),
+    // The shell owns the top bar, so the page carries its own name instead of
+    // stacking a second header under the app's.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+          child: Text(
+            AppLocalizations.of(context).messages,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const Expanded(child: MessagesList()),
+      ],
     );
   }
 }
@@ -119,75 +130,74 @@ class MessagesListState extends ConsumerState<MessagesList> {
     final myId = AuthService().currentUser?.id ?? '';
 
     return FutureBuilder<List<Map<String, dynamic>>>(
-        future: _conversationsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const LoadingSkeleton();
-          }
-          final conversations = snapshot.data ?? [];
-          if (conversations.isEmpty) {
-            return EmptyState(
-              icon: Icons.chat_bubble_outline,
-              title: l10n.t('noMessagesYet'),
-              subtitle: l10n.t('noMessagesYetDesc'),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: ListView.separated(
-              itemCount: conversations.length,
-              separatorBuilder: (context, index) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final conv = conversations[index];
-                final id = conv['id']?.toString() ?? '';
-                final other = _otherMember(conv, myId);
-                final displayName =
-                    (other['display_name'] as String?)?.trim() ?? '';
-                final username = (other['username'] as String?)?.trim() ?? '';
-                final avatarUrl =
-                    (avatarPublicUrl(other['avatar_path'] as String?))
-                            ?.trim() ??
-                        '';
-                final preview = _previews[id] ?? '';
-                return ListTile(
-                  leading: GradientRing(
-                    size: 48,
-                    thickness: 2,
-                    child: CircleAvatar(
-                      backgroundColor: theme.colorScheme.secondaryContainer,
-                      backgroundImage: avatarUrl.isNotEmpty
-                          ? CachedNetworkImageProvider(avatarUrl)
-                          : null,
-                      child: avatarUrl.isEmpty
-                          ? Text(
-                              displayName.isNotEmpty
-                                  ? displayName[0].toUpperCase()
-                                  : '?',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSecondaryContainer,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  title: Text(
-                    displayName.isNotEmpty ? displayName : username,
-                  ),
-                  subtitle: preview.isNotEmpty
-                      ? Text(
-                          preview,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  onTap: () {
-                    if (id.isNotEmpty) context.push('/conversation/$id');
-                  },
-                );
-              },
-            ),
+      future: _conversationsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingSkeleton();
+        }
+        final conversations = snapshot.data ?? [];
+        if (conversations.isEmpty) {
+          return EmptyState(
+            icon: Icons.chat_bubble_outline,
+            title: l10n.t('noMessagesYet'),
+            subtitle: l10n.t('noMessagesYetDesc'),
           );
-        },
-      );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: ListView.separated(
+            itemCount: conversations.length,
+            separatorBuilder: (context, index) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final conv = conversations[index];
+              final id = conv['id']?.toString() ?? '';
+              final other = _otherMember(conv, myId);
+              final displayName =
+                  (other['display_name'] as String?)?.trim() ?? '';
+              final username = (other['username'] as String?)?.trim() ?? '';
+              final avatarUrl =
+                  (avatarPublicUrl(other['avatar_path'] as String?))?.trim() ??
+                      '';
+              final preview = _previews[id] ?? '';
+              return ListTile(
+                leading: GradientRing(
+                  size: 48,
+                  thickness: 2,
+                  child: CircleAvatar(
+                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    backgroundImage: avatarUrl.isNotEmpty
+                        ? CachedNetworkImageProvider(avatarUrl)
+                        : null,
+                    child: avatarUrl.isEmpty
+                        ? Text(
+                            displayName.isNotEmpty
+                                ? displayName[0].toUpperCase()
+                                : '?',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+                title: Text(
+                  displayName.isNotEmpty ? displayName : username,
+                ),
+                subtitle: preview.isNotEmpty
+                    ? Text(
+                        preview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : null,
+                onTap: () {
+                  if (id.isNotEmpty) context.push('/conversation/$id');
+                },
+              );
+            },
+          ),
+        );
+      },
+    );
   }
 }
