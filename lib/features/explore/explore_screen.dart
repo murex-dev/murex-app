@@ -249,26 +249,33 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
-                onTap: followed || id.isEmpty ? null : () => _follow(id),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                  decoration: BoxDecoration(
-                    gradient: followed ? null : AppColors.brandGradient,
-                    color: followed ? Colors.white : null,
-                    borderRadius: BorderRadius.circular(20),
-                    border: followed
-                        ? Border.all(color: AppColors.lightTintBorder)
-                        : null,
-                  ),
-                  child: Text(
-                    followed ? 'متابَع' : 'متابعة',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: followed ? const Color(0xFF5B6478) : Colors.white,
+              // quiet by default: the badge leads, not the button
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: followed || id.isEmpty ? null : () => _follow(id),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: followed ? AppColors.lightChipTint : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: followed
+                            ? AppColors.lightTintBorder
+                            : const Color(0xFFDDE1EC),
+                      ),
+                    ),
+                    child: Text(
+                      followed ? 'متابَع' : 'متابعة',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: followed
+                            ? const Color(0xFF5B6478)
+                            : const Color(0xFF39404F),
+                      ),
                     ),
                   ),
                 ),
@@ -301,14 +308,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ],
             ),
-          ] else if (skills.isNotEmpty || learning.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              skills.isNotEmpty ? skills.join(' · ') : 'بيتعلم $learning',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF5B6478)),
-            ),
           ],
         ],
       ),
@@ -322,7 +321,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final isSearching = _query.isNotEmpty;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+      // clearance for the floating bar and the create button above it
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 184),
       children: [
         TextField(
           controller: _searchController,
