@@ -126,9 +126,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _specialty = text(profile['specialty']).isEmpty
           ? null
           : text(profile['specialty']);
-      _workKind = text(profile['work_kind']).isEmpty
+      _workKind = text(profile['business_kind']).isEmpty
           ? null
-          : text(profile['work_kind']);
+          : text(profile['business_kind']);
       _existingAvatarPath = text(profile['avatar_path']);
       _avatarUrl = avatarPublicUrl(_existingAvatarPath) ?? '';
 
@@ -213,7 +213,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'account_type': _accountType,
         // one branch only, the same rule the sign-up trigger applies
         'specialty': _accountType == 'skill' ? _specialty : null,
-        'work_kind': _accountType == 'business' ? _workKind : null,
+        'business_kind': _accountType == 'business' ? _workKind : null,
         'years_experience': _accountType == 'skill' ? years : null,
         'github_url': _github.text.trim().isEmpty ? null : _github.text.trim(),
         'portfolio_url':

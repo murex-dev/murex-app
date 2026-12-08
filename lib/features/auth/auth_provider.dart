@@ -35,7 +35,7 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     required String displayName,
     String? accountType,
     String? specialty,
-    String? workKind,
+    String? businessKind,
     String? country,
     String? city,
   }) async {
@@ -48,7 +48,7 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
         displayName: displayName,
         accountType: accountType,
         specialty: specialty,
-        workKind: workKind,
+        businessKind: businessKind,
         country: country,
         city: city,
       );

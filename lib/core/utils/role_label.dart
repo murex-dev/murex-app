@@ -9,9 +9,9 @@ import '../theme/app_theme.dart';
 String? roleLabel(AppLocalizations l10n, Map<String, dynamic> person) {
   final type = (person['account_type'] as String?)?.trim();
   final specialty = (person['specialty'] as String?)?.trim();
-  final workKind = (person['work_kind'] as String?)?.trim();
+  final businessKind = (person['business_kind'] as String?)?.trim();
   if (type == 'business') {
-    switch (workKind) {
+    switch (businessKind) {
       case 'company':
         return l10n.t('roleCompany');
       case 'project':

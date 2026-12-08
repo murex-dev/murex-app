@@ -108,6 +108,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           // let a capital letter become a surprise failure at submit
           username: _usernameController.text.trim().toLowerCase(),
           displayName: _displayNameController.text.trim(),
+          // the profile row is created by the database trigger before there is
+          // a session, so the branch picked here has to travel in the metadata
+          accountType: _accountType,
+          specialty: _accountType == 'skill' ? _specialty : null,
+          businessKind: _accountType == 'business' ? _workKind : null,
+          country: _country,
+          city: _city,
         );
     if (!mounted) return;
     final state = ref.read(authControllerProvider);
