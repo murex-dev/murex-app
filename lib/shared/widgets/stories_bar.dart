@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Horizontal stories strip (spec §10/§11). Shows only real stories from
 /// the backend — when [stories] is empty, only the "Your Story" tile shows.
@@ -77,7 +78,7 @@ class StoriesBar extends StatelessWidget {
           final username =
               (profileMap['username'] as String?)?.trim() ?? '';
           final avatarUrl =
-              (profileMap['avatar_url'] as String?)?.trim() ?? '';
+              (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ?? '';
           final storyId = story['id']?.toString() ?? '';
 
           return _StoryTile(

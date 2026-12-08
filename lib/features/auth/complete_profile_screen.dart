@@ -10,6 +10,7 @@ import '../../core/errors/auth_errors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/utils/storage_urls.dart';
 import 'auth_provider.dart';
 
 /// Complete-profile screen (spec §9): username, display name, optional bio
@@ -34,6 +35,7 @@ class _CompleteProfileScreenState
 
   XFile? _avatarFile;
   String? _existingAvatarUrl;
+  String? _existingAvatarPath;
   bool _prefilled = false;
   bool _saving = false;
 
@@ -58,7 +60,9 @@ class _CompleteProfileScreenState
         _displayNameController.text =
             (profile['display_name'] as String?) ?? '';
         _bioController.text = (profile['bio'] as String?) ?? '';
-        _existingAvatarUrl = profile['avatar_url'] as String?;
+        _existingAvatarPath =
+            (profile['avatar_path'] ?? profile['avatar_url']) as String?;
+        _existingAvatarUrl = avatarPublicUrl(_existingAvatarPath);
       });
     });
   }
@@ -91,13 +95,13 @@ class _CompleteProfileScreenState
     return null;
   }
 
-  /// Uploads the picked avatar to the `avatars` bucket. Returns the public
-  /// URL, or null when there is no new avatar — or when the upload fails
+  /// Uploads the picked avatar to the `avatars` bucket. Returns the storage
+  /// path (the schema stores paths, not URLs), or null when the upload fails
   /// (missing bucket/table, offline, ...). A failed upload never blocks
   /// saving the profile.
   Future<String?> _uploadAvatar(String uid) async {
     final file = _avatarFile;
-    if (file == null) return _existingAvatarUrl;
+    if (file == null) return _existingAvatarPath;
     try {
       final path = '$uid/avatar.jpg';
       await SupabaseService.client.storage
@@ -107,9 +111,7 @@ class _CompleteProfileScreenState
             File(file.path),
             fileOptions: const FileOptions(upsert: true),
           );
-      return SupabaseService.client.storage
-          .from(AppConstants.avatarsBucket)
-          .getPublicUrl(path);
+      return path;
     } catch (_) {
       return null;
     }
@@ -129,14 +131,14 @@ class _CompleteProfileScreenState
     }
     setState(() => _saving = true);
     try {
-      final avatarUrl = await _uploadAvatar(uid);
+      final avatarPath = await _uploadAvatar(uid);
       await service.upsertProfile(
         username: _usernameController.text.trim(),
         displayName: _displayNameController.text.trim(),
         bio: _bioController.text.trim().isEmpty
             ? null
             : _bioController.text.trim(),
-        avatarUrl: avatarUrl,
+        avatarPath: avatarPath,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

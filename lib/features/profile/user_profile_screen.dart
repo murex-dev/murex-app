@@ -10,6 +10,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -60,7 +61,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('author_id', widget.userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);
@@ -85,6 +86,38 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       if (mounted) setState(() => _isFollowing = row != null);
     } catch (_) {
       // Follow state unknown — leave the button in "Follow".
+    }
+  }
+
+  bool _messageBusy = false;
+
+  /// A direct chat is a conversation row, so it has to be created (or
+  /// reopened) before the chat screen can open. The server also decides
+  /// whether this user is allowed to message the other one.
+  Future<void> _openConversation() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    setState(() => _messageBusy = true);
+    try {
+      final id = await SupabaseService.client.rpc(
+        'create_direct_conversation',
+        params: {'p_other': widget.userId},
+      );
+      if (!mounted) return;
+      final conversationId = id?.toString() ?? '';
+      if (conversationId.isNotEmpty) {
+        context.push('/conversation/$conversationId');
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _messageBusy = false);
     }
   }
 
@@ -146,7 +179,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
-          final avatarUrl = (profile['avatar_url'] as String?)?.trim() ?? '';
+          final avatarUrl = (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ?? '';
 
           return FutureBuilder<List<Map<String, dynamic>>>(
             future: _postsFuture,
@@ -217,7 +250,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => context.push('/messages'),
+                          onPressed: _messageBusy ? null : _openConversation,
                           child: Text(l10n.message),
                         ),
                       ),

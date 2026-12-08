@@ -7,6 +7,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Story viewer (spec §11): image or text, author + date, records a
 /// view in `story_views`, and lets the owner delete their own story.
@@ -33,11 +34,15 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
     try {
       final row = await SupabaseService.client
           .from('stories')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .eq('id', widget.storyId)
           .maybeSingle();
       if (row == null) return null;
       final story = Map<String, dynamic>.from(row as Map);
+      // the stories bucket is private, so a stored path is not loadable:
+      // sign it before the image widget sees it
+      final signed = await storyImageUrl(story['image_path'] as String?);
+      if (signed != null) story['image_url'] = signed;
       _recordView(story);
       return story;
     } catch (_) {

@@ -8,6 +8,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// Explore (spec §17): search users + posts, plus suggested developers
 /// and trending posts by default. All results are real backend rows.
@@ -58,7 +59,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final rows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(10);
       return (rows as List)
@@ -100,7 +101,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     try {
       final postRows = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .ilike('body', '%$q%')
           .limit(10);
       posts = (postRows as List)
@@ -121,7 +122,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final theme = Theme.of(context);
     final displayName = (user['display_name'] as String?)?.trim() ?? '';
     final username = (user['username'] as String?)?.trim() ?? '';
-    final avatarUrl = (user['avatar_url'] as String?)?.trim() ?? '';
+    final avatarUrl = (avatarPublicUrl(user['avatar_path'] as String?))?.trim() ?? '';
     final id = user['id']?.toString() ?? '';
     return ListTile(
       leading: CircleAvatar(

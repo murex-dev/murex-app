@@ -82,6 +82,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
+  String _titleFor(AppLocalizations l10n, String kind) {
+    switch (kind) {
+      case 'new_follower':
+        return l10n.t('notifNewFollower');
+      case 'new_like':
+        return l10n.t('notifNewLike');
+      case 'new_comment':
+        return l10n.t('notifNewComment');
+      case 'new_reply':
+        return l10n.t('notifNewReply');
+      case 'circle_invitation':
+        return l10n.t('notifCircleInvitation');
+      case 'circle_activity':
+        return l10n.t('notifCircleActivity');
+      case 'new_message':
+        return l10n.t('notifNewMessage');
+      case 'story_interaction':
+        return l10n.t('notifStoryInteraction');
+      case 'achievement':
+        return l10n.t('notifAchievement');
+      case 'system':
+        return l10n.t('notifSystem');
+      default:
+        return l10n.notifications;
+    }
+  }
+
   String _formatDate(dynamic raw) {
     if (raw is! String) return '';
     final date = DateTime.tryParse(raw);
@@ -126,12 +153,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               itemBuilder: (context, index) {
                 final notification = notifications[index];
                 final isRead = notification['is_read'] == true;
-                final title =
-                    (notification['title'] as String?)?.trim() ?? '';
-                final body =
-                    (notification['body'] as String?)?.trim() ??
-                        (notification['message'] as String?)?.trim() ??
-                        '';
+                // the schema has no title/body columns: the wording comes
+                // from the notification kind, so the app owns it
+                final kind = (notification['kind'] as String?)?.trim() ?? '';
+                final title = _titleFor(l10n, kind);
                 final id = notification['id']?.toString() ?? '';
                 return ListTile(
                   leading: isRead
@@ -156,7 +181,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (body.isNotEmpty) Text(body),
                       Text(
                         _formatDate(notification['created_at']),
                         style: theme.textTheme.bodySmall?.copyWith(

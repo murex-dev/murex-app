@@ -90,7 +90,7 @@ class AuthService {
     required String username,
     required String displayName,
     String? bio,
-    String? avatarUrl,
+    String? avatarPath,
   }) async {
     final id = currentUser!.id;
     await _client.from('profiles').upsert({
@@ -98,7 +98,7 @@ class AuthService {
       'username': username.trim(),
       'display_name': displayName.trim(),
       'bio': bio?.trim(),
-      'avatar_url': avatarUrl,
+      'avatar_path': avatarPath,
       'updated_at': DateTime.now().toIso8601String(),
     });
   }

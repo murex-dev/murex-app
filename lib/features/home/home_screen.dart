@@ -41,7 +41,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<List<Map<String, dynamic>>> _loadPosts() async {
     final rows = await SupabaseService.client
         .from('posts')
-        .select('*, profiles(display_name, username, avatar_url)')
+        .select('*, profiles(display_name, username, avatar_path)')
         .order('created_at', ascending: false)
         .limit(AppConstants.feedPageSize);
     return (rows as List)
@@ -53,7 +53,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final rows = await SupabaseService.client
           .from('stories')
-          .select('*, profiles(display_name, username, avatar_url)')
+          .select('*, profiles(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(20);
       if (!mounted) return;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/utils/storage_urls.dart';
 
 /// A single feed post (spec §10). Parses defensively — any missing field
 /// falls back to an empty string / no image instead of crashing.
@@ -41,13 +42,16 @@ class PostCard extends StatelessWidget {
 
   String get _username => (_author['username'] as String?)?.trim() ?? '';
 
-  String get _avatarUrl => (_author['avatar_url'] as String?)?.trim() ?? '';
+  String get _avatarUrl => (avatarPublicUrl(_author['avatar_path'] as String?))?.trim() ?? '';
 
   String get _body => (post['body'] as String?) ?? '';
 
   String? get _imageUrl {
-    final url = (post['image_url'] as String?)?.trim();
-    return (url == null || url.isEmpty) ? null : url;
+    // the schema stores a bucket-relative path (image_path); older rows may
+    // still carry a full URL, so accept both and resolve to something usable
+    final url = postImagePublicUrl(
+        (post['image_path'] ?? post['image_url']) as String?);
+    return (url == null || url.trim().isEmpty) ? null : url.trim();
   }
 
   String _formatDate() {

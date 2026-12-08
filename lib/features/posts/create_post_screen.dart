@@ -51,7 +51,7 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     final userId = AuthService().currentUser?.id;
     if (userId == null) return;
     setState(() => _publishing = true);
-    String? imageUrl;
+    String? imagePath;
     if (_image != null) {
       try {
         final path =
@@ -59,21 +59,19 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
         await SupabaseService.client.storage
             .from(AppConstants.postsBucket)
             .upload(path, File(_image!.path));
-        imageUrl = SupabaseService.client.storage
-            .from(AppConstants.postsBucket)
-            .getPublicUrl(path);
+        // store the path, not a URL: the schema keeps bucket-relative paths
+        imagePath = path;
       } catch (_) {
         // Continue without the image rather than blocking the post.
-        imageUrl = null;
+        imagePath = null;
       }
     }
     try {
       await SupabaseService.client.from('posts').insert({
         'author_id': userId,
         'body': _bodyController.text.trim(),
-        'image_url': imageUrl,
-        'post_type': imageUrl != null ? 'image' : 'text',
-        'status': 'published',
+        'image_path': imagePath,
+        'kind': imagePath != null ? 'image' : 'text',
       });
       if (mounted) context.go('/home');
     } catch (_) {

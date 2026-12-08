@@ -48,7 +48,7 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
     final userId = AuthService().currentUser?.id;
     if (userId == null) return;
     setState(() => _publishing = true);
-    String? imageUrl;
+    String? imagePath;
     if (_image != null) {
       try {
         final path =
@@ -56,21 +56,19 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
         await SupabaseService.client.storage
             .from(AppConstants.storiesBucket)
             .upload(path, File(_image!.path));
-        imageUrl = SupabaseService.client.storage
-            .from(AppConstants.storiesBucket)
-            .getPublicUrl(path);
+        // private bucket: keep the path, sign it when it is displayed
+        imagePath = path;
       } catch (_) {
-        imageUrl = null;
+        imagePath = null;
       }
     }
     try {
       await SupabaseService.client.from('stories').insert({
         'author_id': userId,
-        'text': _textController.text.trim(),
-        'image_url': imageUrl,
-        'project_url': _linkController.text.trim().isEmpty
+        'body': _textController.text.trim().isEmpty
             ? null
-            : _linkController.text.trim(),
+            : _textController.text.trim(),
+        'image_path': imagePath,
         'expires_at':
             DateTime.now().add(const Duration(hours: 24)).toIso8601String(),
       });
