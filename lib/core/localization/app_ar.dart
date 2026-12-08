@@ -268,4 +268,12 @@ const Map<String, String> arStrings = {
   'attachImage': 'إرفاق صورة',
   'imageSendFailed': 'الصورة مبعتتش. اتأكد إن مرفوعات الشات متظبطة.',
   'logToday': 'سجّل اليوم',
+  'privacyPublic': 'عام',
+  'privacyFollowers': 'المتابعون',
+  'pickFromGallery': 'من الاستوديو',
+  'pickFromCamera': 'كاميرا',
+  'saveDraft': 'حفظ كمسودة',
+  'draftSaved': 'اتحفظت كمسودة',
+  'draftFound': 'عندك مسودة محفوظة',
+  'draftRestore': 'استكملها',
 };

@@ -272,4 +272,13 @@ const Map<String, String> enStrings = {
   'attachImage': 'Attach image',
   'imageSendFailed': 'The image did not send. Check that chat uploads are set up.',
   'logToday': 'Log today',
+  'privacyPublic': 'Public',
+  'privacyFollowers': 'Followers',
+  'pickFromGallery': 'From gallery',
+  'pickFromCamera': 'Camera',
+  'saveDraft': 'Save draft',
+  'draftSaved': 'Draft saved',
+  'draftFound': 'You have a saved draft',
+  'draftResume': 'Resume it',
+  'draftRestore': 'Resume it',
 };

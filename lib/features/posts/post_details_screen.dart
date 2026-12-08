@@ -31,6 +31,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   Future<Map<String, dynamic>?>? _postFuture;
   Future<List<Map<String, dynamic>>>? _commentsFuture;
   bool _sending = false;
+  String? _replyToId;
+  String _replyToName = '';
 
   @override
   void initState() {
@@ -100,10 +102,15 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
         'post_id': widget.postId,
         'author_id': userId,
         'body': body,
+        if (_replyToId != null) 'parent_comment_id': _replyToId,
       });
       _commentController.clear();
       if (mounted) {
-        setState(() => _commentsFuture = _loadComments());
+        setState(() {
+          _replyToId = null;
+          _replyToName = '';
+          _commentsFuture = _loadComments();
+        });
       }
     } catch (_) {
       if (mounted) {
@@ -266,65 +273,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                             title: l10n.t('noCommentsYet'),
                           )
                         else
-                          ...comments.map((comment) {
-                            final profile = comment['profiles'];
-                            final profileMap = profile is Map
-                                ? Map<String, dynamic>.from(profile)
-                                : <String, dynamic>{};
-                            final name = (profileMap['display_name'] as String?)
-                                    ?.trim() ??
-                                (profileMap['username'] as String?)?.trim() ??
-                                '';
-                            final avatarUrl = (avatarPublicUrl(
-                                        profileMap['avatar_path'] as String?))
-                                    ?.trim() ??
-                                '';
-                            return ListTile(
-                              leading: GradientRing(
-                                size: 48,
-                                thickness: 2,
-                                child: CircleAvatar(
-                                  backgroundColor:
-                                      theme.colorScheme.secondaryContainer,
-                                  backgroundImage: avatarUrl.isNotEmpty
-                                      ? CachedNetworkImageProvider(avatarUrl)
-                                      : null,
-                                  child: avatarUrl.isEmpty
-                                      ? Text(
-                                          name.isNotEmpty
-                                              ? name[0].toUpperCase()
-                                              : '?',
-                                          style: TextStyle(
-                                            color: theme.colorScheme
-                                                .onSecondaryContainer,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              title: Text(
-                                name,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (comment['body'] as String?) ?? '',
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatDate(comment['created_at']),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
+                          ..._buildCommentList(comments, theme, l10n),
                       ],
                     );
                   },
@@ -339,29 +288,62 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                       top: BorderSide(color: theme.dividerColor),
                     ),
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _commentController,
-                          decoration: InputDecoration(
-                            hintText: l10n.t('writeComment'),
+                      if (_replyToId != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.reply, size: 16),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  l10n.t('replyingTo').replaceAll(
+                                      '%s',
+                                      _replyToName.isEmpty
+                                          ? l10n.comment
+                                          : _replyToName),
+                                  style: const TextStyle(fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => setState(() {
+                                  _replyToId = null;
+                                  _replyToName = '';
+                                }),
+                                child: const Icon(Icons.close, size: 16),
+                              ),
+                            ],
                           ),
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _sendComment(),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: _sending
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.send),
-                        onPressed: _sending ? null : _sendComment,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _commentController,
+                              decoration: InputDecoration(
+                                hintText: l10n.t('writeComment'),
+                              ),
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _sendComment(),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: _sending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.send),
+                            onPressed: _sending ? null : _sendComment,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -370,6 +352,144 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  String _nameOf(Map<String, dynamic> comment) {
+    final profile = comment['profiles'];
+    final map = profile is Map
+        ? Map<String, dynamic>.from(profile)
+        : <String, dynamic>{};
+    return (map['display_name'] as String?)?.trim() ??
+        (map['username'] as String?)?.trim() ??
+        '';
+  }
+
+  /// Threads the flat rows by `parent_comment_id`: roots first, then the
+  /// replies under each root. A reply whose parent is not in this post's
+  /// list is shown as a root so nothing is lost.
+  List<Widget> _buildCommentList(
+    List<Map<String, dynamic>> comments,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
+    final ids = comments.map((c) => c['id'].toString()).toSet();
+    final roots = <Map<String, dynamic>>[];
+    final replies = <String, List<Map<String, dynamic>>>{};
+    for (final comment in comments) {
+      final parent = comment['parent_comment_id']?.toString() ?? '';
+      if (parent.isEmpty || !ids.contains(parent)) {
+        roots.add(comment);
+      } else {
+        replies.putIfAbsent(parent, () => []).add(comment);
+      }
+    }
+    final out = <Widget>[];
+    for (final root in roots) {
+      out.add(_commentTile(root, theme, l10n, isReply: false));
+      for (final reply in replies[root['id'].toString()] ?? const []) {
+        out.add(_commentTile(reply, theme, l10n,
+            isReply: true, replyToName: _nameOf(root)));
+      }
+    }
+    return out;
+  }
+
+  Widget _commentTile(
+    Map<String, dynamic> comment,
+    ThemeData theme,
+    AppLocalizations l10n, {
+    required bool isReply,
+    String? replyToName,
+  }) {
+    final profile = comment['profiles'];
+    final profileMap = profile is Map
+        ? Map<String, dynamic>.from(profile)
+        : <String, dynamic>{};
+    final name = _nameOf(comment);
+    final avatarUrl =
+        (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ?? '';
+    final size = isReply ? 34.0 : 44.0;
+    return ListTile(
+      contentPadding: EdgeInsetsDirectional.only(
+        start: isReply ? 52 : 12,
+        end: 8,
+      ),
+      leading: GradientRing(
+        size: size,
+        thickness: 2,
+        child: CircleAvatar(
+          radius: size / 2 - 3,
+          backgroundColor: theme.colorScheme.secondaryContainer,
+          backgroundImage: avatarUrl.isNotEmpty
+              ? CachedNetworkImageProvider(avatarUrl)
+              : null,
+          child: avatarUrl.isEmpty
+              ? Text(
+                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    fontSize: isReply ? 12 : 14,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                )
+              : null,
+        ),
+      ),
+      title: Text(
+        name,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontSize: isReply ? 12 : null,
+        ),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isReply && (replyToName ?? '').isNotEmpty)
+            Text(
+              l10n.t('replyingTo').replaceAll('%s', replyToName!),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          Text((comment['body'] as String?) ?? ''),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Text(
+                _formatDate(comment['created_at']),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 12),
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    _replyToId = comment['id']?.toString();
+                    _replyToName = name;
+                  });
+                  _commentFocus.requestFocus();
+                },
+                child: Row(
+                  children: [
+                    const Icon(Icons.reply, size: 13),
+                    const SizedBox(width: 3),
+                    Text(
+                      l10n.t('reply'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
