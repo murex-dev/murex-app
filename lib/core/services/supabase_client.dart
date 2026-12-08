@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'secure_local_storage.dart';
 import 'supabase_config.dart';
 
 /// Owns Supabase initialisation and exposes the client.
@@ -19,6 +20,10 @@ class SupabaseService {
       await Supabase.initialize(
         url: SupabaseConfig.url,
         anonKey: SupabaseConfig.anonKey,
+        // the session token is a credential: keep it in secure storage
+        authOptions: const FlutterAuthClientOptions(
+          localStorage: SecureLocalStorage(),
+        ),
       );
       _initialized = true;
     } catch (_) {

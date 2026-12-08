@@ -58,7 +58,11 @@ class AuthService {
   /// in the Supabase project; otherwise it throws and the UI shows a
   /// clear message. The app never depends on Google sign-in (spec §9).
   Future<void> signInWithGoogle() async {
-    await _client.auth.signInWithOAuth(OAuthProvider.google);
+    // the sign-in page must open in the real browser, not an in-app webview
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
   }
 
   /// The signed-in user's `profiles` row, or null when the backend table
