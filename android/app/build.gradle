@@ -25,7 +25,8 @@ if (flutterVersionName == null) {
 android {
     // com.murex.app — the MuRex package (spec §1).
     namespace = "com.murex.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_plugin_android_lifecycle needs 35; the Flutter default is still 34.
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
