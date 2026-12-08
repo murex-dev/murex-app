@@ -180,6 +180,8 @@ const Map<String, String> enStrings = {
   // Empty states (honest — never fake data)
   'noPostsYet': 'No posts yet',
   'noPostsYetDesc': 'Be the first to share something with the community.',
+  'feedErrorTitle': 'Could not load posts',
+  'feedErrorDesc': 'Something went wrong loading the feed. Tap retry.',
   'noStoriesYet': 'No stories yet',
   'noStoriesYetDesc': 'Stories from people you follow will appear here.',
   'noNotificationsYet': 'No notifications yet',

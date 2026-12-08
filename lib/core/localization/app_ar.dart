@@ -178,6 +178,8 @@ const Map<String, String> arStrings = {
   // Empty states (honest — never fake data)
   'noPostsYet': 'لا توجد منشورات بعد',
   'noPostsYetDesc': 'كن أول من يشارك شيئًا مع المجتمع.',
+  'feedErrorTitle': 'تعذّر تحميل المنشورات',
+  'feedErrorDesc': 'في مشكلة في تحميل آخر المنشورات. اضغط إعادة المحاولة.',
   'noStoriesYet': 'لا توجد قصص بعد',
   'noStoriesYetDesc': 'ستظهر هنا قصص من تتابعهم.',
   'noNotificationsYet': 'لا توجد إشعارات بعد',

@@ -50,7 +50,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final row = await SupabaseService.client
           .from('posts')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
           .eq('id', widget.postId)
           .maybeSingle();
       if (row == null) return null;
@@ -64,7 +64,7 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
     try {
       final rows = await SupabaseService.client
           .from('comments')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!comments_author_id_fkey(display_name, username, avatar_path)')
           .eq('post_id', widget.postId)
           .order('created_at', ascending: true);
       return (rows as List)

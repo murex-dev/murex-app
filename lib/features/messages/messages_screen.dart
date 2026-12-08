@@ -42,7 +42,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       final rows = await SupabaseService.client
           .from('conversations')
           .select(
-            '*, conversation_members(user_id, profiles(display_name, username, avatar_path))',
+            '*, conversation_members(user_id, profiles!conversation_members_user_id_fkey(display_name, username, avatar_path))',
           )
           .order('created_at', ascending: false);
       final conversations = (rows as List)

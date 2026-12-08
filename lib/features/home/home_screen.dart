@@ -6,6 +6,7 @@ import '../../core/routing/app_router.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
+import '../../core/state/feed_refresh.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
@@ -31,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _reload();
     _loadStories();
+    feedRefresh.addListener(_reload);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showConfirmation());
   }
 
@@ -47,6 +49,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  @override
+  void dispose() {
+    feedRefresh.removeListener(_reload);
+    super.dispose();
+  }
+
   void _reload() {
     setState(() {
       _postsFuture = _loadPosts();
@@ -56,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<List<Map<String, dynamic>>> _loadPosts() async {
     final rows = await SupabaseService.client
         .from('posts')
-        .select('*, profiles(display_name, username, avatar_path)')
+        .select('*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
         .order('created_at', ascending: false)
         .limit(AppConstants.feedPageSize);
     return (rows as List)
@@ -68,7 +76,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final rows = await SupabaseService.client
           .from('stories')
-          .select('*, profiles(display_name, username, avatar_path)')
+          .select('*, profiles!stories_author_id_fkey(display_name, username, avatar_path)')
           .order('created_at', ascending: false)
           .limit(20);
       if (!mounted) return;
@@ -144,9 +152,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         }
         if (snapshot.hasError) {
           return EmptyState(
-            icon: Icons.article_outlined,
-            title: l10n.noPostsYet,
-            subtitle: l10n.noPostsYetDesc,
+            icon: Icons.cloud_off_outlined,
+            title: l10n.feedErrorTitle,
+            subtitle: l10n.feedErrorDesc,
             actionLabel: l10n.retry,
             onAction: _reload,
           );
