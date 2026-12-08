@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,54 +13,142 @@ import 'shared/providers/theme_mode_provider.dart';
 import 'core/localization/app_localizations.dart';
 import 'shared/providers/locale_provider.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+/// Steps reached during startup. Every step is printed to logcat under the
+/// `flutter` tag, so a launch that stops halfway can be diagnosed from the
+/// device (`adb logcat -s flutter`) without attaching a debugger.
+final List<String> startupTrace = <String>[];
 
-  // Startup must never take the app down silently: if a plugin or the
-  // Supabase client throws before the first frame, the app still opens and
-  // shows what went wrong instead of closing instantly. The message also
-  // goes to logcat under the `flutter` tag.
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    debugPrint('MuRex error: ${details.exceptionAsString()}');
-  };
+void _trace(String step) {
+  startupTrace.add(step);
+  debugPrint('MuRex startup: $step');
+}
 
-  String? startupError;
-  try {
-    // No-op when built without --dart-define values; the router then
-    // shows the setup screen instead of crashing.
-    await SupabaseService.initialize();
-  } catch (error, stack) {
-    startupError = error.toString();
-    debugPrint('MuRex startup: Supabase initialisation failed: $error\n$stack');
+void main() {
+  // Everything below runs inside a guarded zone: an error thrown asynchronously
+  // must never leave the app sitting on a blank screen with no explanation.
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      _trace('main() entered');
+
+      // A widget that throws while building normally renders as an empty grey
+      // box in release builds, which on a phone looks exactly like a frozen
+      // white screen. Replace it with something readable.
+      ErrorWidget.builder = (FlutterErrorDetails details) =>
+          _BuildErrorScreen(details: details);
+
+      FlutterError.onError = (details) {
+        FlutterError.presentError(details);
+        debugPrint('MuRex error: ${details.exceptionAsString()}');
+      };
+
+      String? startupError;
+
+      try {
+        await SupabaseService.initialize().timeout(const Duration(seconds: 10));
+        _trace(SupabaseService.isInitialized
+            ? 'supabase: ready'
+            : 'supabase: not configured');
+      } catch (error, stack) {
+        startupError = error.toString();
+        _trace('supabase: failed ($error)');
+        debugPrint(
+            'MuRex startup: Supabase initialisation failed: $error\n$stack');
+      }
+
+      // Each of these reads can throw or hang on a device with a broken
+      // keystore (encrypted shared preferences on some ColorOS builds never
+      // answer). None of them may stop the first frame: each one has a
+      // timeout and a safe default.
+      var onboardingDone = false;
+      try {
+        onboardingDone = await SecureStorage.readBool(
+          StorageKeys.onboardingDone,
+        ).timeout(const Duration(seconds: 5));
+        _trace('storage: onboarding flag read');
+      } catch (error) {
+        _trace('storage: onboarding flag unavailable ($error)');
+      }
+
+      var themeMode = ThemeMode.system;
+      try {
+        final themeRaw = await SecureStorage.read(StorageKeys.themeMode)
+            .timeout(const Duration(seconds: 5));
+        themeMode = ThemeMode.values.firstWhere(
+          (mode) => mode.name == themeRaw,
+          orElse: () => ThemeMode.system,
+        );
+        _trace('storage: theme read');
+      } catch (error) {
+        _trace('storage: theme unavailable ($error)');
+      }
+
+      var initialLocale = const Locale('en');
+      try {
+        final localeRaw = await SecureStorage.read(StorageKeys.locale)
+            .timeout(const Duration(seconds: 5));
+        initialLocale = Locale(localeRaw == 'ar' ? 'ar' : 'en');
+        _trace('storage: locale read');
+      } catch (error) {
+        _trace('storage: locale unavailable ($error)');
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _trace('first frame drawn');
+      });
+
+      _trace('runApp');
+      runApp(
+        ProviderScope(
+          overrides: [
+            routerNotifierProvider.overrideWith(
+              (ref) => RouterNotifier(onboardingDone: onboardingDone),
+            ),
+            themeModeProvider.overrideWith(
+              (ref) => ThemeModeNotifier(initial: themeMode),
+            ),
+            localeProvider.overrideWith(
+              (ref) => LocaleNotifier(initial: initialLocale),
+            ),
+          ],
+          child: MuRexApp(startupError: startupError),
+        ),
+      );
+    },
+    (error, stack) {
+      debugPrint('MuRex uncaught async error: $error\n$stack');
+    },
+  );
+}
+
+/// Shown in place of any widget that throws while building, in every build
+/// mode, so the phone displays the reason instead of a blank screen.
+class _BuildErrorScreen extends StatelessWidget {
+  const _BuildErrorScreen({required this.details});
+
+  final FlutterErrorDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        color: const Color(0xFF7F1D1D),
+        padding: const EdgeInsets.all(16),
+        alignment: Alignment.centerLeft,
+        child: SingleChildScrollView(
+          child: DefaultTextStyle(
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              height: 1.4,
+            ),
+            child: Text('MuRex build error\n\n${details.exceptionAsString()}'),
+          ),
+        ),
+      ),
+    );
   }
-
-  final onboardingDone =
-      await SecureStorage.readBool(StorageKeys.onboardingDone);
-  final themeRaw = await SecureStorage.read(StorageKeys.themeMode);
-  final themeMode = ThemeMode.values.firstWhere(
-    (mode) => mode.name == themeRaw,
-    orElse: () => ThemeMode.system,
-  );
-  final localeRaw = await SecureStorage.read(StorageKeys.locale);
-  final initialLocale = Locale(localeRaw == 'ar' ? 'ar' : 'en');
-
-  runApp(
-    ProviderScope(
-      overrides: [
-        routerNotifierProvider.overrideWith(
-          (ref) => RouterNotifier(onboardingDone: onboardingDone),
-        ),
-        themeModeProvider.overrideWith(
-          (ref) => ThemeModeNotifier(initial: themeMode),
-        ),
-        localeProvider.overrideWith(
-          (ref) => LocaleNotifier(initial: initialLocale),
-        ),
-      ],
-      child: MuRexApp(startupError: startupError),
-    ),
-  );
 }
 
 class MuRexApp extends ConsumerWidget {
