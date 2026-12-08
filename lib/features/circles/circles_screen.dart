@@ -6,6 +6,7 @@ import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Developer circles (spec §13): small groups, max 10 members in v1.
 /// Lists real circles, creates new ones, and joins via a bottom sheet.
@@ -101,8 +102,7 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                       : () async {
                           final name = nameController.text.trim();
                           if (name.isEmpty) return;
-                          final userId =
-                              AuthService().currentUser?.id;
+                          final userId = AuthService().currentUser?.id;
                           if (userId == null) return;
                           setDialogState(() => creating = true);
                           try {
@@ -117,15 +117,12 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                             if (dialogContext.mounted) {
                               Navigator.of(dialogContext).pop(true);
                             }
-                          } catch (_) {
+                          } catch (e) {
                             setDialogState(() => creating = false);
                             if (dialogContext.mounted) {
                               ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    AppLocalizations.of(dialogContext)
-                                        .t('backendNotReady'),
-                                  ),
+                                  content: Text(failureText(dialogContext, e)),
                                 ),
                               );
                             }
@@ -173,13 +170,9 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                 const SizedBox(height: 8),
                 Text(
                   '$count ${l10n.t('members')}',
-                  style: Theme.of(sheetContext)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                        color: Theme.of(sheetContext)
-                            .colorScheme
-                            .onSurfaceVariant,
+                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                        color:
+                            Theme.of(sheetContext).colorScheme.onSurfaceVariant,
                       ),
                 ),
                 const SizedBox(height: 20),
@@ -206,14 +199,14 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                             ),
                           );
                         }
-                      } catch (_) {
+                      } catch (e) {
                         if (sheetContext.mounted) {
                           Navigator.of(sheetContext).pop();
                         }
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(l10n.t('backendNotReady')),
+                              content: Text(failureText(context, e)),
                             ),
                           );
                         }
@@ -282,9 +275,7 @@ class _CirclesScreenState extends ConsumerState<CirclesScreen> {
                         Theme.of(context).colorScheme.secondaryContainer,
                     child: Icon(
                       Icons.group_outlined,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSecondaryContainer,
+                      color: Theme.of(context).colorScheme.onSecondaryContainer,
                     ),
                   ),
                   title: Text(name),

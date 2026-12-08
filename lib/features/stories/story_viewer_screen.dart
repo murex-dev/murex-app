@@ -8,6 +8,7 @@ import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Story viewer (spec §11): image or text, author + date, records a
 /// view in `story_views`, and lets the owner delete their own story.
@@ -73,11 +74,11 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
           .delete()
           .eq('id', widget.storyId);
       if (mounted) context.pop();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }

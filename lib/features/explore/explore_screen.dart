@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/role_label.dart';
 import '../../core/utils/storage_urls.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Explore (spec §17): search users + posts, plus suggested developers
 /// and trending posts by default. All results are real backend rows.
@@ -154,12 +155,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       await SupabaseService.client
           .from('follows')
           .insert({'follower_id': me, 'following_id': id});
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _followedHere.remove(id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+        SnackBar(content: Text(failureText(context, e))),
       );
     }
   }

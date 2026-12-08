@@ -14,6 +14,7 @@ import '../../shared/widgets/role_badge.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/gradient_button.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -169,11 +170,11 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       if (conversationId.isNotEmpty) {
         context.push('/conversation/$conversationId');
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }
@@ -261,11 +262,11 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       }
       if (mounted) setState(() => _isFollowing = !wasFollowing);
       await _loadCounts();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }

@@ -13,6 +13,7 @@ import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/shimmer.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Post details: the post on top, its real comments below, and a
 /// comment input that inserts into the `comments` table.
@@ -114,11 +115,11 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
           _commentsFuture = _loadComments();
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }
@@ -146,12 +147,11 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
           'user_id': userId,
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _liked = liked);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+        SnackBar(content: Text(failureText(context, e))),
       );
     }
   }
@@ -181,8 +181,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
             ),
             if (!isOwn)
               ListTile(
-                leading: const Icon(Icons.block_rounded,
-                    color: Color(0xFFDC2626)),
+                leading:
+                    const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
                 title: Text(
                   Localizations.localeOf(context).languageCode == 'ar'
                       ? 'احظر صاحب البوست'
@@ -199,10 +199,10 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                         .from('blocks')
                         .insert({'blocker_id': me, 'blocked_id': author});
                     if (mounted) context.pop();
-                  } catch (_) {
+                  } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.t('backendNotReady'))));
+                          SnackBar(content: Text(failureText(context, e))));
                     }
                   }
                 },
@@ -220,10 +220,10 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                       'deleted_at': DateTime.now().toUtc().toIso8601String()
                     }).eq('id', postId);
                     if (mounted) context.pop();
-                  } catch (_) {
+                  } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.t('backendNotReady'))));
+                          SnackBar(content: Text(failureText(context, e))));
                     }
                   }
                 },
@@ -287,100 +287,101 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                     return Container(
                       color: const Color(0xFFFBFCFE),
                       child: ListView(
-                      children: [
-                        PostCard(
-                          post: post,
-                          isLiked: _liked,
-                          likeCount:
-                              ((post['like_count'] as num?)?.toInt() ?? 0) +
-                                  (_liked ? 1 : 0),
-                          commentCount:
-                              (post['comment_count'] as num?)?.toInt() ?? 0,
-                          onLike: () => _toggleLike(post),
-                          onComment: () => _commentFocus.requestFocus(),
-                          onAuthorTap: (post['author_id']?.toString() ?? '')
-                                  .isEmpty
-                              ? null
-                              : () =>
-                                  context.push('/user/${post['author_id']}'),
-                          onMore: () => _openActions(post),
-                        ),
-                        const Divider(height: 1),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                          child: Row(
-                            children: [
-                              Text(
-                                l10n.t('commentsTitle'),
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF1B2130),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 9, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.brandBlue,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '${comments.length}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
+                        children: [
+                          PostCard(
+                            post: post,
+                            isLiked: _liked,
+                            likeCount:
+                                ((post['like_count'] as num?)?.toInt() ?? 0) +
+                                    (_liked ? 1 : 0),
+                            commentCount:
+                                (post['comment_count'] as num?)?.toInt() ?? 0,
+                            onLike: () => _toggleLike(post),
+                            onComment: () => _commentFocus.requestFocus(),
+                            onAuthorTap: (post['author_id']?.toString() ?? '')
+                                    .isEmpty
+                                ? null
+                                : () =>
+                                    context.push('/user/${post['author_id']}'),
+                            onMore: () => _openActions(post),
                           ),
-                        ),
-                        if (commentsSnapshot.connectionState ==
-                            ConnectionState.waiting)
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        else if (comments.isEmpty)
-                          EmptyState(
-                            icon: Icons.chat_bubble_outline,
-                            title: l10n.t('noCommentsYet'),
-                          )
-                        else ...[
-                          ..._buildThread(comments, l10n),
+                          const Divider(height: 1),
                           Padding(
-                            padding: const EdgeInsets.only(top: 16, bottom: 26),
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Container(
-                                  width: 22,
-                                  height: 2,
-                                  color: const Color(0xFFD7DCEA),
-                                ),
-                                const SizedBox(width: 8),
                                 Text(
-                                  l10n.t('endOfComments'),
+                                  l10n.t('commentsTitle'),
                                   style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF6E7891),
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1B2130),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  width: 22,
-                                  height: 2,
-                                  color: const Color(0xFFD7DCEA),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.brandBlue,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${comments.length}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
+                          if (commentsSnapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (comments.isEmpty)
+                            EmptyState(
+                              icon: Icons.chat_bubble_outline,
+                              title: l10n.t('noCommentsYet'),
+                            )
+                          else ...[
+                            ..._buildThread(comments, l10n),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 16, bottom: 26),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 2,
+                                    color: const Color(0xFFD7DCEA),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n.t('endOfComments'),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF6E7891),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 22,
+                                    height: 2,
+                                    color: const Color(0xFFD7DCEA),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
                       ),
                     );
                   },
@@ -615,8 +616,8 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
       if (rootReplies.isNotEmpty) {
         out.add(
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-                start: 62, end: 16, top: 2),
+            padding:
+                const EdgeInsetsDirectional.only(start: 62, end: 16, top: 2),
             child: Container(
               padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 10, 6),
               decoration: const BoxDecoration(

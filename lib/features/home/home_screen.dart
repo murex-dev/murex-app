@@ -19,6 +19,7 @@ import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../shared/widgets/shimmer.dart';
 import '../../shared/widgets/stories_bar.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Home is the network, not a feed. From the top: the streak you are keeping
 /// alive, the developers and designers around you, the pulse of the network,
@@ -241,7 +242,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'following_id': authorId,
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         if (following) {
@@ -250,7 +251,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           _followingIds.remove(authorId);
         }
       });
-      _toast(AppLocalizations.of(context).t('backendNotReady'));
+      _toast(failureText(context, e));
     }
   }
 
@@ -279,7 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'user_id': userId,
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         if (liked) {
@@ -288,7 +289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           _likedIds.remove(postId);
         }
       });
-      _toast(AppLocalizations.of(context).t('backendNotReady'));
+      _toast(failureText(context, e));
     }
   }
 
@@ -307,8 +308,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       _reload();
       _toast(AppLocalizations.of(context).t('postDeleted'));
-    } catch (_) {
-      _toast(AppLocalizations.of(context).t('backendNotReady'));
+    } catch (e) {
+      _toast(failureText(context, e));
     }
   }
 
@@ -519,7 +520,8 @@ class _SearchEntry extends StatelessWidget {
                   l10n.t('searchHint'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF8A93A8)),
+                  style:
+                      const TextStyle(fontSize: 12.5, color: Color(0xFF8A93A8)),
                 ),
               ),
             ],
@@ -582,8 +584,7 @@ class _HomeStrip extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   gradient: AppColors.brandGradient,
                   borderRadius: BorderRadius.circular(10),
@@ -745,8 +746,8 @@ class _CheckInSheet extends StatelessWidget {
                   Expanded(
                     child: _StreakDayCell(
                       date: now.subtract(Duration(days: i)),
-                      active:
-                          days.contains(_dayKey(now.subtract(Duration(days: i)))),
+                      active: days
+                          .contains(_dayKey(now.subtract(Duration(days: i)))),
                       isToday: i == 0,
                       onTap: () => _showDayDialog(
                         context,
@@ -935,7 +936,8 @@ class _PeopleRow extends StatelessWidget {
                   .take(2)
                   .join(' · ')
               : '';
-          final learning = (person['current_learning'] as String?)?.trim() ?? '';
+          final learning =
+              (person['current_learning'] as String?)?.trim() ?? '';
           final years = person['years_experience'];
           final avatar = avatarPublicUrl(person['avatar_path'] as String?);
           final isFollowing = following.contains(id);
@@ -1070,8 +1072,7 @@ class _PeopleRow extends StatelessWidget {
                                 color: Colors.transparent,
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(9),
-                                  onTap:
-                                      id.isEmpty ? null : () => onFollow(id),
+                                  onTap: id.isEmpty ? null : () => onFollow(id),
                                   child: Ink(
                                     decoration: BoxDecoration(
                                       color: AppColors.brandViolet
@@ -1128,40 +1129,40 @@ class _StreakDayCell extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-      padding: const EdgeInsets.only(left: 3),
-      child: Column(
-        children: [
-          Text(
-            _weekdayShort[date.weekday % 7],
-            style: const TextStyle(
-              fontSize: 9,
-              color: Color(0xFF8A93A8),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Container(
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: active ? AppColors.brandGradient : null,
-              color: active ? null : const Color(0xFFEFF2FC),
-              borderRadius: BorderRadius.circular(9),
-              border: isToday && !active
-                  ? Border.all(color: AppColors.brandViolet, width: 1.2)
-                  : null,
-            ),
-            child: Text(
-              '${date.day}',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: active ? Colors.white : const Color(0xFF5B6478),
+        padding: const EdgeInsets.only(left: 3),
+        child: Column(
+          children: [
+            Text(
+              _weekdayShort[date.weekday % 7],
+              style: const TextStyle(
+                fontSize: 9,
+                color: Color(0xFF8A93A8),
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 3),
+            Container(
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: active ? AppColors.brandGradient : null,
+                color: active ? null : const Color(0xFFEFF2FC),
+                borderRadius: BorderRadius.circular(9),
+                border: isToday && !active
+                    ? Border.all(color: AppColors.brandViolet, width: 1.2)
+                    : null,
+              ),
+              child: Text(
+                '${date.day}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: active ? Colors.white : const Color(0xFF5B6478),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
