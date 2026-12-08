@@ -786,8 +786,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ),
           SafeArea(
             top: false,
+            // immersive mode takes the system bar away, so the composer keeps
+            // its own floor: without it the send button sat on the screen edge
+            minimum: const EdgeInsets.only(bottom: 10),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: theme.dividerColor)),
               ),

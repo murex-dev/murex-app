@@ -389,8 +389,9 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
               ),
               SafeArea(
                 top: false,
+                minimum: const EdgeInsets.only(bottom: 10),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     border: Border(top: BorderSide(color: Color(0xFFEEF1F8))),
