@@ -126,6 +126,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final isLoading = authState.isLoading;
 
     return AuthShell(
+      headerHeight: 118,
+      // always reachable, even before the form scrolls
+      headerTrailing: TextButton(
+        onPressed: isLoading ? null : () => context.push('/login'),
+        child: Text(
+          l10n.t('login'),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       title: l10n.t('createAccount'),
       subtitle: l10n.t('signupSubtitle'),
       showBack: true,
@@ -291,6 +304,28 @@ class _AccountTypePicker extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                isSkill ? l10n.t('specialtyLabel') : l10n.t('workKindLabel'),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF5B6478),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.t('requiredHint'),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.brandViolet,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -407,19 +442,31 @@ class _ChoicePill extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? AppColors.brandViolet : const Color(0xFFF4F6FB),
+            color: selected ? AppColors.brandViolet : Colors.white,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected ? AppColors.brandViolet : const Color(0xFFE8EBF3),
+              color: selected
+                  ? AppColors.brandViolet
+                  : const Color(0xFFDDE1EC),
+              width: selected ? 1.4 : 1,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : const Color(0xFF3D465C),
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : const Color(0xFF3D465C),
+                ),
+              ),
+            ],
           ),
         ),
       ),
