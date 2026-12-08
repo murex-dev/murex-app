@@ -44,7 +44,10 @@ grant select, insert on public.story_views, public.challenge_participants to aut
 grant update, delete on public.challenge_participants to authenticated;
 
 grant select, insert, update on public.user_settings to authenticated;
-grant select, update, delete on public.notifications to authenticated;
+-- the owner only marks a notification read or clears it; kind, actor and
+-- entity are written by the server and must stay untouched
+grant select, delete on public.notifications to authenticated;
+grant update (is_read, deleted_at) on public.notifications to authenticated;
 -- conversation_members: read state, mute and "delete from my list" only.
 -- The row must not be updatable as a whole: a member could point their own
 -- row at someone else's conversation and then read its messages.
@@ -52,6 +55,10 @@ grant select on public.conversation_members to authenticated;
 grant update (last_read_at, is_muted, deleted_at)
   on public.conversation_members to authenticated;
 grant select on public.conversations to authenticated;
+
+-- the public face of every profile, so a private account can be found and
+-- followed without exposing the rest of its row
+grant select on public.profile_cards to authenticated;
 
 -- read-only reference data
 grant select on
@@ -154,8 +161,16 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Basic profile data (name, avatar, bio) is readable by any signed-in user so
 -- feeds and mentions can render. Content itself is gated below.
+-- a private profile stays findable (name, username, photo) through
+-- public.profile_cards, but its row - bio, activity, everything else - is
+-- only readable by the owner and by accepted followers
 create policy profiles_select on public.profiles
-  for select to authenticated using (true);
+  for select to authenticated
+  using (
+    not is_private
+    or id = auth.uid()
+    or public.is_following(auth.uid(), id)
+  );
 
 create policy profiles_insert on public.profiles
   for insert to authenticated with check (id = auth.uid());

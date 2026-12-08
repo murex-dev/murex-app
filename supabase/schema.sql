@@ -45,6 +45,13 @@ create table if not exists public.profiles (
   constraint profiles_cover_path check (cover_path is null or split_part(cover_path, '/', 1) = id::text)
 );
 create unique index if not exists profiles_username_key on public.profiles (lower(username));
+
+-- the part of a profile anyone signed in may see, so a private profile can
+-- still be found and followed: name, username, photo and the private flag.
+-- Everything else on a private profile stays behind profiles_select.
+create or replace view public.profile_cards as
+  select p.id, p.username, p.display_name, p.avatar_path, p.is_private
+    from public.profiles p;
 create index if not exists profiles_created_idx on public.profiles (created_at desc);
 
 -- ---------------------------------------------------------------------------
