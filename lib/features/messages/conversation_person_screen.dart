@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/errors/failure_text.dart';
+import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
@@ -35,6 +39,7 @@ class _ConversationPersonScreenState
   bool _phoneVisible = false;
   bool _blocked = false;
   bool _busy = false;
+  bool _savingCover = false;
   bool _loading = true;
   Object? _error;
 
@@ -103,6 +108,39 @@ class _ConversationPersonScreenState
         _error = error;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _pickCover() async {
+    if (_savingCover) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    if (!mounted) return;
+    setState(() => _savingCover = true);
+    try {
+      final path =
+          await ProfileMedia.uploadCover(widget.userId, File(picked.path));
+      await SupabaseService.client
+          .from('profiles')
+          .update({'cover_path': path}).eq('id', widget.userId);
+      if (!mounted) return;
+      setState(() {
+        _person = {..._person, 'cover_path': path};
+        _savingCover = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('اتغير الغلاف', 'Cover updated'))),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _savingCover = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, error))),
+      );
     }
   }
 
@@ -272,37 +310,39 @@ class _ConversationPersonScreenState
                           ),
                       ]),
                     ],
-                    const SizedBox(height: 14),
-                    _card(theme, [
-                      _action(
-                        icon: Icons.notifications_off_outlined,
-                        label: _t('كتم الإشعارات', 'Mute notifications'),
-                        soon: true,
-                        onTap: null,
-                      ),
-                      _action(
-                        icon: Icons.flag_outlined,
-                        label: _t('إبلاغ', 'Report'),
-                        soon: true,
-                        onTap: null,
-                      ),
-                      _action(
-                        icon: _blocked
-                            ? Icons.lock_open_rounded
-                            : Icons.block_rounded,
-                        label: _blocked
-                            ? _t('إلغاء الحظر', 'Unblock')
-                            : _t('حظر', 'Block'),
-                        danger: !_blocked,
-                        onTap: _busy ? null : _toggleBlock,
-                      ),
-                      _action(
-                        icon: Icons.delete_outline_rounded,
-                        label: _t('حذف المحادثة', 'Delete conversation'),
-                        danger: true,
-                        onTap: _deleteConversation,
-                      ),
-                    ]),
+                    if (_myId != widget.userId) ...[
+                      const SizedBox(height: 14),
+                      _card(theme, [
+                        _action(
+                          icon: Icons.notifications_off_outlined,
+                          label: _t('كتم الإشعارات', 'Mute notifications'),
+                          soon: true,
+                          onTap: null,
+                        ),
+                        _action(
+                          icon: Icons.flag_outlined,
+                          label: _t('إبلاغ', 'Report'),
+                          soon: true,
+                          onTap: null,
+                        ),
+                        _action(
+                          icon: _blocked
+                              ? Icons.lock_open_rounded
+                              : Icons.block_rounded,
+                          label: _blocked
+                              ? _t('إلغاء الحظر', 'Unblock')
+                              : _t('حظر', 'Block'),
+                          danger: !_blocked,
+                          onTap: _busy ? null : _toggleBlock,
+                        ),
+                        _action(
+                          icon: Icons.delete_outline_rounded,
+                          label: _t('حذف المحادثة', 'Delete conversation'),
+                          danger: true,
+                          onTap: _deleteConversation,
+                        ),
+                      ]),
+                    ],
                   ],
                 ),
     );
@@ -367,28 +407,10 @@ class _ConversationPersonScreenState
   }
 
   Widget _identity(ThemeData theme, String name, String username) {
+    final isMe = _myId.isNotEmpty && _myId == widget.userId;
     return Column(
       children: [
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.lightTintBorder),
-          ),
-          child: CircleAvatar(
-            radius: 39,
-            backgroundColor: const Color(0xFFEDF1FB),
-            backgroundImage: _avatarUrl.isNotEmpty
-                ? CachedNetworkImageProvider(_avatarUrl)
-                : null,
-            child: _avatarUrl.isEmpty
-                ? const Icon(Icons.person_rounded,
-                    size: 40, color: Color(0xFF8A93A8))
-                : null,
-          ),
-        ),
+        _cover(theme),
         const SizedBox(height: 10),
         Text(
           name.isEmpty ? username : name,
@@ -416,32 +438,141 @@ class _ConversationPersonScreenState
                   minimumSize: const Size.fromHeight(44),
                 ),
                 onPressed: () {
+                  if (isMe) {
+                    context.push('/edit-profile');
+                    return;
+                  }
                   if (context.canPop()) {
                     context.pop();
                   } else {
                     context.go('/messages');
                   }
                 },
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-                label: Text(_t('المحادثة', 'Conversation')),
+                icon: Icon(
+                    isMe
+                        ? Icons.edit_outlined
+                        : Icons.chat_bubble_outline_rounded,
+                    size: 17),
+                label: Text(isMe
+                    ? _t('تعديل الملف', 'Edit profile')
+                    : _t('المحادثة', 'Conversation')),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44),
-                  side: const BorderSide(color: AppColors.lightTintBorder),
-                  foregroundColor: const Color(0xFF1B2130),
+            if (!isMe) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    side: const BorderSide(color: AppColors.lightTintBorder),
+                    foregroundColor: const Color(0xFF1B2130),
+                  ),
+                  onPressed: () => context.push('/user/${widget.userId}'),
+                  icon: const Icon(Icons.person_outline_rounded, size: 17),
+                  label: Text(_t('الملف الكامل', 'Full profile')),
                 ),
-                onPressed: () => context.push('/user/${widget.userId}'),
-                icon: const Icon(Icons.person_outline_rounded, size: 17),
-                label: Text(_t('الملف الكامل', 'Full profile')),
               ),
-            ),
+            ],
           ],
         ),
       ],
+    );
+  }
+
+  Widget _cover(ThemeData theme) {
+    final coverUrl =
+        (coverPublicUrl(_person['cover_path'] as String?) ?? '').trim();
+    final isMe = _myId.isNotEmpty && _myId == widget.userId;
+    return SizedBox(
+      height: 196,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          GestureDetector(
+            onTap: isMe ? _pickCover : null,
+            child: Container(
+              height: 150,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: AppColors.brandGradient,
+                image: coverUrl.isEmpty
+                    ? null
+                    : DecorationImage(
+                        image: CachedNetworkImageProvider(coverUrl),
+                        fit: BoxFit.cover,
+                      ),
+              ),
+            ),
+          ),
+          if (isMe)
+            PositionedDirectional(
+              top: 10,
+              end: 10,
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _pickCover,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_savingCover)
+                          const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else
+                          const Icon(Icons.photo_camera_outlined,
+                              size: 15, color: Color(0xFF1B2130)),
+                        const SizedBox(width: 6),
+                        Text(
+                          _t('تغيير الغلاف', 'Change cover'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1B2130),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          PositionedDirectional(
+            top: 104,
+            start: 0,
+            end: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.lightTintBorder),
+                ),
+                child: CircleAvatar(
+                  radius: 39,
+                  backgroundColor: const Color(0xFFEDF1FB),
+                  backgroundImage: _avatarUrl.isNotEmpty
+                      ? CachedNetworkImageProvider(_avatarUrl)
+                      : null,
+                  child: _avatarUrl.isEmpty
+                      ? const Icon(Icons.person_rounded,
+                          size: 40, color: Color(0xFF8A93A8))
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -473,7 +604,8 @@ class _ConversationPersonScreenState
             child: Directionality(
               // A number and a link are read left to right whatever the page
               // direction is; without this the plus lands at the wrong end.
-              textDirection: ltr ? TextDirection.ltr : Directionality.of(context),
+              textDirection:
+                  ltr ? TextDirection.ltr : Directionality.of(context),
               child: Text(
                 value,
                 textAlign: ltr ? TextAlign.left : TextAlign.end,

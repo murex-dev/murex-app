@@ -6,11 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/constants/app_constants.dart';
 import '../../core/errors/failure_text.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
@@ -161,12 +160,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final file = _avatarFile;
     if (file == null) return _existingAvatarPath;
     try {
-      final path = '$uid/avatar.jpg';
-      await SupabaseService.client.storage
-          .from(AppConstants.avatarsBucket)
-          .upload(path, File(file.path),
-              fileOptions: const FileOptions(upsert: true));
-      return path;
+      return await ProfileMedia.uploadAvatar(uid, File(file.path));
     } catch (_) {
       return _existingAvatarPath;
     }
