@@ -3,16 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/routing/app_router.dart';
 import 'auth_provider.dart';
 
 /// Reset-password screen (spec §9): set a new password after following the
 /// email recovery link.
 ///
-/// NOTE (phase 2): the email recovery link deep-link wiring — intercepting
-/// the Supabase recovery URL and routing the user here with a live session
-/// — is not done yet. This screen currently works when the user already
-/// has a recovery session (e.g. opened the link in the app's browser flow);
-/// without a session, updatePassword fails and the friendly error is shown.
+/// The recovery email links to com.murex.app://auth-callback; supabase_flutter
+/// turns that into a recovery session and [RouterNotifier] keeps the user on
+/// this screen until the new password is saved. Without a session (opened
+/// directly) updatePassword fails and the friendly error is shown.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key});
 
@@ -68,6 +68,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.t('passwordUpdated'))),
     );
+    // the recovery session is only for choosing a new password: sign out and
+    // let the user log in with it, which also ends recovery mode
+    await ref.read(authControllerProvider.notifier).signOut();
+    if (!mounted) return;
+    ref.read(routerNotifierProvider).endPasswordRecovery();
     if (mounted) context.go('/login');
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,25 +39,78 @@ import '../../core/localization/app_localizations.dart';
 class RouterNotifier extends ChangeNotifier {
   bool _onboardingDone;
   bool _isSignedIn;
+  bool _recoveringPassword = false;
+  bool _emailJustConfirmed = false;
   StreamSubscription<AuthState>? _subscription;
+  StreamSubscription<Uri>? _linkSubscription;
 
   RouterNotifier({required bool onboardingDone})
       : _onboardingDone = onboardingDone,
         _isSignedIn = SupabaseService.isSignedIn {
     if (SupabaseService.isInitialized) {
       _subscription =
-          SupabaseService.client.auth.onAuthStateChange.listen((_) {
+          SupabaseService.client.auth.onAuthStateChange.listen((state) {
+        var changed = false;
+        if (state.event == AuthChangeEvent.passwordRecovery &&
+            !_recoveringPassword) {
+          _recoveringPassword = true;
+          changed = true;
+        }
         final signedIn = SupabaseService.isSignedIn;
         if (signedIn != _isSignedIn) {
           _isSignedIn = signedIn;
-          notifyListeners();
+          changed = true;
         }
+        if (changed) notifyListeners();
       });
+    }
+    _listenForAuthLinks();
+  }
+
+  /// Auth emails and the Google flow come back to
+  /// [AppConstants.authRedirectUrl]. supabase_flutter signs the user in from
+  /// that URL by itself; this listener only decides what the app shows: the
+  /// new-password screen for a recovery link, a clear confirmation otherwise.
+  void _listenForAuthLinks() {
+    try {
+      _linkSubscription = AppLinks().uriLinkStream.listen(
+        (uri) {
+          if (uri.scheme != 'com.murex.app' || uri.host != 'auth-callback') {
+            return;
+          }
+          if (uri.queryParameters['type'] == 'recovery') {
+            _recoveringPassword = true;
+          } else {
+            _emailJustConfirmed = true;
+          }
+          notifyListeners();
+        },
+        onError: (Object error) => debugPrint('MuRex auth link: $error'),
+      );
+    } catch (error) {
+      // never take the app down because the link plugin is unavailable
+      debugPrint('MuRex auth link listener unavailable: $error');
     }
   }
 
   bool get onboardingDone => _onboardingDone;
   bool get isSignedIn => _isSignedIn;
+
+  /// True from the moment a password-recovery link opens the app until the
+  /// user actually sets a new password.
+  bool get isRecoveringPassword => _recoveringPassword;
+
+  /// True right after an email confirmation link opened the app; the home
+  /// screen shows the confirmation once and clears it.
+  bool get emailJustConfirmed => _emailJustConfirmed;
+
+  void endPasswordRecovery() {
+    if (!_recoveringPassword) return;
+    _recoveringPassword = false;
+    notifyListeners();
+  }
+
+  void acknowledgeEmailConfirmed() => _emailJustConfirmed = false;
 
   Future<void> markOnboardingDone() async {
     _onboardingDone = true;
@@ -78,6 +132,7 @@ class RouterNotifier extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _linkSubscription?.cancel();
     super.dispose();
   }
 }
@@ -107,6 +162,12 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
   if (!notifier.onboardingDone) {
     if (location == '/onboarding' || location == '/splash') return null;
     return '/onboarding';
+  }
+
+  // 2b. A password-recovery link opened the app: the user sets a new password
+  // before anything else, even though the link already gave them a session.
+  if (notifier.isRecoveringPassword) {
+    return location == '/reset-password' ? null : '/reset-password';
   }
 
   // 3. Signed out -> auth screens only.

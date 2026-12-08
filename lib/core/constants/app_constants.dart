@@ -8,6 +8,11 @@ class AppConstants {
       'مساحتك لمشاركة رحلتك التقنية، والتواصل مع المطورين، وتسجيل إنجازاتك، والتقدم مع مجتمع يشبهك.';
   static const String packageName = 'com.murex.app';
 
+  /// Where the auth emails and the Google flow come back to. Must stay in
+  /// sync with the intent-filter in AndroidManifest.xml and with Supabase's
+  /// Site URL + Redirect URLs.
+  static const String authRedirectUrl = 'com.murex.app://auth-callback';
+
   /// Approved mark only (geometric dog face), no wordmark: used on splash,
   /// login and the app bar. The app name is always drawn as text next to it.
   static const String logoAsset = 'assets/images/murex_mark.png';

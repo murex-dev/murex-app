@@ -221,6 +221,7 @@ const Map<String, String> enStrings = {
   'errorProviderNotEnabled':
       'Google sign-in is not enabled for this project yet.',
   'errorUnknown': 'An unexpected error happened.',
+  'emailConfirmedNow': 'Your email is confirmed. Welcome to MuRex.',
   'backendNotReady': 'The backend for this is not ready yet.',
   'circleName': 'Circle name',
   'circleDescription': 'Description',
