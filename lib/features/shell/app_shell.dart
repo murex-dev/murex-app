@@ -19,12 +19,12 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  /// 0 chat, 1 explore, 2 home (the mark), 3 circles, 4 profile.
+  /// 0 chat, 1 explore, 2 home (the mark), 3 events, 4 profile.
   static const _routes = [
     '/messages',
     '/explore',
     '/home',
-    '/circles',
+    '/events',
     '/profile',
   ];
 

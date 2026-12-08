@@ -29,13 +29,14 @@ class MurexBottomBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark ? const Color(0xFF171C2C) : Colors.white;
     final line = isDark ? const Color(0xFF2A3147) : const Color(0xFFE9EDFB);
-    final iconColor = isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
+    final iconColor =
+        isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
     const activeColor = AppColors.brandViolet;
 
     const items = <(IconData, IconData)>[
       (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
       (Icons.explore_outlined, Icons.explore_rounded),
-      (Icons.group_outlined, Icons.group_rounded),
+      (Icons.event_outlined, Icons.event_rounded),
       (Icons.person_outline_rounded, Icons.person_rounded),
     ];
 
@@ -43,76 +44,76 @@ class MurexBottomBar extends StatelessWidget {
       // the bar floats: a margin under it and on both sides
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: SizedBox(
-      height: _barHeight + 30,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SizedBox(
-              height: _barHeight,
-              child: CustomPaint(
-                painter: _NotchedBarPainter(
-                  surface: surface,
-                  border: line,
-                  notchRadius: _notchRadius,
-                  radius: 26,
-                ),
-                child: Row(
-                  children: [
-                    _Item(
-                      icon: items[0].$1,
-                      activeIcon: items[0].$2,
-                      selected: index == 0,
-                      color: iconColor,
-                      activeColor: activeColor,
-                      onTap: () => onSelect(0),
-                    ),
-                    _Item(
-                      icon: items[1].$1,
-                      activeIcon: items[1].$2,
-                      selected: index == 1,
-                      color: iconColor,
-                      activeColor: activeColor,
-                      onTap: () => onSelect(1),
-                    ),
-                    // the notch, and the room the mark needs inside it
-                    const SizedBox(width: _notchRadius * 2),
-                    _Item(
-                      icon: items[2].$1,
-                      activeIcon: items[2].$2,
-                      selected: index == 3,
-                      color: iconColor,
-                      activeColor: activeColor,
-                      onTap: () => onSelect(3),
-                    ),
-                    _Item(
-                      icon: items[3].$1,
-                      activeIcon: items[3].$2,
-                      selected: index == 4,
-                      color: iconColor,
-                      activeColor: activeColor,
-                      onTap: () => onSelect(4),
-                    ),
-                  ],
+        height: _barHeight + 30,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SizedBox(
+                height: _barHeight,
+                child: CustomPaint(
+                  painter: _NotchedBarPainter(
+                    surface: surface,
+                    border: line,
+                    notchRadius: _notchRadius,
+                    radius: 26,
+                  ),
+                  child: Row(
+                    children: [
+                      _Item(
+                        icon: items[0].$1,
+                        activeIcon: items[0].$2,
+                        selected: index == 0,
+                        color: iconColor,
+                        activeColor: activeColor,
+                        onTap: () => onSelect(0),
+                      ),
+                      _Item(
+                        icon: items[1].$1,
+                        activeIcon: items[1].$2,
+                        selected: index == 1,
+                        color: iconColor,
+                        activeColor: activeColor,
+                        onTap: () => onSelect(1),
+                      ),
+                      // the notch, and the room the mark needs inside it
+                      const SizedBox(width: _notchRadius * 2),
+                      _Item(
+                        icon: items[2].$1,
+                        activeIcon: items[2].$2,
+                        selected: index == 3,
+                        color: iconColor,
+                        activeColor: activeColor,
+                        onTap: () => onSelect(3),
+                      ),
+                      _Item(
+                        icon: items[3].$1,
+                        activeIcon: items[3].$2,
+                        selected: index == 4,
+                        color: iconColor,
+                        activeColor: activeColor,
+                        onTap: () => onSelect(4),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          // the mark, nested in the notch, half above the bar
-          Positioned(
-            bottom: _barHeight - _markSize / 2 - 6,
-            child: _HomeMark(
-              size: _markSize,
-              selected: index == 2,
-              onTap: () => onSelect(2),
+            // the mark, nested in the notch, half above the bar
+            Positioned(
+              bottom: _barHeight - _markSize / 2 - 6,
+              child: _HomeMark(
+                size: _markSize,
+                selected: index == 2,
+                onTap: () => onSelect(2),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

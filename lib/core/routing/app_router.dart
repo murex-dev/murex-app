@@ -19,6 +19,7 @@ import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/challenges/challenges_screen.dart';
 import '../../features/circles/circles_screen.dart';
+import '../../features/events/events_screen.dart';
 import '../../features/posts/create_post_screen.dart';
 import '../../features/explore/explore_screen.dart';
 import '../../features/home/home_screen.dart';
@@ -310,6 +311,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/circles',
             builder: (context, state) => const CirclesScreen(),
+          ),
+          GoRoute(
+            path: '/events',
+            builder: (context, state) => const EventsScreen(),
           ),
           GoRoute(
             path: '/profile',
