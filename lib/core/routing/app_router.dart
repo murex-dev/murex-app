@@ -337,7 +337,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/jobs/new',
-        builder: (context, state) => const ClientRoleOnly(child: const NewJobScreen()),
+        builder: (context, state) => const ClientRoleOnly(child: NewJobScreen()),
       ),
       GoRoute(
         path: '/jobs/:id',
