@@ -16,7 +16,8 @@ class MurexBottomBar extends StatelessWidget {
     required this.onSelect,
   });
 
-  /// 0 home, 1 explore, 2 create (the middle), 3 jobs, 4 profile.
+  /// 0 provider (بشتغل), 1 client (بشغّل), 2 the create action in the
+  /// middle, 3 messages, 4 my account.
   final int index;
   final ValueChanged<int> onSelect;
 
@@ -33,15 +34,17 @@ class MurexBottomBar extends StatelessWidget {
         isDark ? const Color(0xFF9AA3BC) : const Color(0xFF9AA2B5);
     const activeColor = AppColors.lightAccent;
 
-    const items = <(IconData, IconData)>[
-      (Icons.home_outlined, Icons.home_rounded),
-      (Icons.explore_outlined, Icons.explore_rounded),
-      (Icons.work_outline_rounded, Icons.work_rounded),
-      (Icons.person_outline_rounded, Icons.person_rounded),
+    // The two halves of the market are the two left slots: the person who
+    // does the work, and the person who needs it done. The tooltip carries
+    // the word, because an icon alone cannot say بشتغل.
+    const items = <(IconData, IconData, String)>[
+      (Icons.handyman_outlined, Icons.handyman_rounded, 'بشتغل'),
+      (Icons.business_center_outlined, Icons.business_center_rounded, 'بشغّل'),
+      (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'الرسايل'),
+      (Icons.person_outline_rounded, Icons.person_rounded, 'حسابي'),
     ];
 
-    final pageTint =
-        isDark ? AppColors.darkTint : AppColors.lightTint;
+    final pageTint = isDark ? AppColors.darkTint : AppColors.lightTint;
     return Padding(
       // the bar floats: a margin under it and on both sides
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
@@ -88,6 +91,7 @@ class MurexBottomBar extends StatelessWidget {
                       _Item(
                         icon: items[0].$1,
                         activeIcon: items[0].$2,
+                        tooltip: items[0].$3,
                         selected: index == 0,
                         color: iconColor,
                         activeColor: activeColor,
@@ -96,6 +100,7 @@ class MurexBottomBar extends StatelessWidget {
                       _Item(
                         icon: items[1].$1,
                         activeIcon: items[1].$2,
+                        tooltip: items[1].$3,
                         selected: index == 1,
                         color: iconColor,
                         activeColor: activeColor,
@@ -106,6 +111,7 @@ class MurexBottomBar extends StatelessWidget {
                       _Item(
                         icon: items[2].$1,
                         activeIcon: items[2].$2,
+                        tooltip: items[2].$3,
                         selected: index == 3,
                         color: iconColor,
                         activeColor: activeColor,
@@ -114,6 +120,7 @@ class MurexBottomBar extends StatelessWidget {
                       _Item(
                         icon: items[3].$1,
                         activeIcon: items[3].$2,
+                        tooltip: items[3].$3,
                         selected: index == 4,
                         color: iconColor,
                         activeColor: activeColor,
@@ -145,6 +152,7 @@ class _Item extends StatelessWidget {
   const _Item({
     required this.icon,
     required this.activeIcon,
+    required this.tooltip,
     required this.selected,
     required this.color,
     required this.activeColor,
@@ -153,6 +161,7 @@ class _Item extends StatelessWidget {
 
   final IconData icon;
   final IconData activeIcon;
+  final String tooltip;
   final bool selected;
   final Color color;
   final Color activeColor;
@@ -161,29 +170,32 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: InkResponse(
-        onTap: onTap,
-        radius: 26,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 23,
-              color: selected ? activeColor : color,
-            ),
-            const SizedBox(height: 5),
-            // the selection is a dot, not a pill
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: selected ? 5 : 0,
-              height: 5,
-              decoration: BoxDecoration(
-                color: activeColor,
-                shape: BoxShape.circle,
+      child: Tooltip(
+        message: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 26,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? activeIcon : icon,
+                size: 23,
+                color: selected ? activeColor : color,
               ),
-            ),
-          ],
+              const SizedBox(height: 5),
+              // the selection is a dot, not a pill
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: selected ? 5 : 0,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: activeColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

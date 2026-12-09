@@ -637,12 +637,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     labelText: _l(context, 'كلمة المرور', 'Password'),
                     helperText: _l(
                       context,
-                      '٨ حروف على الأقل',
+                      '8 حروف على الأقل',
                       'At least 8 characters',
                     ),
                   ),
                   validator: (value) => (value ?? '').length < 8
-                      ? _l(context, '٨ حروف على الأقل', 'At least 8 characters')
+                      ? _l(context, '8 حروف على الأقل', 'At least 8 characters')
                       : null,
                 ),
                 const SizedBox(height: 20),

@@ -34,7 +34,21 @@ class AppLocalizations {
   Map<String, String> get _strings =>
       locale.languageCode == 'ar' ? arStrings : enStrings;
 
-  String t(String key) => _strings[key] ?? enStrings[key] ?? key;
+  /// A missing key is a bug, not a fallback: the old version returned the key
+  /// itself, so a constant name like `plansNoPayment` could reach a screen and
+  /// read as a sentence. Debug builds now say so out loud, and the UI text
+  /// guard in `test/ui_text_guard_test.dart` fails the build before a release
+  /// can carry it.
+  String t(String key) {
+    final value = _strings[key] ?? enStrings[key];
+    assert(value != null, 'l10n key is in neither map: $key');
+    return value ?? '';
+  }
+
+  /// Every key either language defines. The guard test compares the two maps
+  /// and every call site against this, so a key can never be half-added.
+  static Set<String> get allKeys =>
+      <String>{...arStrings.keys, ...enStrings.keys};
 
   bool get isArabic => locale.languageCode == 'ar';
 
@@ -114,9 +128,8 @@ class _AppLocalizationsDelegate
   const _AppLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) =>
-      AppLocalizations.supportedLocales
-          .any((l) => l.languageCode == locale.languageCode);
+  bool isSupported(Locale locale) => AppLocalizations.supportedLocales
+      .any((l) => l.languageCode == locale.languageCode);
 
   @override
   Future<AppLocalizations> load(Locale locale) {

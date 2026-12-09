@@ -18,6 +18,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/project_card.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
+import '../../shared/widgets/verified_badge.dart';
 
 /// My profile: cover behind the avatar, bio, streak, and four tabs
 /// (posts, projects, achievements, about) reading real tables.
@@ -431,15 +432,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          displayName.isEmpty ? l10n.t('you') : displayName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1B2130),
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayName.isEmpty
+                                    ? l10n.t('you')
+                                    : displayName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B2130),
+                                ),
+                              ),
+                            ),
+                            if ((profile['verification_status'] as String?) ==
+                                'verified') ...[
+                              const SizedBox(width: 5),
+                              const VerifiedBadge(compact: true),
+                            ],
+                          ],
                         ),
                         if (username.isNotEmpty)
                           Text(

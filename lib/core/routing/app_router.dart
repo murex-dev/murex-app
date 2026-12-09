@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/client/client_screen.dart';
 import '../../features/plans/plans_screen.dart';
+import '../../features/provider/provider_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,12 +22,8 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
 import '../../features/challenges/challenges_screen.dart';
-import '../../features/circles/circles_screen.dart';
 import '../../features/messages/conversation_person_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
-import '../../features/posts/create_post_screen.dart';
-import '../../features/explore/explore_screen.dart';
-import '../../features/home/home_screen.dart';
 import '../../features/jobs/jobs_screen.dart';
 import '../../features/jobs/job_detail_screen.dart';
 import '../../features/jobs/new_job_screen.dart';
@@ -43,8 +41,6 @@ import '../../features/setup/setup_screen.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/streak/streak_screen.dart';
-import '../../features/stories/create_story_screen.dart';
-import '../../features/stories/story_viewer_screen.dart';
 import '../../features/timeline/timeline_screen.dart';
 import '../../core/localization/app_localizations.dart';
 
@@ -241,12 +237,12 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
   if (_authRoutes.contains(location) &&
       location != '/complete-profile' &&
       location != '/verify-email') {
-    return '/home';
+    return '/provider';
   }
   if (location == '/splash' ||
       location == '/onboarding' ||
       location == '/setup') {
-    return '/home';
+    return '/provider';
   }
   return null;
 }
@@ -299,25 +295,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) => AppShell(child: child),
         routes: [
           GoRoute(
-            path: '/home',
-            builder: (context, state) => const HomeScreen(),
+            path: '/provider',
+            builder: (context, state) => const ProviderScreen(),
+          ),
+          GoRoute(
+            path: '/client',
+            builder: (context, state) => const ClientScreen(),
           ),
           GoRoute(
             path: '/messages',
             builder: (context, state) => const MessagesList(),
           ),
-          GoRoute(
-            path: '/explore',
-            builder: (context, state) => const ExploreScreen(),
-          ),
-          GoRoute(
-            path: '/create',
-            builder: (context, state) => const CreatePostScreen(),
-          ),
-          GoRoute(
-            path: '/circles',
-            builder: (context, state) => const CirclesScreen(),
-          ),
+
           GoRoute(
             path: '/chat-person/:id',
             builder: (context, state) => ConversationPersonScreen(
@@ -402,15 +391,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             UserProfileScreen(userId: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/stories/create',
-        builder: (context, state) => const CreateStoryScreen(),
-      ),
-      GoRoute(
-        path: '/stories/view/:id',
-        builder: (context, state) =>
-            StoryViewerScreen(storyId: state.pathParameters['id']!),
-      ),
+      // Retired destinations. Stories, circles and the post composer are
+      // gone from the app; an old link lands on the surface that replaced
+      // them instead of on "page not found".
+      GoRoute(path: '/home', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/explore', redirect: (_, __) => '/client'),
+      GoRoute(path: '/circles', redirect: (_, __) => '/client'),
+      GoRoute(path: '/create', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/stories/create', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/stories/view/:id', redirect: (_, __) => '/provider'),
     ],
   );
 });

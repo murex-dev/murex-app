@@ -388,6 +388,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                           specialty:
                                               profile['specialty'] as String?,
                                           years: years,
+                                          verified:
+                                              (profile['verification_status']
+                                                      as String?) ==
+                                                  'verified',
                                         ),
                                         if (openToWork)
                                           const ChipPill(

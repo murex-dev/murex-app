@@ -22,21 +22,25 @@ import '../streak/streak_chip.dart';
 ///  * [LargeHeaderShell] a header that is part of the page: it opens tall and
 ///                    collapses into a slim row as the page scrolls.
 
-Color _tint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? AppColors.darkTint
-    : AppColors.lightTint;
+Color _tint(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkTint
+        : AppColors.lightTint;
 
-Color _surface(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF171C2C)
-    : Colors.white;
+Color _surface(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF171C2C)
+        : Colors.white;
 
-Color _line(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFF2A3147)
-    : const Color(0xFFE9EDFB);
+Color _line(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF2A3147)
+        : const Color(0xFFE9EDFB);
 
-Color _ink(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xFFF2F4FA)
-    : const Color(0xFF1B2130);
+Color _ink(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFFF2F4FA)
+        : const Color(0xFF1B2130);
 
 Widget _action(
   BuildContext context, {
@@ -242,7 +246,8 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
     // a display name is what the person chose to be called; a bare username is
     // a handle, and a handle is not a greeting
     final name = rawName.isNotEmpty && rawName != username ? rawName : '';
-    final greeting = name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
+    final greeting =
+        name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
     final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
     final safeTop = MediaQuery.viewPaddingOf(context).top;
     final slim = kToolbarHeight + safeTop;

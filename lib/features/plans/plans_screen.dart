@@ -18,19 +18,21 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   bool _requested = false;
 
+  /// Every cell says something a person would say out loud: no yes/no pair
+  /// and no bare glyphs, so each row answers "what changes for me" in words.
   static const _rows = <(String, String, String)>[
     ('الترتيب في النتايج', 'عادي', 'أولوية'),
-    ('شارة التوثيق', 'لأ', 'أيوه'),
-    ('عروض في الشهر', '٥', '٢٠'),
-    ('فرص مميزة', '٠', '٣'),
-    ('تعزيز الفرصة', 'لأ', 'أيوه'),
+    ('شارة التوثيق', 'مش متاحة', 'متاحة'),
+    ('عروض في الشهر', '5', '20'),
+    ('فرص مميزة', '0', '3'),
+    ('تعزيز الفرصة', 'مش متاح', 'متاح'),
   ];
 
   void _request() {
     setState(() => _requested = true);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('طلبك اتسجل. هنراجعه ونفعّل pro عليك.'),
+        content: Text('طلبك اتسجل. هنراجعه ونفعّل برو عليك.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -53,9 +55,7 @@ class _PlansScreenState extends State<PlansScreen> {
                 child: Text(
                   r.$1,
                   style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: ink),
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
                 ),
               ),
               Expanded(
@@ -97,17 +97,22 @@ class _PlansScreenState extends State<PlansScreen> {
             children: [
               Text('خطتك دلوقتي', style: TextStyle(fontSize: 12, color: muted)),
               const SizedBox(height: 4),
-              Row(
+              // a Wrap, not a Row: at a large text size the pill would be
+              // pushed off the edge of a 320-wide phone
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
                 children: [
                   Text(
-                    _requested ? 'pro (طلب مرفوع)' : 'free',
+                    _requested ? 'برو (طلب مرفوع)' : 'مجاني',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                       color: ink,
                     ),
                   ),
-                  const Spacer(),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -152,14 +157,14 @@ class _PlansScreenState extends State<PlansScreen> {
                     ),
                     const Expanded(
                       flex: 3,
-                      child: Text('free',
+                      child: Text('مجاني',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
                     const Expanded(
                       flex: 3,
-                      child: Text('pro',
+                      child: Text('برو',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 11,
@@ -179,7 +184,7 @@ class _PlansScreenState extends State<PlansScreen> {
           GradientButton(
             pill: true,
             onPressed: _request,
-            child: const Text('اطلب تفعيل pro'),
+            child: const Text('اطلب تفعيل برو'),
           )
         else
           Container(
@@ -189,7 +194,7 @@ class _PlansScreenState extends State<PlansScreen> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'طلبك مرفوع ومستني المراجعة. مش هيتم أي دفع من التطبيق.',
+              'طلبك مرفوع ومستني المراجعة. مفيش دفع بيتم من التطبيق.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: muted),
             ),

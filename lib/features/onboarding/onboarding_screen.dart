@@ -314,17 +314,17 @@ class _ConversationPreview extends StatelessWidget {
         children: [
           MessageBubble(
             body: l10n.t('obAccepted'),
-            time: '١٠:٢٤',
+            time: '10:24',
             isMine: false,
           ),
           MessageBubble(
             body: l10n.t('obStartWhen'),
-            time: '١٠:٢٥',
+            time: '10:25',
             isMine: true,
           ),
           MessageBubble(
             body: l10n.t('obReply'),
-            time: '١٠:٢٦',
+            time: '10:26',
             isMine: false,
           ),
           const SizedBox(height: 6),

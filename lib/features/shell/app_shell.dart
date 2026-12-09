@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../auth/auth_provider.dart';
 import 'murex_bottom_bar.dart';
 import 'shell_variants.dart';
 
-/// Main shell (spec §7): top bar with logo + notifications,
-/// bottom navigation with the five sections, body is the active route.
+/// Main shell (spec §7): the header, the page, and the floating bar.
+///
+/// The bar opens onto the two halves of the market rather than onto a feed:
+/// بشتغل for the person who does the work, بشغّل for the person who needs it
+/// done. Messages and the account sit to their right, and the middle slot is
+/// an action whose meaning depends on which side the signed-in person is on.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
@@ -28,21 +33,50 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  /// Home, explore, create in the middle, profile. Messages moved up to the
-  /// top bar. Jobs and gigs takes the fourth slot once that section exists.
   static const _routes = [
-    '/home',
-    '/explore',
+    '/provider',
+    '/client',
     '/create',
-    '/jobs',
+    '/messages',
     '/profile',
   ];
 
-
-
+  /// Which slot stays lit for a path. Sub-pages of a section keep their
+  /// section lit, so the bar never looks like it lost its place.
   int _selectedIndex(String path) {
-    final index = _routes.indexOf(path);
-    return index < 0 ? 0 : index;
+    if (path.startsWith('/client') ||
+        path.startsWith('/jobs') ||
+        path.startsWith('/favourites')) {
+      return 1;
+    }
+    if (path.startsWith('/messages') ||
+        path.startsWith('/conversation') ||
+        path.startsWith('/chat-person')) {
+      return 3;
+    }
+    if (path.startsWith('/profile') ||
+        path.startsWith('/edit-profile') ||
+        path.startsWith('/settings') ||
+        path.startsWith('/plans') ||
+        path.startsWith('/achievements') ||
+        path.startsWith('/streak')) {
+      return 4;
+    }
+    return 0;
+  }
+
+  /// The middle slot is an action, not a page: a client publishes an
+  /// opportunity, a talent goes to the opportunities they can bid on.
+  Future<void> _create() async {
+    var business = false;
+    try {
+      final profile = await ref.read(myProfileProvider.future);
+      business = (profile?['account_type'] as String?) == 'business';
+    } catch (_) {
+      business = false;
+    }
+    if (!mounted) return;
+    context.push(business ? '/jobs/new' : '/jobs');
   }
 
   @override
@@ -51,9 +85,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     final bottomBar = MurexBottomBar(
       index: _selectedIndex(path),
       onSelect: (index) {
-        // the middle slot is the create action, not a page
         if (index == 2) {
-          context.push('/create');
+          _create();
           return;
         }
         context.go(_routes[index]);

@@ -101,6 +101,8 @@ const Map<String, String> enStrings = {
   'startChallenge': 'Start Challenge',
   'continueChallenge': 'Continue Challenge',
   'notifications': 'Notifications',
+  'noNotifications': 'No notifications yet',
+  'noNotificationsDesc': 'Anything that concerns you lands here.',
   'messages': 'Messages',
   'settings': 'Settings',
   'privacy': 'Privacy',
@@ -366,7 +368,6 @@ const Map<String, String> enStrings = {
   'saveDraft': 'Save draft',
   'draftSaved': 'Draft saved',
   'draftFound': 'You have a saved draft',
-  'draftResume': 'Resume it',
   'draftRestore': 'Resume it',
   'newPost': 'New post',
   'whatsNew':

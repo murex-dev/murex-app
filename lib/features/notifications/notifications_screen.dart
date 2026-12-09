@@ -212,11 +212,11 @@ class NotificationsListState extends ConsumerState<NotificationsList> {
       case 'conversation':
         context.push('/conversation/$entity');
       case 'story':
-        context.push('/stories/view/$entity');
+        context.push('/provider');
       case 'project':
         if ((actor ?? '').isNotEmpty) context.push('/user/$actor');
       case 'circle':
-        context.push('/circles');
+        context.push('/client');
       case 'challenge':
         context.push('/challenges');
       default:
