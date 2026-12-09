@@ -15,6 +15,8 @@ import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/gradient_button.dart';
 import '../../core/errors/failure_text.dart';
+import '../shell/murex_top_bar.dart';
+import '../../core/data/local_projects_store.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -34,10 +36,19 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   bool _followBusy = false;
   bool _isBlocked = false;
   bool _blockBusy = false;
-  late final Future<List<Map<String, dynamic>>> _projectsFuture =
-      _loadProjects();
+  late Future<List<Map<String, dynamic>>> _projectsFuture;
 
   Future<List<Map<String, dynamic>>> _loadProjects() async {
+    // my own profile shows the projects saved on this device as well as the
+    // ones the database already has, so a project added a moment ago is here
+    final local = <Map<String, dynamic>>[];
+    try {
+      if (AuthService().currentUser?.id == widget.userId) {
+        local.addAll(ref.read(localProjectsProvider));
+      }
+    } catch (_) {
+      // no store, no local rows: the database copy is enough
+    }
     try {
       final rows = await SupabaseService.client
           .from('projects')
@@ -46,9 +57,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           .filter('deleted_at', 'is', null)
           .order('created_at', ascending: false)
           .limit(6);
-      return (rows as List).cast<Map<String, dynamic>>();
+      final remote = (rows as List).cast<Map<String, dynamic>>();
+      return [...local, ...remote];
     } catch (_) {
-      return const [];
+      return local;
     }
   }
 
@@ -58,6 +70,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _projectsFuture = _loadProjects();
     _loadBlocked();
     _reload();
   }
@@ -291,11 +304,25 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           }
           final profile = snapshot.data;
           if (profile == null) {
-            return EmptyState(
-              icon: Icons.person_off_outlined,
-              title: l10n.t('noResultsFound'),
-              actionLabel: l10n.retry,
-              onAction: _reload,
+            // a person's page that cannot be read is not a search that found
+            // nothing: it says so, and it keeps a way back out of the screen
+            return Column(
+              children: [
+                MurexTopBar(
+                  title: Text(l10n.t('accountProfile')),
+                  showBack: true,
+                  onBack: () => context.pop(),
+                ),
+                Expanded(
+                  child: EmptyState(
+                    icon: Icons.person_off_outlined,
+                    title: l10n.t('profileUnavailable'),
+                    subtitle: l10n.t('profileUnavailableHint'),
+                    actionLabel: l10n.retry,
+                    onAction: _reload,
+                  ),
+                ),
+              ],
             );
           }
           final displayName =

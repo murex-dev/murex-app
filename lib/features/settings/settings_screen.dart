@@ -7,6 +7,7 @@ import '../../shared/providers/theme_mode_provider.dart';
 import '../../shared/widgets/language_switch.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/forward_chevron.dart';
+import '../../core/data/active_role.dart';
 
 /// Settings.
 ///
@@ -174,10 +175,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         icon: Icons.person_outline_rounded,
                         title:
                             _l(context, 'الاسم واليوزر', 'Name and username'),
-                        subtitle: _displayName.isEmpty
-                            ? '@$_username'
-                            : '$_displayName · @$_username',
+                        // never a lone "@": with nothing saved yet the row
+                        // asks for the name instead of printing punctuation
+                        subtitle: [
+                          if (_displayName.isNotEmpty) _displayName,
+                          if (_username.isNotEmpty) '@$_username',
+                        ].isEmpty
+                            ? _l(context, 'كمّل بياناتك', 'Add your name')
+                            : [
+                                if (_displayName.isNotEmpty) _displayName,
+                                if (_username.isNotEmpty) '@$_username',
+                              ].join(' · '),
                         onTap: () => context.push('/complete-profile'),
+                      ),
+                      _Divider(),
+                      // the role is chosen once and the app never offers to
+                      // change it: the account says who you are, and carries no
+                      // control that would suggest otherwise
+                      _Row(
+                        icon: Icons.badge_outlined,
+                        title: _l(context, 'دورك', 'Your role'),
+                        subtitle: ref.watch(activeRoleProvider) ==
+                                ActiveRole.client
+                            ? _l(
+                                context,
+                                'بتشغّل · صاحب مشروع أو شركة',
+                                'Hire · project or company owner')
+                            : _l(
+                                context,
+                                'بتشتغل · مبرمج أو صاحب مهارة',
+                                'Work · developer or skilled'),
                       ),
                       _Divider(),
                       _Row(

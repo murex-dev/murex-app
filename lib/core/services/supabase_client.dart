@@ -92,5 +92,6 @@ class SupabaseService {
   static bool get isSignedIn =>
       isInitialized && client.auth.currentUser != null;
 
-  static String? get currentUserId => client.auth.currentUser?.id;
+  static String? get currentUserId =>
+      isInitialized ? client.auth.currentUser?.id : null;
 }
