@@ -128,6 +128,7 @@ const Map<String, String> enStrings = {
   'programmersWorkedHint': 'Your first programmer',
   'completionLabel': 'Completion',
   'completionHint': 'Of the work accepted',
+  'ratingWord': 'ratings',
   'ratingLabel': 'rating',
   'completedWorks': 'completed',
   'earningsLabel': 'earnings',
