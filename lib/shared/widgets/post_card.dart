@@ -1,14 +1,18 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
-import 'shimmer.dart';
+import 'murex_glyphs.dart';
 
-/// A single feed post. Parses defensively — any missing field falls back to
-/// an empty string / no image instead of crashing.
+/// A single feed post.
+///
+/// The card sits above a tinted canvas, carries its own weight in type, keeps
+/// one accent, and shows something to look at: an image, a code fragment the
+/// author pasted, or a link card. Defensive parsing: any missing field falls
+/// back to an empty string instead of crashing.
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -16,6 +20,7 @@ class PostCard extends StatelessWidget {
     this.onTap,
     this.onLike,
     this.onComment,
+    this.onShare,
     this.isLiked = false,
     this.likeCount = 0,
     this.commentCount = 0,
@@ -32,21 +37,19 @@ class PostCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
+  final VoidCallback? onShare;
   final bool isLiked;
   final int likeCount;
   final int commentCount;
-
-  /// Profiles that liked the post, newest first. Rendered as the overlapping
-  /// avatar cluster above the counter row; empty hides the cluster.
   final List<Map<String, dynamic>> likedBy;
+
+  /// Kept so older call sites compile. Following lives on the profile and on
+  /// the people cards, never between the name and the menu.
   final bool showFollow;
   final bool isFollowing;
   final VoidCallback? onFollow;
 
-  /// Opens the post actions sheet (copy link, delete when it is yours).
   final VoidCallback? onMore;
-
-  /// Opens the author's profile. The header is the obvious tap target for it.
   final VoidCallback? onAuthorTap;
   final bool isOwnPost;
 
@@ -65,25 +68,52 @@ class PostCard extends StatelessWidget {
 
   String get _username => (_author['username'] as String?)?.trim() ?? '';
 
+  String get _authorId =>
+      (_author['id'] as String?)?.trim() ??
+      (post['author_id'] as String?)?.trim() ??
+      '';
+
   String get _avatarUrl =>
       (avatarPublicUrl(_author['avatar_path'] as String?))?.trim() ?? '';
 
   String get _body => (post['body'] as String?) ?? '';
 
   String? get _imageUrl {
-    // the schema stores a bucket-relative path (image_path); older rows may
-    // still carry a full URL, so accept both and resolve to something usable
     final url = postImagePublicUrl(
         (post['image_path'] ?? post['image_url']) as String?);
     return (url == null || url.trim().isEmpty) ? null : url.trim();
   }
 
-  String _formatDate() {
+  /// Time reads as how long ago, not as a date stamp. Arabic counts in its own
+  /// grammar: one, two, a few, then the plain noun.
+  String _relativeTime(AppLocalizations l10n) {
     final raw = post['created_at'];
     if (raw is! String) return '';
-    final date = DateTime.tryParse(raw);
+    final date = DateTime.tryParse(raw)?.toLocal();
     if (date == null) return '';
+    final diff = DateTime.now().difference(date);
+    if (diff.isNegative || diff.inMinutes < 1) return l10n.t('justNow');
+    if (diff.inMinutes < 60) {
+      return _ago(l10n, diff.inMinutes, 'minutesAgo', 'دقيقة', 'دقيقتين',
+          'دقائق', 'دقيقة');
+    }
+    if (diff.inHours < 24) {
+      return _ago(
+          l10n, diff.inHours, 'hoursAgo', 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+    }
+    if (diff.inDays < 30) {
+      return _ago(l10n, diff.inDays, 'daysAgo', 'يوم', 'يومين', 'أيام', 'يوم');
+    }
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  String _ago(AppLocalizations l10n, int n, String key, String one, String two,
+      String few, String many) {
+    if (!l10n.isArabic) return l10n.t(key).replaceAll('%s', '$n');
+    if (n == 1) return 'من $one';
+    if (n == 2) return 'من $two';
+    if (n <= 10) return 'من $n $few';
+    return 'من $n $many';
   }
 
   @override
@@ -91,23 +121,29 @@ class PostCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final date = _formatDate();
+    final accent = avatarColorFor(_authorId);
+    final time = _relativeTime(l10n);
+    final imageUrl = _imageUrl;
+    final likes = likeCount > 0
+        ? likeCount
+        : ((post['like_count'] as num?)?.toInt() ?? 0);
+    final comments = commentCount > 0
+        ? commentCount
+        : ((post['comment_count'] as num?)?.toInt() ?? 0);
     final cardColor = isDark ? AppColors.darkSurface : Colors.white;
-    final borderColor =
-        isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder;
+    final segments = _segments(_body);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+      margin: const EdgeInsets.fromLTRB(14, 5, 14, 11),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
             color:
-                AppColors.brandViolet.withValues(alpha: isDark ? 0.06 : 0.035),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+                const Color(0xFF1B2130).withValues(alpha: isDark ? 0.20 : 0.07),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -117,175 +153,200 @@ class PostCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     GestureDetector(
                       onTap: onAuthorTap,
-                      child: GradientRing(
-                        size: 50,
-                        thickness: 2,
-                        child: CircleAvatar(
-                          backgroundColor: isDark
-                              ? AppColors.darkChipTint
-                              : AppColors.lightChipTint,
-                          backgroundImage: _avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(_avatarUrl)
-                              : null,
-                          child: _avatarUrl.isEmpty
-                              ? Text(
-                                  _displayName.isNotEmpty
-                                      ? _displayName[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.darkPrimaryText
-                                        : AppColors.lightPrimaryText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                          image: _avatarUrl.isNotEmpty
+                              ? DecorationImage(
+                                  image: CachedNetworkImageProvider(_avatarUrl),
+                                  fit: BoxFit.cover,
                                 )
                               : null,
                         ),
+                        child: _avatarUrl.isNotEmpty
+                            ? null
+                            : Text(
+                                avatarInitialFor(_displayName),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: InkWell(
+                      child: GestureDetector(
                         onTap: onAuthorTap,
-                        borderRadius: BorderRadius.circular(10),
+                        behavior: HitTestBehavior.opaque,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _displayName,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.2,
+                                      color: Color(0xFF111827),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (isOwnPost) ...[
+                                  const SizedBox(width: 6),
+                                  // One accent per card: a violet dot, not a pill.
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.lightAccent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    l10n.t('yourPost'),
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.lightAccent,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
                             Text(
-                              _displayName,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                              [
+                                if (_username.isNotEmpty) '@$_username',
+                                if (time.isNotEmpty) time,
+                              ].join('  ·  '),
+                              textDirection: TextDirection.rtl,
+                              textAlign: TextAlign.start,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF8A93A8),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (_username.isNotEmpty || date.isNotEmpty)
-                              // The handle and date read left to right even inside
-                              // an RTL layout, otherwise the @ jumps to the end.
-                              Text(
-                                [
-                                  if (_username.isNotEmpty) '@$_username',
-                                  if (date.isNotEmpty) date,
-                                ].join(' · '),
-                                textDirection: TextDirection.ltr,
-                                textAlign: TextAlign.start,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
                           ],
                         ),
                       ),
                     ),
-                    if (showFollow && onFollow != null) ...[
-                      const SizedBox(width: 8),
-                      _FollowPill(
-                        isFollowing: isFollowing,
-                        onTap: onFollow!,
-                      ),
-                    ],
-                    const SizedBox(width: 6),
                     InkWell(
                       onTap: onMore,
                       borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Icon(Icons.more_horiz_rounded,
-                            size: 20,
-                            color: theme.colorScheme.onSurfaceVariant),
+                      child: const Padding(
+                        padding: EdgeInsets.all(5),
+                        child: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 19,
+                          color: Color(0xFF9AA3B7),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                if (_body.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(_body,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+                for (final segment in segments) ...[
+                  const SizedBox(height: 11),
+                  if (segment.code != null)
+                    _CodeFragment(lang: segment.lang, code: segment.code!)
+                  else if (segment.link != null)
+                    _LinkCard(url: segment.link!)
+                  else
+                    Text(
+                      segment.text!.trim(),
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        height: 1.45,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.1,
+                        color: Color(0xFF1B2130),
+                      ),
+                    ),
                 ],
-                if (_imageUrl != null) ...[
+                if (imageUrl != null) ...[
                   const SizedBox(height: 12),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: _imageUrl!,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => const ShimmerBox(
-                        height: 180,
-                        radius: 14,
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        height: 120,
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.brandGradientSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 10,
+                      child: CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: isDark
+                              ? AppColors.darkChipTint
+                              : const Color(0xFFF1F3F9),
                         ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.image_outlined,
-                            color: AppColors.brandViolet),
+                        errorWidget: (context, url, error) => Container(
+                          color: isDark
+                              ? AppColors.darkChipTint
+                              : const Color(0xFFF1F3F9),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.image_not_supported_outlined,
+                              size: 22, color: Color(0xFF8A93A8)),
+                        ),
                       ),
                     ),
                   ),
                 ],
-                if (likedBy.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _LikedByRow(profiles: likedBy, isDark: isDark),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                const SizedBox(height: 6),
+                Row(
                   children: [
-                    _CounterChip(
-                      icon: isLiked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      label: '$likeCount',
-                      onTap: onLike,
-                      tint: isLiked
-                          ? (isDark
-                              ? AppColors.darkRoseTint
-                              : AppColors.lightRoseTint)
-                          : null,
-                      color: isLiked
-                          ? const Color(0xFFEC4899)
-                          : theme.colorScheme.onSurfaceVariant,
-                      animate: isLiked,
+                    Expanded(
+                      child: _PostAction(
+                        glyph: MurexGlyph.like(
+                          color: isLiked
+                              ? AppColors.lightAccent
+                              : const Color(0xFF6E7891),
+                          filled: isLiked,
+                        ),
+                        count: likes,
+                        active: isLiked,
+                        onTap: onLike,
+                        popOnActivate: true,
+                      ),
                     ),
-                    _CounterChip(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      label: '$commentCount',
-                      onTap: onComment,
-                      color: AppColors.brandBlue,
-                      tint: isDark
-                          ? const Color(0xFF152036)
-                          : const Color(0xFFEFF6FF),
+                    Expanded(
+                      child: _PostAction(
+                        glyph: const MurexGlyph.comment(
+                          color: Color(0xFF6E7891),
+                        ),
+                        count: comments,
+                        onTap: onComment ?? onTap,
+                      ),
                     ),
-                    _CounterChip(
-                      icon: Icons.ios_share_rounded,
-                      label: l10n.share,
-                      color: AppColors.brandViolet,
-                      tint: isDark
-                          ? const Color(0xFF1E1733)
-                          : const Color(0xFFF5F3FF),
-                      onTap: () {
-                        final text = _username.isNotEmpty
-                            ? 'MuRex post by @$_username'
-                            : 'MuRex post';
-                        Clipboard.setData(ClipboardData(text: text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.t('share'))),
-                        );
-                      },
+                    Expanded(
+                      child: _PostAction(
+                        glyph: const MurexGlyph.share(
+                          color: Color(0xFF6E7891),
+                        ),
+                        label: l10n.t('share'),
+                        onTap: onShare ?? onTap,
+                      ),
                     ),
                   ],
                 ),
@@ -298,225 +359,294 @@ class PostCard extends StatelessWidget {
   }
 }
 
-/// A pill with an icon and a count. Tapping it gives a small press feedback
-/// so the row feels alive rather than printed on the screen.
-class _CounterChip extends StatefulWidget {
-  const _CounterChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-    this.tint,
-    this.onTap,
-    this.animate = false,
-  });
+/// The body split into prose, pasted code and bare links, so a developer's
+/// post carries something to look at instead of a wall of text.
+class _Segment {
+  _Segment.text(this.text)
+      : code = null,
+        lang = null,
+        link = null;
+  _Segment.code(this.lang, this.code)
+      : text = null,
+        link = null;
+  _Segment.link(this.link)
+      : text = null,
+        code = null,
+        lang = null;
 
-  final IconData icon;
-  final String label;
-  final Color color;
-  final Color? tint;
-  final VoidCallback? onTap;
-  final bool animate;
-
-  @override
-  State<_CounterChip> createState() => _CounterChipState();
+  final String? text;
+  final String? code;
+  final String? lang;
+  final String? link;
 }
 
-class _CounterChipState extends State<_CounterChip> {
-  bool _pressed = false;
+final _fence = RegExp(r'```(\w*)\r?\n?([\s\S]*?)```');
+final _bareUrl = RegExp(r'^https?://\S+$');
+
+/// Text that contains a link is split so the link can be a card of its own.
+void _pushText(List<_Segment> out, String text) {
+  if (_bareUrl.hasMatch(text)) {
+    out.add(_Segment.link(text));
+    return;
+  }
+  var rest = text;
+  while (true) {
+    final match = _inlineUrl.firstMatch(rest);
+    if (match == null) break;
+    final before = rest.substring(0, match.start).trim();
+    if (before.isNotEmpty) out.add(_Segment.text(before));
+    out.add(_Segment.link(match.group(0)!));
+    rest = rest.substring(match.end).trim();
+  }
+  if (rest.isNotEmpty) out.add(_Segment.text(rest));
+}
+
+final _inlineUrl = RegExp(r'https?://[^\s]+');
+
+List<_Segment> _segments(String body) {
+  if (body.trim().isEmpty) return const [];
+  final out = <_Segment>[];
+  var index = 0;
+  for (final match in _fence.allMatches(body)) {
+    if (match.start > index) {
+      final before = body.substring(index, match.start).trim();
+      if (before.isNotEmpty) _pushText(out, before);
+    }
+    out.add(_Segment.code(match.group(1) ?? '', match.group(2) ?? ''));
+    index = match.end;
+  }
+  if (index < body.length) {
+    final rest = body.substring(index).trim();
+    if (rest.isNotEmpty) _pushText(out, rest);
+  }
+  return out;
+}
+
+/// A pasted fragment, set the way an editor shows it: dark surface, a language
+/// label, monospaced lines.
+class _CodeFragment extends StatelessWidget {
+  const _CodeFragment({required this.lang, required this.code});
+
+  final String? lang;
+  final String code;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AnimatedScale(
-      scale: _pressed ? 0.94 : 1.0,
-      duration: const Duration(milliseconds: 110),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        decoration: BoxDecoration(
-          color: widget.tint ?? theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedScale(
-                    scale: widget.animate ? 1.12 : 1.0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutBack,
-                    child: Icon(widget.icon, size: 16, color: widget.color),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: widget.color,
+    final lines = code.trim().split('\n');
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF111827),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Row(
+              children: [
+                for (final dot in const [
+                  Color(0xFFFF5F57),
+                  Color(0xFFFEBC2E),
+                  Color(0xFF28C840),
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 5),
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration:
+                          BoxDecoration(color: dot, shape: BoxShape.circle),
                     ),
                   ),
-                ],
-              ),
+                const Spacer(),
+                if ((lang ?? '').isNotEmpty)
+                  Text(
+                    lang!.toUpperCase(),
+                    style: const TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: Color(0xFF7C89A8),
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final line in lines.take(14))
+                  Text(
+                    line.isEmpty ? ' ' : line,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    // A long line wraps inside the block. Cut off at the card's
+                    // edge it reads as a broken post, not as code.
+                    softWrap: true,
+                    style: const TextStyle(
+                      fontFamily: 'JetBrainsMono',
+                      fontSize: 10.5,
+                      height: 1.65,
+                      color: Color(0xFFD7DEF0),
+                    ),
+                  ),
+                if (lines.length > 14)
+                  const Text(
+                    '…',
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 11,
+                        color: Color(0xFF7C89A8)),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Overlapping avatar cluster with the «أعجبهم» line: the cheapest, warmest
-/// piece of social proof a feed post can carry.
-class _LikedByRow extends StatelessWidget {
-  const _LikedByRow({required this.profiles, required this.isDark});
+/// A bare link becomes a card instead of a naked URL.
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({required this.url});
 
-  final List<Map<String, dynamic>> profiles;
-  final bool isDark;
-
-  String _name(Map<String, dynamic> p) {
-    final n = (p['display_name'] as String?)?.trim() ?? '';
-    if (n.isNotEmpty) return n;
-    return (p['username'] as String?)?.trim() ?? '';
-  }
+  final String url;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final shown = profiles.take(3).toList();
-    final extra = profiles.length - shown.length;
-    final first = shown.isEmpty ? '' : _name(shown.first);
-    final ring = isDark ? AppColors.darkSurface : Colors.white;
-    final label = [
-      if (first.isNotEmpty) first,
-      if (extra > 0) '+$extra',
-    ].join(' ');
+    final uri = Uri.tryParse(url);
+    final host = (uri?.host ?? url).replaceFirst('www.', '');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F7FC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE6EAF4)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(Icons.link_rounded,
+                size: 16, color: Color(0xFF5B6478)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  host,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1B2130),
+                  ),
+                ),
+                Text(
+                  uri?.path.isNotEmpty == true ? uri!.path : url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.start,
+                  style:
+                      const TextStyle(fontSize: 10.5, color: Color(0xFF8A93A8)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    return Row(
-      children: [
-        SizedBox(
-          height: 24,
-          width: 22.0 + 13.0 * (shown.length - 1),
-          child: Stack(
-            clipBehavior: Clip.none,
+/// One of the three equal targets under a post: it reacts on press, and the
+/// count slides to its new value instead of snapping.
+class _PostAction extends StatelessWidget {
+  const _PostAction({
+    required this.glyph,
+    this.count,
+    this.label,
+    this.onTap,
+    this.active = false,
+    this.popOnActivate = false,
+  });
+
+  final Widget glyph;
+  final int? count;
+  final String? label;
+  final VoidCallback? onTap;
+  final bool active;
+  final bool popOnActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? AppColors.lightAccent : const Color(0xFF5B6478);
+    final text = label ?? (count == null ? '' : '$count');
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.25,
+      child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (var i = 0; i < shown.length; i++)
-                Positioned(
-                  right: i * 13.0,
-                  child: Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration:
-                        BoxDecoration(color: ring, shape: BoxShape.circle),
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        gradient: AppColors.brandGradient,
-                        shape: BoxShape.circle,
+              AnimatedScale(
+                scale: active && popOnActivate ? 1.14 : 1,
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutBack,
+                child: glyph,
+              ),
+              if (text.isNotEmpty) ...[
+                const SizedBox(width: 5),
+                Flexible(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SizeTransition(
+                        sizeFactor: animation,
+                        axis: Axis.horizontal,
+                        child: child,
                       ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _name(shown[i]).isNotEmpty
-                            ? _name(shown[i])[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    ),
+                    child: Text(
+                      text,
+                      key: ValueKey<String>(text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
                       ),
                     ),
                   ),
                 ),
+              ],
             ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label.isEmpty
-                ? AppLocalizations.of(context).t('likedBy')
-                : '${AppLocalizations.of(context).t('likedBy')} $label',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The gradient «متابعة» pill. It is the one bright call to action on a post
-/// that is not yours, and it switches to a quiet outlined state once followed.
-class _FollowPill extends StatelessWidget {
-  const _FollowPill({required this.isFollowing, required this.onTap});
-
-  final bool isFollowing;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final label = isFollowing ? l10n.following : l10n.follow;
-
-    if (isFollowing) {
-      return OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 30),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        ),
-        child: Text(label,
-            style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurfaceVariant)),
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.brandViolet.withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
           ),
         ),
       ),
+    ),
     );
   }
 }

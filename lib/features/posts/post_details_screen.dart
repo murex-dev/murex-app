@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,11 +6,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../shared/widgets/comment_row.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/shimmer.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Post details: the post on top, its real comments below, and a
 /// comment input that inserts into the `comments` table.
@@ -31,6 +33,9 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   Future<Map<String, dynamic>?>? _postFuture;
   Future<List<Map<String, dynamic>>>? _commentsFuture;
   bool _sending = false;
+  String? _replyToId;
+  String _replyToName = '';
+  final Set<String> _likedComments = {};
 
   @override
   void initState() {
@@ -100,16 +105,21 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
         'post_id': widget.postId,
         'author_id': userId,
         'body': body,
+        if (_replyToId != null) 'parent_comment_id': _replyToId,
       });
       _commentController.clear();
       if (mounted) {
-        setState(() => _commentsFuture = _loadComments());
+        setState(() {
+          _replyToId = null;
+          _replyToName = '';
+          _commentsFuture = _loadComments();
+        });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }
@@ -137,12 +147,11 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
           'user_id': userId,
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _liked = liked);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady'))),
+        SnackBar(content: Text(failureText(context, e))),
       );
     }
   }
@@ -170,6 +179,34 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                 );
               },
             ),
+            if (!isOwn)
+              ListTile(
+                leading:
+                    const Icon(Icons.block_rounded, color: Color(0xFFDC2626)),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'ar'
+                      ? 'احظر صاحب البوست'
+                      : 'Block the author',
+                  style: const TextStyle(color: Color(0xFFDC2626)),
+                ),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final me = AuthService().currentUser?.id;
+                  final author = post['author_id']?.toString() ?? '';
+                  if (me == null || author.isEmpty) return;
+                  try {
+                    await SupabaseService.client
+                        .from('blocks')
+                        .insert({'blocker_id': me, 'blocked_id': author});
+                    if (mounted) context.pop();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(failureText(context, e))));
+                    }
+                  }
+                },
+              ),
             if (isOwn)
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded,
@@ -183,10 +220,10 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                       'deleted_at': DateTime.now().toUtc().toIso8601String()
                     }).eq('id', postId);
                     if (mounted) context.pop();
-                  } catch (_) {
+                  } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.t('backendNotReady'))));
+                          SnackBar(content: Text(failureText(context, e))));
                     }
                   }
                 },
@@ -200,10 +237,30 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('post'))),
+      // The back control is pinned to the reading-start side of the bar, which
+      // is the right in Arabic, whatever the surrounding app bar defaults do.
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AppBar(
+            automaticallyImplyLeading: false,
+            leading: IconButton(
+              tooltip: l10n.t('back'),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ),
+        ),
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _postFuture,
         builder: (context, postSnapshot) {
@@ -227,141 +284,225 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
                   future: _commentsFuture,
                   builder: (context, commentsSnapshot) {
                     final comments = commentsSnapshot.data ?? [];
-                    return ListView(
-                      children: [
-                        PostCard(
-                          post: post,
-                          isLiked: _liked,
-                          likeCount:
-                              ((post['like_count'] as num?)?.toInt() ?? 0) +
-                                  (_liked ? 1 : 0),
-                          commentCount:
-                              (post['comment_count'] as num?)?.toInt() ?? 0,
-                          onLike: () => _toggleLike(post),
-                          onComment: () => _commentFocus.requestFocus(),
-                          onAuthorTap: (post['author_id']?.toString() ?? '')
-                                  .isEmpty
-                              ? null
-                              : () =>
-                                  context.push('/user/${post['author_id']}'),
-                          onMore: () => _openActions(post),
-                        ),
-                        const Divider(height: 1),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Text(
-                            l10n.comment,
-                            style: theme.textTheme.titleMedium,
+                    return Container(
+                      color: const Color(0xFFFBFCFE),
+                      child: ListView(
+                        children: [
+                          PostCard(
+                            post: post,
+                            isLiked: _liked,
+                            likeCount:
+                                ((post['like_count'] as num?)?.toInt() ?? 0) +
+                                    (_liked ? 1 : 0),
+                            commentCount:
+                                (post['comment_count'] as num?)?.toInt() ?? 0,
+                            onLike: () => _toggleLike(post),
+                            onComment: () => _commentFocus.requestFocus(),
+                            onAuthorTap: (post['author_id']?.toString() ?? '')
+                                    .isEmpty
+                                ? null
+                                : () =>
+                                    context.push('/user/${post['author_id']}'),
+                            onMore: () => _openActions(post),
                           ),
-                        ),
-                        if (commentsSnapshot.connectionState ==
-                            ConnectionState.waiting)
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        else if (comments.isEmpty)
-                          EmptyState(
-                            icon: Icons.chat_bubble_outline,
-                            title: l10n.t('noCommentsYet'),
-                          )
-                        else
-                          ...comments.map((comment) {
-                            final profile = comment['profiles'];
-                            final profileMap = profile is Map
-                                ? Map<String, dynamic>.from(profile)
-                                : <String, dynamic>{};
-                            final name = (profileMap['display_name'] as String?)
-                                    ?.trim() ??
-                                (profileMap['username'] as String?)?.trim() ??
-                                '';
-                            final avatarUrl = (avatarPublicUrl(
-                                        profileMap['avatar_path'] as String?))
-                                    ?.trim() ??
-                                '';
-                            return ListTile(
-                              leading: GradientRing(
-                                size: 48,
-                                thickness: 2,
-                                child: CircleAvatar(
-                                  backgroundColor:
-                                      theme.colorScheme.secondaryContainer,
-                                  backgroundImage: avatarUrl.isNotEmpty
-                                      ? CachedNetworkImageProvider(avatarUrl)
-                                      : null,
-                                  child: avatarUrl.isEmpty
-                                      ? Text(
-                                          name.isNotEmpty
-                                              ? name[0].toUpperCase()
-                                              : '?',
-                                          style: TextStyle(
-                                            color: theme.colorScheme
-                                                .onSecondaryContainer,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              title: Text(
-                                name,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (comment['body'] as String?) ?? '',
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                            child: Row(
+                              children: [
+                                Text(
+                                  l10n.t('commentsTitle'),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1B2130),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _formatDate(comment['created_at']),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.brandBlue,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${comments.length}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
                                     ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (commentsSnapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (comments.isEmpty)
+                            EmptyState(
+                              icon: Icons.chat_bubble_outline,
+                              title: l10n.t('noCommentsYet'),
+                            )
+                          else ...[
+                            ..._buildThread(comments, l10n),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 16, bottom: 26),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 2,
+                                    color: const Color(0xFFD7DCEA),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n.t('endOfComments'),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF6E7891),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 22,
+                                    height: 2,
+                                    color: const Color(0xFFD7DCEA),
                                   ),
                                 ],
                               ),
-                            );
-                          }),
-                      ],
+                            ),
+                          ],
+                        ],
+                      ),
                     );
                   },
                 ),
               ),
               SafeArea(
                 top: false,
+                minimum: const EdgeInsets.only(bottom: 10),
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: theme.dividerColor),
-                    ),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: Color(0xFFEEF1F8))),
                   ),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _commentController,
-                          decoration: InputDecoration(
-                            hintText: l10n.t('writeComment'),
+                      if (_replyToId != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.reply_rounded,
+                                  size: 14, color: AppColors.lightAccent),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  l10n.t('replyingTo').replaceAll(
+                                      '%s',
+                                      _replyToName.isEmpty
+                                          ? l10n.comment
+                                          : _replyToName),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.lightAccent,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => setState(() {
+                                  _replyToId = null;
+                                  _replyToName = '';
+                                }),
+                                child: const Icon(Icons.close,
+                                    size: 15, color: Color(0xFF8A93A8)),
+                              ),
+                            ],
                           ),
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _sendComment(),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: _sending
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.send),
-                        onPressed: _sending ? null : _sendComment,
+                      Row(
+                        children: [
+                          const GradientRing(
+                            size: 30,
+                            thickness: 1.5,
+                            spin: false,
+                            child: CircleAvatar(
+                              radius: 12,
+                              backgroundColor: AppColors.lightTint,
+                              child: Icon(
+                                Icons.person_outline,
+                                size: 15,
+                                color: AppColors.brandBlue,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.lightTint,
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                    color: AppColors.lightTintBorder),
+                              ),
+                              child: TextField(
+                                controller: _commentController,
+                                focusNode: _commentFocus,
+                                style: const TextStyle(fontSize: 13),
+                                textInputAction: TextInputAction.send,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
+                                  hintText: l10n.t('writeComment'),
+                                  hintStyle: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF9AA3B7),
+                                  ),
+                                ),
+                                onSubmitted: (_) => _sendComment(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: _sending ? null : _sendComment,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.brandGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: _sending
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.send_rounded,
+                                      size: 17, color: Colors.white),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -372,5 +513,147 @@ class _PostDetailsScreenState extends ConsumerState<PostDetailsScreen> {
         },
       ),
     );
+  }
+
+  String _nameOf(Map<String, dynamic> comment) {
+    final profile = comment['profiles'];
+    final map = profile is Map
+        ? Map<String, dynamic>.from(profile)
+        : <String, dynamic>{};
+    return (map['display_name'] as String?)?.trim() ??
+        (map['username'] as String?)?.trim() ??
+        '';
+  }
+
+  String? _avatarOf(Map<String, dynamic> comment) {
+    final profile = comment['profiles'];
+    final map = profile is Map
+        ? Map<String, dynamic>.from(profile)
+        : <String, dynamic>{};
+    return avatarPublicUrl(map['avatar_path'] as String?);
+  }
+
+  void _startReply(Map<String, dynamic> comment) {
+    setState(() {
+      _replyToId = comment['id']?.toString();
+      _replyToName = _nameOf(comment);
+    });
+    _commentFocus.requestFocus();
+  }
+
+  Future<void> _toggleCommentLike(Map<String, dynamic> comment) async {
+    final id = comment['id']?.toString();
+    final userId = AuthService().currentUser?.id;
+    if (id == null || userId == null) return;
+    final liked = _likedComments.contains(id);
+    setState(() {
+      if (liked) {
+        _likedComments.remove(id);
+      } else {
+        _likedComments.add(id);
+      }
+    });
+    try {
+      if (liked) {
+        await SupabaseService.client
+            .from('comment_likes')
+            .delete()
+            .eq('comment_id', id)
+            .eq('user_id', userId);
+      } else {
+        await SupabaseService.client
+            .from('comment_likes')
+            .insert({'comment_id': id, 'user_id': userId});
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (liked) {
+          _likedComments.add(id);
+        } else {
+          _likedComments.remove(id);
+        }
+      });
+    }
+  }
+
+  /// Roots with their replies nested under them. A reply whose parent is not
+  /// in this page's list is shown as a root so nothing disappears.
+  List<Widget> _buildThread(
+    List<Map<String, dynamic>> comments,
+    AppLocalizations l10n,
+  ) {
+    final ids = comments.map((c) => c['id'].toString()).toSet();
+    final roots = <Map<String, dynamic>>[];
+    final replies = <String, List<Map<String, dynamic>>>{};
+    for (final comment in comments) {
+      final parent = comment['parent_comment_id']?.toString() ?? '';
+      if (parent.isEmpty || !ids.contains(parent)) {
+        roots.add(comment);
+      } else {
+        replies.putIfAbsent(parent, () => []).add(comment);
+      }
+    }
+    final out = <Widget>[];
+    for (final root in roots) {
+      final rootId = root['id'].toString();
+      final rootReplies = replies[rootId] ?? const <Map<String, dynamic>>[];
+      out.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: CommentRow(
+            accountId: root['author_id']?.toString(),
+            name: _nameOf(root),
+            avatarUrl: _avatarOf(root),
+            body: (root['body'] as String?) ?? '',
+            timeLabel: _formatDate(root['created_at']),
+            onReply: () => _startReply(root),
+            onLike: () => _toggleCommentLike(root),
+            likeCount: (root['like_count'] as num?)?.toInt() ?? 0,
+            liked: _likedComments.contains(rootId),
+          ),
+        ),
+      );
+      if (rootReplies.isNotEmpty) {
+        out.add(
+          Padding(
+            padding:
+                const EdgeInsetsDirectional.only(start: 62, end: 16, top: 2),
+            child: Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 10, 6),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: BorderDirectional(
+                  start: BorderSide(color: AppColors.lightAccent, width: 3),
+                ),
+                borderRadius: BorderRadiusDirectional.horizontal(
+                  start: Radius.zero,
+                  end: Radius.circular(14),
+                ),
+              ),
+              child: Column(
+                children: [
+                  for (final reply in rootReplies)
+                    CommentRow(
+                      accountId: reply['author_id']?.toString(),
+                      name: _nameOf(reply),
+                      avatarUrl: _avatarOf(reply),
+                      body: (reply['body'] as String?) ?? '',
+                      timeLabel: _formatDate(reply['created_at']),
+                      replyToName: _nameOf(root),
+                      isReply: true,
+                      onReply: () => _startReply(reply),
+                      onLike: () => _toggleCommentLike(reply),
+                      likeCount: (reply['like_count'] as num?)?.toInt() ?? 0,
+                      liked: _likedComments.contains(reply['id'].toString()),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return out;
   }
 }

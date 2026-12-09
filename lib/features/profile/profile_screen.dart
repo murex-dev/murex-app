@@ -1,21 +1,28 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/auth_service.dart';
-import '../../core/constants/app_constants.dart';
+import '../../core/data/talent_repository.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/places.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/avatar_palette.dart';
+import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/project_card.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
-import '../../core/utils/storage_urls.dart';
-import '../../shared/widgets/shimmer.dart';
+import '../../shared/widgets/verified_badge.dart';
 
-/// My profile (spec §16): real profile row + my real posts, real
-/// follower/following counts. Projects / Timeline / Achievements tabs
-/// show honest empty states until their backends land.
+/// My profile: cover behind the avatar, bio, streak, and four tabs
+/// (posts, projects, achievements, about) reading real tables.
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -26,8 +33,11 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<Map<String, dynamic>?>? _profileFuture;
   Future<List<Map<String, dynamic>>>? _postsFuture;
-  Future<int>? _followersFuture;
-  Future<int>? _followingFuture;
+  Future<List<Map<String, dynamic>>>? _projectsFuture;
+  Future<Map<String, dynamic>>? _numbersFuture;
+  Future<Map<String, dynamic>?>? _streakFuture;
+  int _followers = 0;
+  int _following = 0;
 
   @override
   void initState() {
@@ -38,23 +48,120 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _reload() {
     final userId = AuthService().currentUser?.id;
     setState(() {
-      _profileFuture = AuthService().fetchMyProfile();
-      _postsFuture = _loadMyPosts(userId);
-      _followersFuture = _countFollows('following_id', userId);
-      _followingFuture = _countFollows('follower_id', userId);
+      _profileFuture = _loadProfile(userId);
+      _postsFuture = _loadPosts(userId);
+      _projectsFuture = _loadProjects(userId);
+      _numbersFuture = const TalentRepository().loadMyNumbers(userId);
+      _streakFuture = _loadStreak(userId);
     });
+    _loadCounts(userId);
   }
 
-  Future<List<Map<String, dynamic>>> _loadMyPosts(String? userId) async {
+  /// The cover is his own photo: pick one, put it in the `covers` bucket, and
+  /// point the row at the path. A failure says so and leaves the old cover.
+  Future<void> _pickCover() async {
+    final uid = AuthService().currentUser?.id;
+    if (uid == null) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+    try {
+      final path = '$uid/cover.jpg';
+      await SupabaseService.client.storage.from('covers').upload(
+            path,
+            File(picked.path),
+            fileOptions: const FileOptions(upsert: true),
+          );
+      await SupabaseService.client
+          .from('profiles')
+          .update({'cover_path': path}).eq('id', uid);
+      if (!mounted) return;
+      _reload();
+    } catch (_) {
+      if (!mounted) return;
+      final ar = Localizations.localeOf(context).languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ar
+                ? 'مقدرتش أحفظ صورة الغلاف'
+                : 'Could not save the cover photo',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _loadCounts(String? userId) async {
+    if (userId == null) return;
+    try {
+      final followers = await SupabaseService.client
+          .from('follows')
+          .select('follower_id')
+          .eq('following_id', userId)
+          .count(CountOption.exact);
+      final following = await SupabaseService.client
+          .from('follows')
+          .select('following_id')
+          .eq('follower_id', userId)
+          .count(CountOption.exact);
+      if (!mounted) return;
+      setState(() {
+        _followers = followers.count;
+        _following = following.count;
+      });
+    } catch (_) {
+      // Counts stay at zero rather than blocking the screen.
+    }
+  }
+
+  Future<Map<String, dynamic>?> _loadProfile(String? userId) async {
+    if (userId == null) return null;
+    try {
+      final row = await SupabaseService.client
+          .from('profiles')
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
+      if (row == null) return null;
+      return Map<String, dynamic>.from(row as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPosts(String? userId) async {
     if (userId == null) return [];
     try {
       final rows = await SupabaseService.client
           .from('posts')
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .filter('deleted_at', 'is', null)
           .eq('author_id', userId)
           .order('created_at', ascending: false)
-          .limit(AppConstants.feedPageSize);
+          .limit(30);
+      return (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .where((post) => post['deleted_at'] == null)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadProjects(String? userId) async {
+    if (userId == null) return [];
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select()
+          .eq('owner_id', userId)
+          .filter('deleted_at', 'is', null)
+          .order('created_at', ascending: false);
       return (rows as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -63,250 +170,700 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<int> _countFollows(String column, String? userId) async {
-    if (userId == null) return 0;
+
+  Future<Map<String, dynamic>?> _loadStreak(String? userId) async {
+    if (userId == null) return null;
     try {
-      final rows = await SupabaseService.client
-          .from('follows')
-          .select('id')
-          .eq(column, userId);
-      return (rows as List).length;
+      final row = await SupabaseService.client
+          .from('streaks')
+          .select()
+          .eq('user_id', userId)
+          .maybeSingle();
+      if (row == null) return null;
+      return Map<String, dynamic>.from(row as Map);
     } catch (_) {
-      return 0;
+      return null;
     }
   }
 
-  Widget _stat(String label, Future<int> future, int fallback) {
-    return FutureBuilder<int>(
-      future: future,
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _profileFuture,
       builder: (context, snapshot) {
-        final value = snapshot.data ?? fallback;
-        return Column(
-          children: [
-            Text(
-              '$value',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingSkeleton();
+        }
+        final profile = snapshot.data ?? <String, dynamic>{};
+        return DefaultTabController(
+          length: 3,
+          child: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              SliverToBoxAdapter(child: _header(profile, l10n)),
+              SliverToBoxAdapter(child: _numbersStrip(l10n)),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _TabBarHeader(_tabBar(l10n)),
+              ),
+            ],
+            body: TabBarView(
+              children: [
+                _projectsTab(l10n),
+                _postsTab(l10n),
+                _aboutTab(profile, l10n),
+              ],
             ),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
+          ),
         );
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.profile),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settings,
-            onPressed: () => context.push('/settings'),
+  /// The four numbers that decide whether someone can be hired: how long they
+  /// have kept going, how they were rated, how much they have finished, and
+  /// what they have earned. Facts, not doors, so they stay on the page.
+  Widget _numbersStrip(AppLocalizations l10n) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _numbersFuture,
+      builder: (context, snapshot) {
+        final n = snapshot.data ?? const <String, dynamic>{};
+        final rating = (n['rating'] as num?)?.toDouble() ?? 0;
+        final completed = (n['completed'] as num?)?.toInt() ?? 0;
+        final streak = (n['streak'] as num?)?.toInt() ?? 0;
+        final earnings = (n['earnings'] as num?)?.toInt() ?? 0;
+        final tiles = <(IconData, String, String, Color)>[
+          (Icons.local_fire_department_rounded, '$streak',
+              l10n.t('daysInARow'), const Color(0xFFF97316)),
+          (Icons.star_rounded, rating > 0 ? rating.toStringAsFixed(1) : '\u2014',
+              l10n.t('ratingLabel'), const Color(0xFFF59E0B)),
+          (Icons.task_alt_rounded, '$completed', l10n.t('completedWorks'),
+              AppColors.brandViolet),
+          (Icons.account_balance_wallet_rounded,
+              earnings > 0 ? '$earnings' : '\u2014', l10n.t('earningsLabel'),
+              AppColors.lightSuccess),
+        ];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: Row(
+            children: [
+              for (var k = 0; k < tiles.length; k++) ...[
+                if (k > 0) const SizedBox(width: 8),
+                Expanded(child: _NumberTile(tile: tiles[k])),
+              ],
+            ],
           ),
-        ],
-      ),
-      body: FutureBuilder<Map<String, dynamic>?>(
-        future: _profileFuture,
-        builder: (context, profileSnapshot) {
-          if (profileSnapshot.connectionState == ConnectionState.waiting) {
-            return const LoadingSkeleton();
-          }
-          final profile = profileSnapshot.data ?? <String, dynamic>{};
-          final displayName =
-              (profile['display_name'] as String?)?.trim() ?? '';
-          final username = (profile['username'] as String?)?.trim() ?? '';
-          final bio = (profile['bio'] as String?)?.trim() ?? '';
-          final avatarUrl =
-              (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
-                  '';
+        );
+      },
+    );
+  }
 
-          return DefaultTabController(
-            length: 4,
-            child: NestedScrollView(
-              headerSliverBuilder: (context, innerBoxIsScrolled) {
-                return [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              GradientRing(
-                                size: 82,
-                                thickness: 2,
-                                child: CircleAvatar(
-                                  radius: 36,
-                                  backgroundColor:
-                                      theme.colorScheme.secondaryContainer,
-                                  backgroundImage: avatarUrl.isNotEmpty
-                                      ? CachedNetworkImageProvider(avatarUrl)
-                                      : null,
-                                  child: avatarUrl.isEmpty
-                                      ? Text(
-                                          displayName.isNotEmpty
-                                              ? displayName[0].toUpperCase()
-                                              : '?',
-                                          style: TextStyle(
-                                            fontSize: 28,
-                                            fontWeight: FontWeight.bold,
-                                            color: theme.colorScheme
-                                                .onSecondaryContainer,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child:
-                                    FutureBuilder<List<Map<String, dynamic>>>(
-                                  future: _postsFuture,
-                                  builder: (context, postsSnapshot) {
-                                    final postsCount =
-                                        postsSnapshot.data?.length ?? 0;
-                                    return Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceEvenly,
-                                      children: [
-                                        _stat(
-                                          l10n.posts,
-                                          Future.value(postsCount),
-                                          postsCount,
-                                        ),
-                                        _stat(
-                                          l10n.followers,
-                                          _followersFuture ?? Future.value(0),
-                                          0,
-                                        ),
-                                        _stat(
-                                          l10n.t('followingCount'),
-                                          _followingFuture ?? Future.value(0),
-                                          0,
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (displayName.isNotEmpty)
-                            Text(
-                              displayName,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          if (username.isNotEmpty)
-                            Text(
-                              '@$username',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          if (bio.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(bio, style: theme.textTheme.bodyMedium),
-                          ],
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton(
-                              onPressed: () =>
-                                  context.push('/complete-profile'),
-                              child: Text(l10n.editProfile),
-                            ),
-                          ),
-                        ],
+  TabBar _tabBar(AppLocalizations l10n) {
+    return TabBar(
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: AppColors.lightTint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      labelColor: AppColors.brandBlue,
+      unselectedLabelColor: const Color(0xFF8A93A8),
+      labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+      unselectedLabelStyle:
+          const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      tabs: [
+        Tab(text: l10n.projects),
+        Tab(text: l10n.posts),
+        Tab(text: l10n.t('aboutTab')),
+      ],
+    );
+  }
+
+  Widget _header(Map<String, dynamic> profile, AppLocalizations l10n) {
+    final displayName = (profile['display_name'] as String?)?.trim() ?? '';
+    final username = (profile['username'] as String?)?.trim() ?? '';
+    final bio = (profile['bio'] as String?)?.trim() ?? '';
+    final country = countryLabel(profile['country'] as String?);
+    final avatarUrl = avatarPublicUrl(profile['avatar_path'] as String?);
+    final coverUrl = coverPublicUrl(profile['cover_path'] as String?);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            GestureDetector(
+              onTap: _pickCover,
+              child: Container(
+                height: 150,
+                width: double.infinity,
+                decoration:
+                    const BoxDecoration(gradient: AppColors.brandGradient),
+                child: coverUrl == null
+                    ? const SizedBox.shrink()
+                    : CachedNetworkImage(
+                        imageUrl: coverUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => const SizedBox.shrink(),
+                        errorWidget: (context, url, error) =>
+                            const SizedBox.shrink(),
                       ),
-                    ),
-                  ),
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _TabBarHeader(
-                      TabBar(
-                        tabs: [
-                          Tab(text: l10n.posts),
-                          Tab(text: l10n.projects),
-                          Tab(text: l10n.timeline),
-                          Tab(text: l10n.achievements),
-                        ],
-                      ),
-                    ),
-                  ),
-                ];
-              },
-              body: TabBarView(
+              ),
+            ),
+            PositionedDirectional(
+              bottom: -42,
+              start: 16,
+              child: Container(
+                width: 92,
+                height: 92,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: avatarColorFor(profile['id']?.toString()),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                  image: (avatarUrl ?? '').isNotEmpty
+                      ? DecorationImage(
+                          image: CachedNetworkImageProvider(avatarUrl!),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: (avatarUrl ?? '').isEmpty
+                    ? Text(
+                        avatarInitialFor(displayName),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            PositionedDirectional(
+              top: 12,
+              end: 12,
+              child: Row(
                 children: [
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _postsFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const LoadingSkeleton();
-                      }
-                      final posts = snapshot.data ?? [];
-                      if (posts.isEmpty) {
-                        return EmptyState(
-                          icon: Icons.article_outlined,
-                          title: l10n.noPostsYet,
-                          subtitle: l10n.noPostsYetDesc,
-                        );
-                      }
-                      return ListView.separated(
-                        itemCount: posts.length,
-                        separatorBuilder: (context, index) =>
-                            const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final post = posts[index];
-                          final postId = post['id']?.toString() ?? '';
-                          return PostCard(
-                            post: post,
-                            onTap: () {
-                              if (postId.isNotEmpty) {
-                                context.push('/post/$postId');
-                              }
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
-                  EmptyState(
-                    icon: Icons.folder_outlined,
-                    title: l10n.t('noProjectsYet'),
-                  ),
-                  EmptyState(
-                    icon: Icons.timeline_outlined,
-                    title: l10n.t('noResultsYet'),
-                  ),
-                  EmptyState(
-                    icon: Icons.emoji_events_outlined,
-                    title: l10n.t('noAchievementsYet'),
+                  _CoverAction(
+                    icon: Icons.settings_outlined,
+                    onTap: () => context.push('/settings'),
                   ),
                 ],
               ),
             ),
+            PositionedDirectional(
+              top: 12,
+              start: 12,
+              child: _CoverAction(
+                icon: Icons.photo_camera_outlined,
+                onTap: _pickCover,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 50),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayName.isEmpty
+                                    ? l10n.t('you')
+                                    : displayName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B2130),
+                                ),
+                              ),
+                            ),
+                            if ((profile['verification_status'] as String?) ==
+                                'verified') ...[
+                              const SizedBox(width: 5),
+                              const VerifiedBadge(compact: true),
+                            ],
+                          ],
+                        ),
+                        if (username.isNotEmpty)
+                          Text(
+                            '@$username',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF8A93A8),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _PrimaryPill(
+                    label: l10n.editProfile,
+                    onTap: () => context.push('/edit-profile'),
+                  ),
+                ],
+              ),
+              if (bio.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  bio,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: Color(0xFF39404F),
+                  ),
+                ),
+              ],
+              if (country.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.place_outlined,
+                        size: 13, color: Color(0xFF8A93A8)),
+                    const SizedBox(width: 4),
+                    Text(
+                      country,
+                      style: const TextStyle(
+                          fontSize: 11.5, color: Color(0xFF8A93A8)),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              FutureBuilder<Map<String, dynamic>?>(
+                future: _streakFuture,
+                builder: (context, streakSnapshot) {
+                  final streak = streakSnapshot.data ?? const {};
+                  final current =
+                      (streak['current_streak'] as num?)?.toInt() ?? 0;
+                  final best = (streak['best_streak'] as num?)?.toInt() ?? 0;
+                  // two chips side by side, stacking when the phone enlarges
+                  // text: squeezing them is what turns «السلسلة الحالية» into
+                  // «السلسلة ال...»
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _StreakChip(
+                        icon: Icons.local_fire_department_rounded,
+                        value: '$current',
+                        label: l10n.t('currentStreak'),
+                        filled: true,
+                      ),
+                      _StreakChip(
+                        icon: Icons.emoji_events_outlined,
+                        value: '$best',
+                        label: l10n.t('bestStreak'),
+                        filled: false,
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.lightTint,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.lightTintBorder),
+                ),
+                child: Row(
+                  children: [
+                    _statCell('${_postsFuture == null ? 0 : ''}',
+                        l10n.posts, () async => (await _postsFuture)?.length),
+                    _divider(),
+                    _statCell('', l10n.followers, () async => _followers,
+                        onTap: () => context.push(
+                            '/connections/${AuthService().currentUser?.id ?? ''}/followers')),
+                    _divider(),
+                    _statCell('', l10n.t('followingCount'),
+                        () async => _following,
+                        onTap: () => context.push(
+                            '/connections/${AuthService().currentUser?.id ?? ''}/following')),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statCell(String _, String label, Future<int?> Function() value,
+          {VoidCallback? onTap}) =>
+      Expanded(
+        child: FutureBuilder<int?>(
+          future: value(),
+          builder: (context, snapshot) {
+            final count = snapshot.data ?? 0;
+            return InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Column(
+                children: [
+                  Text(
+                    '$count',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1B2130),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: Color(0xFF8A93A8)),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+
+  Widget _divider() => Container(
+        width: 1,
+        height: 26,
+        color: AppColors.lightTintBorder,
+      );
+
+  Widget _postsTab(AppLocalizations l10n) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _postsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingSkeleton();
+        }
+        final posts = snapshot.data ?? [];
+        if (posts.isEmpty) {
+          return EmptyState(
+            icon: Icons.article_outlined,
+            title: l10n.noPostsYet,
+            subtitle: l10n.noPostsYetDesc,
           );
-        },
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.only(top: 6, bottom: 24),
+          itemCount: posts.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final post = posts[index];
+            final postId = post['id']?.toString() ?? '';
+            return PostCard(
+              post: post,
+              onTap: () {
+                if (postId.isNotEmpty) context.push('/post/$postId');
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _projectsTab(AppLocalizations l10n) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _projectsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingSkeleton();
+        }
+        final projects = snapshot.data ?? [];
+        if (projects.isEmpty) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            children: [
+              EmptyState(
+                icon: Icons.folder_outlined,
+                title: l10n.t('noProjectsYet'),
+                subtitle: l10n.t('noProjectsYetDesc'),
+                actionLabel: l10n.t('addProjectAction'),
+                onAction: () => context.push('/projects'),
+              ),
+            ],
+          );
+        }
+        final scale =
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final tileWidth = (constraints.maxWidth - 42) / 2;
+            return GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                mainAxisExtent: tileWidth / 0.86 + (scale - 1) * 52,
+              ),
+              itemCount: projects.length,
+              itemBuilder: (context, index) =>
+                  ProjectCard(project: projects[index]),
+            );
+          },
+        );
+      },
+    );
+  }
+
+
+  Widget _aboutTab(Map<String, dynamic> profile, AppLocalizations l10n) {
+    final bio = (profile['bio'] as String?)?.trim() ?? '';
+    final skills = (profile['skills'] as List?)?.cast<String>() ?? const [];
+    final learning = (profile['current_learning'] as String?)?.trim() ?? '';
+    final github = (profile['github_url'] as String?)?.trim() ?? '';
+    final portfolio = (profile['portfolio_url'] as String?)?.trim() ?? '';
+    final country = countryLabel(profile['country'] as String?);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        if (bio.isNotEmpty) ...[
+          Text(
+            bio,
+            style: const TextStyle(fontSize: 12.5, height: 1.6),
+          ),
+          const SizedBox(height: 14),
+        ],
+        Text(
+          l10n.t('skillsLabel'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (skills.isEmpty)
+          Text(
+            l10n.t('noSkills'),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final skill in skills)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightTint,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.lightTintBorder),
+                  ),
+                  child: Text(
+                    skill,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF39404F),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (learning.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            l10n.t('learningLabel'),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.lightTint,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.lightTintBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.school_outlined,
+                    size: 16, color: AppColors.brandBlue),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    learning,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (github.isNotEmpty || portfolio.isNotEmpty || country.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            l10n.t('linksLabel'),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          if (github.isNotEmpty)
+            _linkRow(Icons.code, 'GitHub', github),
+          if (portfolio.isNotEmpty)
+            _linkRow(Icons.link, l10n.t('portfolio'), portfolio),
+          if (country.isNotEmpty)
+            _linkRow(Icons.place_outlined, l10n.t('country'), country),
+        ],
+      ],
+    );
+  }
+
+  Widget _linkRow(IconData icon, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Icon(icon, size: 15, color: const Color(0xFF8A93A8)),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                  fontSize: 11.5, color: Color(0xFF8A93A8)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF39404F),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _PrimaryPill extends StatelessWidget {
+  const _PrimaryPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        height: 34,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          gradient: AppColors.brandGradient,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
       ),
     );
   }
 }
+
+class _CoverAction extends StatelessWidget {
+  const _CoverAction({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(7),
+        decoration: const BoxDecoration(
+          color: Color(0x33000000),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+  }
+}
+
+class _StreakChip extends StatelessWidget {
+  const _StreakChip({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.filled,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: filled ? null : Colors.white,
+        gradient: filled ? AppColors.brandGradient : null,
+        borderRadius: BorderRadius.circular(14),
+        border: filled ? null : Border.all(color: AppColors.lightTintBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon,
+              size: 15, color: filled ? Colors.white : AppColors.lightAccent),
+          const SizedBox(width: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: filled ? Colors.white : const Color(0xFF1B2130),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: filled ? Colors.white70 : const Color(0xFF8A93A8),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
 
 class _TabBarHeader extends SliverPersistentHeaderDelegate {
   _TabBarHeader(this.tabBar);
@@ -314,10 +871,10 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
   final TabBar tabBar;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => tabBar.preferredSize.height + 8;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => tabBar.preferredSize.height + 8;
 
   @override
   Widget build(
@@ -326,11 +883,63 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      height: maxExtent,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
       child: tabBar,
     );
   }
 
   @override
   bool shouldRebuild(_TabBarHeader oldDelegate) => false;
+}
+
+/// One number on the profile: an icon, the value, and what it counts.
+class _NumberTile extends StatelessWidget {
+  const _NumberTile({required this.tile});
+
+  final (IconData, String, String, Color) tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF171C2C) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color:
+                isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder),
+      ),
+      child: Column(
+        children: [
+          Icon(tile.$1, size: 15, color: tile.$4),
+          const SizedBox(height: 4),
+          Text(
+            tile.$2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color:
+                  isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130),
+            ),
+          ),
+          Text(
+            tile.$3,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              color:
+                  isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

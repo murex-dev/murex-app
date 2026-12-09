@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,10 @@ import 'shared/providers/locale_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The system buttons used to sit on top of the app's own bar. The app takes
+  // the whole screen now, and the system bars come back with a swipe up.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   // Startup must never take the app down silently: if a plugin or the
   // Supabase client throws before the first frame, the app still opens and
@@ -35,19 +40,23 @@ Future<void> main() async {
 
   final onboardingDone =
       await SecureStorage.readBool(StorageKeys.onboardingDone);
+  final roleChosen = await SecureStorage.readBool('role_chosen');
   final themeRaw = await SecureStorage.read(StorageKeys.themeMode);
   final themeMode = ThemeMode.values.firstWhere(
     (mode) => mode.name == themeRaw,
     orElse: () => ThemeMode.system,
   );
   final localeRaw = await SecureStorage.read(StorageKeys.locale);
-  final initialLocale = Locale(localeRaw == 'ar' ? 'ar' : 'en');
+  // Arabic unless the person chose English: the app is Arabic first, and a
+  // first launch should not land in a language they have to hunt a switch for.
+  final initialLocale = Locale(localeRaw == 'en' ? 'en' : 'ar');
 
   runApp(
     ProviderScope(
       overrides: [
         routerNotifierProvider.overrideWith(
-          (ref) => RouterNotifier(onboardingDone: onboardingDone),
+          (ref) => RouterNotifier(
+              onboardingDone: onboardingDone, roleChosen: roleChosen),
         ),
         themeModeProvider.overrideWith(
           (ref) => ThemeModeNotifier(initial: themeMode),

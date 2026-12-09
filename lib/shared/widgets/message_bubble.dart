@@ -19,6 +19,7 @@ class MessageBubble extends StatelessWidget {
     this.onLongPress,
     this.onReactionTap,
     this.imageUrl,
+    this.read = false,
   });
 
   /// Reaction tokens the app knows, rendered as icons rather than emoji.
@@ -41,6 +42,11 @@ class MessageBubble extends StatelessWidget {
   /// A signed URL for a chat image. The database stores the bucket path; the
   /// screen resolves it before the bubble ever sees it.
   final String? imageUrl;
+
+  /// Whether the other side has read this message: the app knows it from
+  /// conversation_members.last_read_at, so it shows a second tick rather than
+  /// claiming a delivery it cannot see.
+  final bool read;
   final VoidCallback? onLongPress;
   final void Function(String reaction)? onReactionTap;
 
@@ -51,18 +57,15 @@ class MessageBubble extends StatelessWidget {
     // The app theme leaves the Material 3 surface roles at their defaults, so
     // the bubble uses the palette's own neutral instead of a role that can
     // come back transparent.
-    final neutral = isDark ? AppColors.darkSurface : Colors.white;
+    final neutral = isDark ? AppColors.darkChipTint : const Color(0xFFE4EAFB);
     final bubbleBorder =
-        isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder;
+        isDark ? AppColors.darkTintBorder : const Color(0xFFD8E0F6);
     final foreground = isMine ? Colors.white : theme.colorScheme.onSurface;
     final muted = isMine ? Colors.white70 : theme.colorScheme.onSurfaceVariant;
 
     final bubble = Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.75,
-      ),
       decoration: BoxDecoration(
         gradient: isMine ? AppColors.brandGradient : null,
         color: isMine ? null : neutral,
@@ -73,15 +76,6 @@ class MessageBubble extends StatelessWidget {
           bottomLeft: Radius.circular(isMine ? 20 : 6),
           bottomRight: Radius.circular(isMine ? 6 : 20),
         ),
-        boxShadow: isMine
-            ? [
-                BoxShadow(
-                  color: AppColors.brandViolet.withValues(alpha: 0.22),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                )
-              ]
-            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,9 +130,21 @@ class MessageBubble extends StatelessWidget {
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                time,
-                style: TextStyle(fontSize: 11, color: muted),
+              // widthFactor 1 keeps the bubble as wide as its text: without it
+              // this Align filled the row and every bubble ran the full width
+              widthFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  if (read) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.done_all_rounded, size: 13, color: muted),
+                  ],
+                ],
               ),
             ),
           ],
@@ -146,6 +152,9 @@ class MessageBubble extends StatelessWidget {
       ),
     );
 
+    // The bubble is as wide as its text and no wider. Sizing it from the screen
+    // width instead of the row it sits in gave every message a full-width box
+    // with dead space inside, which reads as a wall rather than a thread.
     return Column(
       crossAxisAlignment:
           isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -154,7 +163,15 @@ class MessageBubble extends StatelessWidget {
           onLongPress: onLongPress,
           child: Align(
             alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-            child: bubble,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final limit = constraints.maxWidth * 0.78;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: limit),
+                  child: bubble,
+                );
+              },
+            ),
           ),
         ),
         if (reactions.isNotEmpty)

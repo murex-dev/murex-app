@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -12,9 +14,11 @@ import '../../core/services/auth_service.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/specialties.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/message_bubble.dart';
+import '../../core/errors/failure_text.dart';
 
 /// One conversation (spec §18): messages oldest first, own messages on the
 /// right. Live over Supabase Realtime, with replies, reactions, a typing
@@ -42,6 +46,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   bool _otherTyping = false;
   String _myId = '';
 
+  // the other person in this conversation, for the header: who you are talking
+  // to, and a way to reach them or block them without leaving the chat
+  String _otherId = '';
+  String _otherName = '';
+  String _otherHandle = '';
+  String _otherAvatar = '';
+  bool _isBlocked = false;
+  bool _blockBusy = false;
+  DateTime? _otherLastRead;
+
+  // who they are as a professional, which is what this room is about
+  String _otherSpecialty = '';
+  int? _otherYears;
+  List<String> _otherSkills = const [];
+  int? _otherProjects;
+
   RealtimeChannel? _channel;
   Timer? _typingStop;
   Timer? _typingClear;
@@ -54,6 +74,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     _myId = AuthService().currentUser?.id ?? '';
     _messageController.addListener(_onTyping);
     _load();
+    _loadHeader();
     _subscribe();
     _markRead();
   }
@@ -152,6 +173,143 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       payload: {'user_id': _myId},
     );
     _typingStop?.cancel();
+  }
+
+  /// Who the header is about: the member who is not me, with the name and
+  /// avatar the rest of the app already shows for them.
+  Future<void> _loadHeader() async {
+    if (_myId.isEmpty) return;
+    try {
+      final row = await SupabaseService.client
+          .from('conversations')
+          .select('*, conversation_members(user_id, last_read_at, '
+              'profiles!conversation_members_user_id_fkey('
+              'display_name, username, avatar_path, specialty, specialty_other, '
+              'years_experience, skills))')
+          .eq('id', widget.conversationId)
+          .maybeSingle();
+      final members = (row?['conversation_members'] as List?) ?? const [];
+      Map<String, dynamic>? other;
+      for (final member in members) {
+        final map = Map<String, dynamic>.from(member as Map);
+        if (map['user_id']?.toString() != _myId) {
+          other = map;
+          break;
+        }
+      }
+      final person = other?['profiles'] is Map
+          ? Map<String, dynamic>.from(other!['profiles'] as Map)
+          : const <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _otherId = other?['user_id']?.toString() ?? '';
+        _otherLastRead =
+            DateTime.tryParse((other?['last_read_at'] as String?) ?? '')
+                ?.toUtc();
+        _otherHandle = (person['username'] as String?)?.trim() ?? '';
+        final display = (person['display_name'] as String?)?.trim() ?? '';
+        _otherName = display.isNotEmpty ? display : _otherHandle;
+        _otherAvatar =
+            avatarPublicUrl(person['avatar_path'] as String?)?.trim() ?? '';
+        _otherSpecialty = (person['specialty'] as String?)?.trim() ?? '';
+        _otherYears = person['years_experience'] is int
+            ? person['years_experience'] as int
+            : int.tryParse('${person['years_experience'] ?? ''}');
+        _otherSkills = (person['skills'] as List?)
+                ?.map((skill) => skill.toString().trim())
+                .where((skill) => skill.isNotEmpty)
+                .take(3)
+                .toList() ??
+            const [];
+      });
+      await _loadBlockState();
+      await _loadProjectCount();
+    } catch (_) {
+      // a missing header is not a reason to lose the messages
+    }
+  }
+
+  /// Proof of work, not a number out of the air: how many projects this person
+  /// has on their profile.
+  Future<void> _loadProjectCount() async {
+    if (_otherId.isEmpty) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select('id')
+          .eq('owner_id', _otherId)
+          .filter('deleted_at', 'is', null);
+      if (!mounted) return;
+      setState(() => _otherProjects = (rows as List).length);
+    } catch (_) {}
+  }
+
+  Future<void> _loadBlockState() async {
+    if (_otherId.isEmpty) return;
+    try {
+      final rows = await SupabaseService.client
+          .from('blocks')
+          .select('blocked_id')
+          .eq('blocker_id', _myId)
+          .eq('blocked_id', _otherId)
+          .limit(1);
+      if (!mounted) return;
+      setState(() => _isBlocked = (rows as List).isNotEmpty);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleBlock() async {
+    if (_otherId.isEmpty || _blockBusy) return;
+    setState(() => _blockBusy = true);
+    final wasBlocked = _isBlocked;
+    try {
+      if (wasBlocked) {
+        await SupabaseService.client
+            .from('blocks')
+            .delete()
+            .eq('blocker_id', _myId)
+            .eq('blocked_id', _otherId);
+      } else {
+        await SupabaseService.client.from('blocks').insert({
+          'blocker_id': _myId,
+          'blocked_id': _otherId,
+        });
+      }
+      if (!mounted) return;
+      setState(() => _isBlocked = !wasBlocked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            wasBlocked
+                ? AppLocalizations.of(context).t('unblocked')
+                : AppLocalizations.of(context).t('blocked'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
+    }
+  }
+
+  /// Deleting your own message leaves the row and its place in the thread, so
+  /// the other side sees that something was removed rather than a gap.
+  Future<void> _deleteMessage(Map<String, dynamic> message) async {
+    try {
+      await SupabaseService.client.from('messages').update({
+        'deleted_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', message['id']);
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    }
   }
 
   Future<void> _markRead() async {
@@ -318,12 +476,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _messageController.clear();
       if (mounted) setState(() => _replyTo = null);
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
-          ),
+          SnackBar(content: Text(failureText(context, e))),
         );
       }
     } finally {
@@ -348,12 +504,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         });
       }
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).t('backendNotReady')),
-        ),
+        SnackBar(content: Text(failureText(context, e))),
       );
     }
   }
@@ -395,10 +549,234 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   setState(() => _replyTo = message);
                 },
               ),
+              if (message['sender_id']?.toString() == _myId &&
+                  message['deleted_at'] == null)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: Text(l10n.t('delete')),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _deleteMessage(message);
+                  },
+                ),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// The other side's read mark comes from their own last_read_at, which the
+  /// screen refreshes whenever the conversation reloads.
+  bool _readByOther(Object? createdAt) {
+    final read = _otherLastRead;
+    if (read == null) return false;
+    final sent = DateTime.tryParse((createdAt as String?) ?? '');
+    if (sent == null) return false;
+    return !sent.toUtc().isAfter(read);
+  }
+
+  String _t(String arabic, String english) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? arabic : english;
+
+  String _craftLabel() {
+    final specialty = specialtyLabel(
+      _otherSpecialty,
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
+    final parts = <String>[
+      if (specialty.isNotEmpty) specialty,
+      if (_otherYears != null && _otherYears! > 0)
+        _t('$_otherYears سنين خبرة', '${_otherYears}y experience'),
+      if (_otherProjects != null && _otherProjects! > 0)
+        _t('$_otherProjects مشروع', '$_otherProjects projects'),
+      if (_otherSkills.isNotEmpty) _otherSkills.first,
+    ];
+    return parts.join(' · ');
+  }
+
+  /// One compact line about the person, and the one move this room exists for:
+  /// turning the talk into a request. It stays one row tall so the conversation
+  /// keeps the screen.
+  Widget _proStrip(ThemeData theme, AppLocalizations l10n) {
+    final craft = _craftLabel();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.lightTintBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                craft.isEmpty ? _t('عضو في MuRex', 'On MuRex') : craft,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 34,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.lightAccent,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: _otherId.isEmpty ? null : _openRequestSheet,
+                icon: const Icon(Icons.assignment_outlined, size: 16),
+                label: Text(
+                  _t('اطلب شغل', 'Request work'),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A request is a message with a shape: the title, the detail and what it
+  /// pays, written into the thread so both sides keep it in one place.
+  Future<void> _openRequestSheet() async {
+    final titleController = TextEditingController();
+    final detailController = TextEditingController();
+    final budgetController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 4,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _t('طلب شغل', 'Work request'),
+                style: Theme.of(sheetContext)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleController,
+                decoration: InputDecoration(
+                  labelText: _t('المطلوب', 'What you need'),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: detailController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: _t('تفاصيل', 'Details'),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: budgetController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: _t('الميزانية (اختياري)', 'Budget (optional)'),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.lightAccent,
+                    minimumSize: const Size.fromHeight(46),
+                  ),
+                  onPressed: () {
+                    final title = titleController.text.trim();
+                    if (title.isEmpty) return;
+                    Navigator.of(sheetContext).pop();
+                    _sendRequest(
+                      title: title,
+                      detail: detailController.text.trim(),
+                      budget: budgetController.text.trim(),
+                    );
+                  },
+                  child: Text(_t('ابعت الطلب', 'Send the request')),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _sendRequest({
+    required String title,
+    required String detail,
+    required String budget,
+  }) async {
+    if (_myId.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    final body = StringBuffer()
+      ..writeln('📋 ${_t('طلب شغل', 'Work request')}: $title')
+      ..writeln()
+      ..writeln(detail)
+      ..writeln()
+      ..write(
+          budget.isEmpty ? '' : _t('الميزانية: $budget', 'Budget: $budget'));
+    try {
+      await SupabaseService.client.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_id': _myId,
+        'body': body.toString().trim(),
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureText(context, e))),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Widget _headerAvatar(ThemeData theme) {
+    // A person with no photo gets the default silhouette, not their initial:
+    // a letter is not a face, and it was the first thing he noticed.
+    return CircleAvatar(
+      radius: 17,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      backgroundImage: _otherAvatar.isNotEmpty
+          ? CachedNetworkImageProvider(_otherAvatar)
+          : null,
+      child: _otherAvatar.isEmpty
+          ? Icon(
+              Icons.person_rounded,
+              size: 19,
+              color: theme.colorScheme.onSurfaceVariant,
+            )
+          : null,
     );
   }
 
@@ -442,6 +820,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           : (message['body'] as String?) ?? '',
       time: _formatTime(message['created_at']),
       isMine: isMine,
+      read: isMine && _readByOther(message['created_at']),
       deleted: deleted,
       imageUrl: message['image_url'] as String?,
       replyPreview: target == null
@@ -461,29 +840,106 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
+    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
+      // The header says who you are talking to and opens them: a chat with no
+      // name and no way through to the person is a chat you cannot leave.
       appBar: AppBar(
-        title: Text(l10n.messages),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, bottom: 4),
-              child: Text(
-                _otherTyping
-                    ? l10n.t('typingNow')
-                    : (_othersOnline > 0 ? l10n.t('onlineNow') : ''),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
+        backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/messages');
+            }
+          },
+        ),
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: _otherId.isEmpty
+              ? null
+              : () => context.push(
+                  '/chat-person/$_otherId?conversation=${widget.conversationId}'),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            child: Row(
+              children: [
+                _headerAvatar(theme),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _otherName.isEmpty ? l10n.messages : _otherName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          textDirection: TextDirection.ltr,
+                          _otherTyping
+                              ? l10n.t('typingNow')
+                              : (_othersOnline > 0
+                                  ? l10n.t('onlineNow')
+                                  : (_otherHandle.isEmpty
+                                      ? ''
+                                      : '@$_otherHandle')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
+        actions: [
+          if (_otherId.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: l10n.t('block'),
+              onSelected: (value) {
+                if (value == 'block') _toggleBlock();
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(
+                        _isBlocked
+                            ? Icons.lock_open_rounded
+                            : Icons.block_rounded,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(_isBlocked ? l10n.t('unblock') : l10n.t('block')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: Column(
         children: [
+          _proStrip(theme, l10n),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -560,8 +1016,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ),
           SafeArea(
             top: false,
+            // immersive mode takes the system bar away, so the composer keeps
+            // its own floor: without it the send button sat on the screen edge
+            minimum: const EdgeInsets.only(bottom: 10),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: theme.dividerColor)),
               ),
@@ -580,6 +1039,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                       maxLines: 5,
                       decoration: InputDecoration(
                         hintText: l10n.t('typeMessage'),
+                        isDense: true,
                         filled: true,
                         fillColor: theme.colorScheme.surfaceContainerHighest,
                         contentPadding: const EdgeInsets.symmetric(
@@ -605,29 +1065,33 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.brandViolet.withValues(alpha: 0.28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        )
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: _sending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.send_rounded),
-                      color: Colors.white,
-                      onPressed: _sending ? null : _send,
+                  SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Material(
+                      color: AppColors.lightAccent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _sending ? null : _send,
+                        child: Center(
+                          child: _sending
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : Transform.flip(
+                                  // the paper plane points the way the text
+                                  // runs, so it reads as send in both directions
+                                  flipX: Directionality.of(context) ==
+                                      TextDirection.rtl,
+                                  child: const Icon(Icons.send_rounded,
+                                      size: 19, color: Colors.white),
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ],

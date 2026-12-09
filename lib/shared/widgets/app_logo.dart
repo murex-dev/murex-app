@@ -5,9 +5,13 @@ import '../../core/constants/app_constants.dart';
 /// The approved app mark (geometric dog face, no wordmark). Falls back to a
 /// plain square with the initials if the asset is ever missing.
 class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 64});
+  const AppLogo({super.key, this.size = 64, this.tint});
 
   final double size;
+
+  /// Paints the mark in one colour, for the screens where the brand blue is
+  /// already behind it and the blue mark would disappear into it.
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -16,6 +20,8 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
+      color: tint,
+      colorBlendMode: tint == null ? null : BlendMode.srcIn,
       errorBuilder: (context, error, stackTrace) {
         return Container(
           width: size,

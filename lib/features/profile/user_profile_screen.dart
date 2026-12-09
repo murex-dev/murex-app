@@ -8,11 +8,13 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/feature_page.dart';
 import '../../shared/widgets/loading_skeleton.dart';
+import '../../shared/widgets/role_badge.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
-import '../../shared/widgets/shimmer.dart';
 import '../../shared/widgets/gradient_button.dart';
+import '../../core/errors/failure_text.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -30,12 +32,33 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   Future<List<Map<String, dynamic>>>? _postsFuture;
   bool _isFollowing = false;
   bool _followBusy = false;
+  bool _isBlocked = false;
+  bool _blockBusy = false;
+  late final Future<List<Map<String, dynamic>>> _projectsFuture =
+      _loadProjects();
+
+  Future<List<Map<String, dynamic>>> _loadProjects() async {
+    try {
+      final rows = await SupabaseService.client
+          .from('projects')
+          .select('id, name, description, technologies, status')
+          .eq('owner_id', widget.userId)
+          .filter('deleted_at', 'is', null)
+          .order('created_at', ascending: false)
+          .limit(6);
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   int? _followersCount;
   int? _followingCount;
 
   @override
   void initState() {
     super.initState();
+    _loadBlocked();
     _reload();
   }
 
@@ -101,6 +124,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           .from('posts')
           .select(
               '*, profiles!posts_author_id_fkey(display_name, username, avatar_path)')
+          .filter('deleted_at', 'is', null)
           .eq('author_id', widget.userId)
           .order('created_at', ascending: false)
           .limit(AppConstants.feedPageSize);
@@ -147,16 +171,75 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       if (conversationId.isNotEmpty) {
         context.push('/conversation/$conversationId');
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }
     } finally {
       if (mounted) setState(() => _messageBusy = false);
+    }
+  }
+
+  /// Blocking is a row in `blocks`, and the policies already hide the rest:
+  /// this only has to write the row and say so.
+  Future<void> _loadBlocked() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    try {
+      final row = await SupabaseService.client
+          .from('blocks')
+          .select('blocked_id')
+          .eq('blocker_id', me)
+          .eq('blocked_id', widget.userId)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() => _isBlocked = row != null);
+    } catch (_) {
+      // a profile that cannot be read is already handled by the page itself
+    }
+  }
+
+  Future<void> _toggleBlock() async {
+    final me = AuthService().currentUser?.id;
+    if (me == null) return;
+    setState(() => _blockBusy = true);
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    try {
+      if (_isBlocked) {
+        await SupabaseService.client
+            .from('blocks')
+            .delete()
+            .eq('blocker_id', me)
+            .eq('blocked_id', widget.userId);
+      } else {
+        await SupabaseService.client
+            .from('blocks')
+            .insert({'blocker_id': me, 'blocked_id': widget.userId});
+      }
+      if (!mounted) return;
+      setState(() => _isBlocked = !_isBlocked);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isBlocked
+                ? (ar ? 'اتحظر' : 'Blocked')
+                : (ar ? 'اتشال الحظر' : 'Unblocked'),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ar ? 'مقدرتش أحظره' : 'Could not block'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _blockBusy = false);
     }
   }
 
@@ -180,11 +263,11 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
       }
       if (mounted) setState(() => _isFollowing = !wasFollowing);
       await _loadCounts();
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context).t('backendNotReady')),
+            content: Text(failureText(context, e)),
           ),
         );
       }
@@ -196,10 +279,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(),
+      backgroundColor: cs.surface,
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _profileFuture,
         builder: (context, snapshot) {
@@ -219,139 +302,457 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               (profile['display_name'] as String?)?.trim() ?? '';
           final username = (profile['username'] as String?)?.trim() ?? '';
           final bio = (profile['bio'] as String?)?.trim() ?? '';
+          final city = (profile['city'] as String?)?.trim() ?? '';
+          final years = profile['years_experience'] as int?;
+          final openToWork = profile['open_to_work'] == true;
+          final skills =
+              (profile['skills'] as List?)?.cast<String>() ?? const [];
           final avatarUrl =
               (avatarPublicUrl(profile['avatar_path'] as String?))?.trim() ??
                   '';
 
           return FutureBuilder<List<Map<String, dynamic>>>(
-            future: _postsFuture,
-            builder: (context, postsSnapshot) {
-              final posts = postsSnapshot.data ?? [];
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Row(
-                    children: [
-                      GradientRing(
-                        size: 82,
-                        thickness: 2,
-                        child: CircleAvatar(
-                          radius: 36,
-                          backgroundColor: theme.colorScheme.secondaryContainer,
-                          backgroundImage: avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(avatarUrl)
-                              : null,
-                          child: avatarUrl.isEmpty
-                              ? Text(
-                                  displayName.isNotEmpty
-                                      ? displayName[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color:
-                                        theme.colorScheme.onSecondaryContainer,
-                                  ),
-                                )
-                              : null,
+            future: _projectsFuture,
+            builder: (context, projectsSnapshot) {
+              final works = projectsSnapshot.data ?? const [];
+              return FutureBuilder<List<Map<String, dynamic>>>(
+                future: _postsFuture,
+                builder: (context, postsSnapshot) {
+                  final posts = postsSnapshot.data ?? [];
+                  return CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: _Cover(
+                          profile: profile,
+                          displayName: displayName,
+                          avatarUrl: avatarUrl,
+                          onBack: () => context.pop(),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (displayName.isNotEmpty)
-                              Text(
-                                displayName,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            20,
+                            0,
+                            20,
+                            0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            displayName,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 24,
+                                              fontWeight: FontWeight.w800,
+                                              color: cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        if (profile['verification_status'] ==
+                                            'approved')
+                                          Icon(
+                                            Icons.verified_rounded,
+                                            size: 18,
+                                            color: cs.primary,
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '@$username',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        RoleBadge(
+                                          accountType: profile['account_type']
+                                              as String?,
+                                          specialty:
+                                              profile['specialty'] as String?,
+                                          years: years,
+                                          verified:
+                                              (profile['verification_status']
+                                                      as String?) ==
+                                                  'verified',
+                                        ),
+                                        if (openToWork)
+                                          const ChipPill(
+                                            label: 'متاح للشغل',
+                                            icon: Icons.work_outline_rounded,
+                                            tone: PillTone.success,
+                                          ),
+                                        if (city.isNotEmpty)
+                                          ChipPill(
+                                            label: city,
+                                            icon: Icons.place_outlined,
+                                            tone: PillTone.muted,
+                                          ),
+                                      ],
+                                    ),
+                                    if (bio.isNotEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        bio,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.65,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                    if (skills.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final skill in skills.take(6))
+                                            ChipPill(
+                                              label: skill,
+                                              tone: PillTone.neutral,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: _followersCount,
+                                            label: l10n.followers,
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: _followingCount,
+                                            label: l10n.t('followingCount'),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: posts.length,
+                                            label: l10n.posts,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: GradientButton(
+                                            onPressed: _followBusy
+                                                ? null
+                                                : _toggleFollow,
+                                            busy: _followBusy,
+                                            height: 44,
+                                            child: Text(
+                                              _isFollowing
+                                                  ? l10n.following
+                                                  : l10n.follow,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 44,
+                                            child: OutlinedButton(
+                                              onPressed: _messageBusy
+                                                  ? null
+                                                  : _openConversation,
+                                              style: OutlinedButton.styleFrom(
+                                                shape: const StadiumBorder(),
+                                              ),
+                                              child: Text(l10n.message),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: OutlinedButton(
+                                            onPressed: _blockBusy
+                                                ? null
+                                                : _toggleBlock,
+                                            style: OutlinedButton.styleFrom(
+                                              padding: EdgeInsets.zero,
+                                              shape: const StadiumBorder(),
+                                            ),
+                                            child: Icon(
+                                              _isBlocked
+                                                  ? Icons
+                                                      .person_add_alt_1_rounded
+                                                  : Icons.block_rounded,
+                                              size: 18,
+                                              color: const Color(0xFFDC2626),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
                                 ),
                               ),
-                            if (username.isNotEmpty)
-                              Text(
-                                '@$username',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (bio.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(bio, style: theme.textTheme.bodyMedium),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _ProfileStat(
-                        value: _followersCount,
-                        label: l10n.followers,
-                      ),
-                      const SizedBox(width: 24),
-                      _ProfileStat(
-                        value: _followingCount,
-                        label: l10n.t('followingCount'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GradientButton(
-                          onPressed: _followBusy ? null : _toggleFollow,
-                          busy: _followBusy,
-                          height: 44,
-                          child: Text(
-                            _isFollowing ? l10n.following : l10n.follow,
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _messageBusy ? null : _openConversation,
-                          child: Text(l10n.message),
+                      if (works.isNotEmpty) ...[
+                        SliverToBoxAdapter(
+                          child: SectionHead(
+                            tr(context, 'الأعمال', 'Works'),
+                            top: 4,
+                          ),
                         ),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.25,
+                            ),
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) =>
+                                  _WorkCard(project: works[index]),
+                              childCount: works.length,
+                            ),
+                          ),
+                        ),
+                      ],
+                      SliverToBoxAdapter(
+                        child: SectionHead(l10n.posts, top: 24),
                       ),
+                      if (postsSnapshot.connectionState ==
+                          ConnectionState.waiting)
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        )
+                      else if (posts.isEmpty)
+                        SliverToBoxAdapter(
+                          child: EmptyState(
+                            icon: Icons.article_outlined,
+                            title: l10n.noPostsYet,
+                            subtitle: l10n.noPostsYetDesc,
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          sliver: SliverList.separated(
+                            itemCount: posts.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) => PostCard(
+                              post: posts[index],
+                              onTap: () {
+                                final id = posts[index]['id']?.toString() ?? '';
+                                if (id.isNotEmpty) context.push('/post/$id');
+                              },
+                            ),
+                          ),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 40)),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.posts,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  if (postsSnapshot.connectionState == ConnectionState.waiting)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (posts.isEmpty)
-                    EmptyState(
-                      icon: Icons.article_outlined,
-                      title: l10n.noPostsYet,
-                      subtitle: l10n.noPostsYetDesc,
-                    )
-                  else
-                    ...posts.map(
-                      (post) => PostCard(
-                        post: post,
-                        onTap: () {
-                          final id = post['id']?.toString() ?? '';
-                          if (id.isNotEmpty) context.push('/post/$id');
-                        },
-                      ),
-                    ),
-                ],
+                  );
+                },
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({
+    required this.profile,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.onBack,
+  });
+
+  final Map<String, dynamic> profile;
+  final String displayName;
+  final String avatarUrl;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final coverUrl =
+        (avatarPublicUrl(profile['cover_path'] as String?))?.trim() ?? '';
+    // The avatar straddles the cover, so this block has to own the height the
+    // avatar hangs into. Left to overflow a 172 box, the next sliver painted
+    // over it and the circle came out cut at the blue edge.
+    return SizedBox(
+      height: 214,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: Container(
+              height: 172,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [
+                    cs.primary.withValues(alpha: 0.85),
+                    cs.primary.withValues(alpha: 0.45),
+                  ],
+                ),
+              ),
+              child: coverUrl.isEmpty
+                  ? null
+                  : Image.network(
+                      coverUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+            ),
+          ),
+          PositionedDirectional(
+            bottom: 0,
+            start: 20,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                shape: BoxShape.circle,
+              ),
+              child: CircleAvatar(
+                radius: 34,
+                backgroundColor: cs.surfaceContainerHighest,
+                backgroundImage: avatarUrl.isNotEmpty
+                    ? CachedNetworkImageProvider(avatarUrl)
+                    : null,
+                child: avatarUrl.isEmpty
+                    ? Text(
+                        displayName.isNotEmpty
+                            ? displayName.substring(0, 1)
+                            : '?',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: 8,
+            start: 8,
+            child: SafeArea(
+              child: IconButton(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.85),
+                  foregroundColor: cs.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkCard extends StatelessWidget {
+  const _WorkCard({required this.project});
+
+  final Map<String, dynamic> project;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final technologies =
+        (project['technologies'] as List?)?.cast<String>() ?? const [];
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.folder_outlined,
+                  size: 14,
+                  color: cs.primary,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            (project['name'] as String?) ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: cs.onSurface,
+            ),
+          ),
+          if (technologies.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              technologies.take(2).join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

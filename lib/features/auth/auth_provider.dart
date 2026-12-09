@@ -28,11 +28,21 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<void> signUp({
+  /// Returns true when the account still has to confirm its email address.
+  /// When the project has confirmation switched off Supabase returns a
+  /// session straight away, and the caller goes on to the profile instead of
+  /// a "check your email" screen that would never be needed.
+  Future<bool> signUp({
     required String email,
     required String password,
     required String username,
     required String displayName,
+    String? accountType,
+    String? specialty,
+    String? specialtyOther,
+    String? businessKind,
+    String? country,
+    String? city,
   }) async {
     state = const AsyncLoading();
     try {
@@ -41,10 +51,35 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
         password: password,
         username: username,
         displayName: displayName,
+        accountType: accountType,
+        specialty: specialty,
+        specialtyOther: specialtyOther,
+        businessKind: businessKind,
+        country: country,
+        city: city,
       );
       state = const AsyncData(null);
+      return !_service.isEmailConfirmed;
     } catch (e) {
       state = AsyncError(AuthErrors.friendly(e), StackTrace.current);
+      return true;
+    }
+  }
+
+  /// Confirms the address with the code from the email. On success the user
+  /// has a session, so the caller refreshes the router and moves on.
+  Future<bool> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      await _service.verifyEmailCode(email: email, code: code);
+      state = const AsyncData(null);
+      return true;
+    } catch (e) {
+      state = AsyncError(AuthErrors.friendly(e), StackTrace.current);
+      return false;
     }
   }
 

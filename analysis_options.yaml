@@ -11,6 +11,9 @@ analyzer:
     # Real warnings and errors still fail the job. Remove this line when the
     # material_ui migration is done.
     deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
 
 linter:
   rules:

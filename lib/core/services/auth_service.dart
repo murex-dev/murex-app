@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_constants.dart';
 import '../services/supabase_client.dart';
+import '../data/local_profile_store.dart';
 
 /// All auth operations go through this class. Screens use
 /// [AuthController] (features/auth) which wraps these calls with loading
@@ -23,11 +24,30 @@ class AuthService {
     required String password,
     required String username,
     required String displayName,
+    String? accountType,
+    String? specialty,
+    String? specialtyOther,
+    String? businessKind,
+    String? country,
+    String? city,
   }) {
+    // the profile row is written by the handle_new_user trigger before the
+    // client has a session, so the account type has to travel in the metadata
     return _client.auth.signUp(
       email: email,
       password: password,
-      data: {'username': username, 'display_name': displayName},
+      data: {
+        'username': username,
+        'display_name': displayName,
+        if (accountType != null) 'account_type': accountType,
+        if (specialty != null) 'specialty': specialty,
+        if (specialtyOther != null) 'specialty_other': specialtyOther,
+        // the business owner's kind of work lives in its own column; work_kind
+        // on the profile is the employment someone is looking for
+        if (businessKind != null) 'business_kind': businessKind,
+        if (country != null) 'country': country,
+        if (city != null) 'city': city,
+      },
       // without this the confirmation link lands on the project's default
       // Site URL (an empty page in a browser) instead of the app
       emailRedirectTo: AppConstants.authRedirectSignup,
@@ -63,6 +83,43 @@ class AuthService {
     return _client.auth.resend(type: OtpType.signup, email: email);
   }
 
+  /// The country the server sees on this request, as an ISO code, or null
+  /// when detection is unavailable. The profile's country is set by a database
+  /// trigger from the same detection, so this value is for display only: a
+  /// client that lies here still cannot store a different country.
+  Future<String?> detectCountry() async {
+    try {
+      final result = await _client.rpc<dynamic>('detected_country');
+      final code = result?.toString().trim().toUpperCase() ?? '';
+      if (code.length != 2) return null;
+      return code;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// True when the signed-in address has been confirmed. A project with email
+  /// confirmation switched off auto-confirms at sign-up, so this single check
+  /// covers both settings: no session or an unconfirmed one both mean the
+  /// account still has to prove the address.
+  bool get isEmailConfirmed => currentUser?.emailConfirmedAt != null;
+
+  /// Confirms the address with the 6-digit code from the email. This is the
+  /// path that works when the confirmation link cannot open the app (no
+  /// redirect allowlist entry, mail client opening its own browser, or a
+  /// phone where the custom scheme is not registered). It needs the
+  /// "Confirm signup" template to include {{ .Token }}.
+  Future<AuthResponse> verifyEmailCode({
+    required String email,
+    required String code,
+  }) {
+    return _client.auth.verifyOTP(
+      type: OtpType.signup,
+      email: email,
+      token: code,
+    );
+  }
+
   /// Optional Google sign-in. Works only if the Google provider is enabled
   /// in the Supabase project; otherwise it throws and the UI shows a
   /// clear message. The app never depends on Google sign-in (spec §9).
@@ -81,16 +138,22 @@ class AuthService {
   Future<Map<String, dynamic>?> fetchMyProfile() async {
     final id = currentUser?.id;
     if (id == null) return null;
+    Map<String, dynamic>? row;
     try {
-      final row = await _client
+      row = await _client
           .from('profiles')
           .select()
           .eq('id', id)
           .maybeSingle();
-      return row;
     } catch (_) {
-      return null;
+      row = null;
     }
+    // An edit that the database has not taken yet still shows: the pending
+    // patch is applied over the row, so the profile a person sees is the
+    // profile they just saved.
+    final pending = await const LocalProfileStore().pending();
+    if (pending.isEmpty) return row;
+    return <String, dynamic>{...?row, ...pending};
   }
 
   Future<bool> isProfileComplete() async {

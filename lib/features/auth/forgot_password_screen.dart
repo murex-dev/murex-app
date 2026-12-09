@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import 'auth_provider.dart';
+import '../../shared/widgets/gradient_button.dart';
+import '../../shared/widgets/auth_scaffold.dart';
 
 /// Forgot-password screen (spec §9): enter an email, get a reset link.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -62,76 +64,66 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AuthShell(
+      title: l10n.t('forgotPassword'),
+      subtitle: l10n.t('forgotPasswordDesc'),
+      showBack: true,
+      onBack: () => context.pop(),
+      footer: Center(
+        child: TextButton(
+          onPressed: () => context.push('/login'),
+          child: Text(l10n.t('alreadyHaveAccount')),
+        ),
+      ),
+      children: [
+        if (_sent)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
               children: [
-                Text(
-                  l10n.t('forgotPassword'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.t('forgotPasswordDesc'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.email],
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: l10n.email,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: _validateEmail,
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: isLoading ? null : _submit,
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.t('sendResetLink')),
-                ),
-                if (_sent) ...[
-                  const SizedBox(height: 16),
-                  Text(
+                Icon(Icons.mark_email_read_outlined,
+                    color: theme.colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
                     l10n.t('passwordResetSent'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Center(
-                  child: TextButton(
-                    onPressed: isLoading ? null : () => context.go('/login'),
-                    child: Text(l10n.t('alreadyHaveAccount')),
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
               ],
             ),
+          )
+        else
+          Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthField(
+                  controller: _emailController,
+                  label: l10n.email,
+                  icon: Icons.mail_outline_rounded,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.email],
+                  onSubmitted: (_) => _submit(),
+                  validator: _validateEmail,
+                ),
+                const SizedBox(height: 6),
+                GradientButton(
+              pill: true,
+                  onPressed: isLoading ? null : _submit,
+                  busy: isLoading,
+                  child: Text(l10n.t('sendResetLink')),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

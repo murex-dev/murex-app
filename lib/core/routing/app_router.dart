@@ -2,43 +2,53 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+
+import '../../features/client/client_screen.dart';
+import '../../features/plans/plans_screen.dart';
+import '../../features/provider/provider_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../data/active_role.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_constants.dart';
 import '../services/auth_service.dart';
 import '../services/secure_storage.dart';
 import '../services/supabase_client.dart';
+import '../../features/auth/choose_role_screen.dart';
 import '../../features/auth/complete_profile_screen.dart';
 import '../../features/auth/email_verification_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
-import '../../features/circles/circles_screen.dart';
-import '../../features/posts/create_post_screen.dart';
-import '../../features/explore/explore_screen.dart';
-import '../../features/home/home_screen.dart';
+import '../../features/messages/conversation_person_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
+import '../../features/jobs/jobs_screen.dart';
+import '../../features/jobs/job_detail_screen.dart';
+import '../../features/jobs/new_job_screen.dart';
 import '../../features/posts/post_details_screen.dart';
 import '../../features/messages/conversation_screen.dart';
 import '../../features/messages/messages_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/profile/connections_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/projects/projects_screen.dart';
 import '../../features/profile/user_profile_screen.dart';
+import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/setup/setup_screen.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/splash/splash_screen.dart';
-import '../../features/stories/create_story_screen.dart';
-import '../../features/stories/story_viewer_screen.dart';
+import '../../features/streak/streak_screen.dart';
 import '../../core/localization/app_localizations.dart';
 
 /// Owns the navigation state the router redirects on:
 /// onboarding done?, signed in? Listens to Supabase auth changes.
 class RouterNotifier extends ChangeNotifier {
   bool _onboardingDone;
+  bool _roleChosen;
   bool _isSignedIn;
   bool _recoveringPassword = false;
   bool _profileComplete = true;
@@ -46,8 +56,9 @@ class RouterNotifier extends ChangeNotifier {
   StreamSubscription<AuthState>? _subscription;
   StreamSubscription<Uri>? _linkSubscription;
 
-  RouterNotifier({required bool onboardingDone})
+  RouterNotifier({required bool onboardingDone, bool roleChosen = false})
       : _onboardingDone = onboardingDone,
+        _roleChosen = roleChosen,
         _isSignedIn = SupabaseService.isSignedIn {
     if (SupabaseService.isInitialized) {
       _subscription =
@@ -121,6 +132,21 @@ class RouterNotifier extends ChangeNotifier {
   }
 
   bool get onboardingDone => _onboardingDone;
+
+  /// False until the person has answered بتشتغل ولا بتشغّل. Nothing else in
+  /// the app opens before that.
+  bool get roleChosen => _roleChosen;
+
+  Future<void> markRoleChosen() async {
+    if (_roleChosen) return;
+    _roleChosen = true;
+    notifyListeners();
+    try {
+      await SecureStorage.writeBool('role_chosen', true);
+    } catch (_) {
+      // the session keeps the answer even if the store cannot
+    }
+  }
   bool get isSignedIn => _isSignedIn;
 
   bool get isProfileComplete => _profileComplete;
@@ -217,6 +243,20 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
     return '/complete-profile';
   }
 
+  // 2d. Signed in with a profile but no role yet: the question comes first,
+  // and there is no skip.
+  if (notifier.isSignedIn &&
+      notifier.isProfileComplete &&
+      !notifier.roleChosen &&
+      location != '/choose-role' &&
+      location != '/verify-email' &&
+      location != '/reset-password') {
+    return '/choose-role';
+  }
+  if (location == '/choose-role' && notifier.roleChosen) {
+    return '/provider';
+  }
+
   // 3. Signed out -> auth screens only.
   if (!notifier.isSignedIn) {
     if (_authRoutes.contains(location) || location == '/splash') return null;
@@ -228,12 +268,12 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
   if (_authRoutes.contains(location) &&
       location != '/complete-profile' &&
       location != '/verify-email') {
-    return '/home';
+    return '/provider';
   }
   if (location == '/splash' ||
       location == '/onboarding' ||
       location == '/setup') {
-    return '/home';
+    return '/provider';
   }
   return null;
 }
@@ -282,34 +322,63 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/complete-profile',
         builder: (context, state) => const CompleteProfileScreen(),
       ),
+      GoRoute(
+        path: '/choose-role',
+        builder: (context, state) => const ChooseRoleScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
         routes: [
           GoRoute(
-            path: '/home',
-            builder: (context, state) => const HomeScreen(),
+            path: '/provider',
+            builder: (context, state) => const ProviderScreen(),
           ),
           GoRoute(
-            path: '/explore',
-            builder: (context, state) => const ExploreScreen(),
+            path: '/client',
+            builder: (context, state) => const ClientScreen(),
           ),
           GoRoute(
-            path: '/create',
-            builder: (context, state) => const CreatePostScreen(),
+            path: '/messages',
+            builder: (context, state) => const MessagesList(),
+          ),
+
+          GoRoute(
+            path: '/chat-person/:id',
+            builder: (context, state) => ConversationPersonScreen(
+              userId: state.pathParameters['id'] ?? '',
+              conversationId: state.uri.queryParameters['conversation'] ?? '',
+            ),
           ),
           GoRoute(
-            path: '/circles',
-            builder: (context, state) => const CirclesScreen(),
+            path: '/edit-profile',
+            builder: (context, state) => const EditProfileScreen(),
+          ),
+          GoRoute(
+            path: '/jobs',
+            builder: (context, state) => const JobsScreen(),
           ),
           GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
           ),
+          GoRoute(
+            path: '/projects',
+        builder: (context, state) => const ProjectsScreen(),
+      ),
+      GoRoute(
+        path: '/plans',
+            builder: (context, state) => const PlansScreen(),
+          ),
         ],
       ),
       GoRoute(
-        path: '/messages',
-        builder: (context, state) => const MessagesScreen(),
+        path: '/jobs/new',
+        builder: (context, state) => const ClientRoleOnly(child: NewJobScreen()),
+      ),
+      GoRoute(
+        path: '/jobs/:id',
+        builder: (context, state) =>
+            JobDetailScreen(jobId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/conversation/:id',
@@ -321,8 +390,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
+        path: '/connections/:id/:kind',
+        builder: (context, state) => ConnectionsScreen(
+          userId: state.pathParameters['id']!,
+          kind: state.pathParameters['kind']!,
+        ),
+      ),
+      GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/streak',
+        builder: (context, state) => const StreakScreen(),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(
         path: '/post/:id',
@@ -334,15 +418,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             UserProfileScreen(userId: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/stories/create',
-        builder: (context, state) => const CreateStoryScreen(),
-      ),
-      GoRoute(
-        path: '/stories/view/:id',
-        builder: (context, state) =>
-            StoryViewerScreen(storyId: state.pathParameters['id']!),
-      ),
+      // Retired destinations. Stories, circles and the post composer are
+      // gone from the app; an old link lands on the surface that replaced
+      // them instead of on "page not found".
+      GoRoute(path: '/home', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/explore', redirect: (_, __) => '/client'),
+      GoRoute(path: '/circles', redirect: (_, __) => '/client'),
+      GoRoute(path: '/create', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/stories/create', redirect: (_, __) => '/provider'),
+      GoRoute(path: '/stories/view/:id', redirect: (_, __) => '/provider'),
     ],
   );
 });
@@ -371,5 +455,25 @@ class _NotFoundScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Posting an opportunity is the owner's action. A programmer who lands here
+/// from an old link is sent to their own surface instead of being handed a
+/// form that is not theirs.
+class ClientRoleOnly extends ConsumerWidget {
+  const ClientRoleOnly({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(activeRoleProvider);
+    if (role == ActiveRole.client) return child;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) context.go('/provider');
+    });
+    return const SizedBox.shrink();
   }
 }
