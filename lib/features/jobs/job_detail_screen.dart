@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/failure_text.dart';
 import '../../core/theme/app_theme.dart';
+import 'widgets/my_proposal_card.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/job_card.dart' show moneyLabel;
 import '../auth/specialties.dart';
@@ -185,40 +186,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               if (isMine)
                 _ownerPanel(context)
               else if (_sent || myProposal.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.lightTintBorder),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.check_circle_outline_rounded,
-                              color: Color(0xFF16A34A)),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text('وصل عرضك لصاحب العمل.'),
-                          ),
-                        ],
-                      ),
-                      if (myProposal.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Text('حالة عرضك: ',
-                                style: TextStyle(
-                                    fontSize: 12, color: Color(0xFF5B6478))),
-                            _statusPill((myProposal.first['status'] ?? 'sent')
-                                .toString()),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
+                MyProposalCard(
+                  status: myProposal.isEmpty
+                      ? 'sent'
+                      : (myProposal.first['status'] ?? 'sent').toString(),
+                  onWithdraw: myProposal.isEmpty
+                      ? null
+                      : () => _setStatus(
+                          myProposal.first['id'].toString(), 'withdrawn'),
                 )
               else ...[
                 const Text(
