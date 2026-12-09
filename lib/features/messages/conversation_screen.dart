@@ -14,6 +14,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/specialties.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/message_bubble.dart';
@@ -183,7 +184,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           .from('conversations')
           .select('*, conversation_members(user_id, last_read_at, '
               'profiles!conversation_members_user_id_fkey('
-              'display_name, username, avatar_path, specialty, '
+              'display_name, username, avatar_path, specialty, specialty_other, '
               'years_experience, skills))')
           .eq('id', widget.conversationId)
           .maybeSingle();
@@ -579,13 +580,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       Localizations.localeOf(context).languageCode == 'ar' ? arabic : english;
 
   String _craftLabel() {
-    final specialty = switch (_otherSpecialty) {
-      'developer' => _t('مبرمج', 'Developer'),
-      'designer' => _t('مصمم', 'Designer'),
-      'marketing' => _t('تسويق', 'Marketing'),
-      'content' => _t('محتوى', 'Content'),
-      _ => '',
-    };
+    final specialty = specialtyLabel(
+      _otherSpecialty,
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
     final parts = <String>[
       if (specialty.isNotEmpty) specialty,
       if (_otherYears != null && _otherYears! > 0)

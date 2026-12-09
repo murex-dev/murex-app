@@ -7,6 +7,7 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import 'suggested_people.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/specialties.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../../shared/widgets/fade_slide_in.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -572,7 +573,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   /// One opportunity as it is stored: what is needed, the budget, the time.
   Widget _opportunityCard(Map<String, dynamic> row) {
     final title = (row['title'] as String?)?.trim() ?? '';
-    final specialty = (row['specialty'] as String?)?.trim() ?? '';
+    final specialty = specialtyLabel(
+      row['specialty'] as String?,
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
     final currency = (row['currency'] as String?)?.trim() ?? 'EGP';
     final budgetMin = int.tryParse('${row['budget_min'] ?? ''}');
     final budgetMax = int.tryParse('${row['budget_max'] ?? ''}');

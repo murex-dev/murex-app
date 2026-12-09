@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/auth/specialties.dart';
 import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 
@@ -23,18 +24,8 @@ String? roleLabel(AppLocalizations l10n, Map<String, dynamic> person) {
     }
   }
   if (type == null || type.isEmpty) return null;
-  switch (specialty) {
-    case 'developer':
-      return l10n.t('roleDeveloper');
-    case 'designer':
-      return l10n.t('roleDesigner');
-    case 'marketing':
-      return l10n.t('roleMarketing');
-    case 'content':
-      return l10n.t('roleContent');
-    default:
-      return l10n.t('roleSkillOwner');
-  }
+  final label = specialtyLabel(specialty, arabic: l10n.isArabic);
+  return label.isEmpty ? l10n.t('roleSkillOwner') : label;
 }
 
 /// The badge itself: small, tinted, and never wider than the space it has.

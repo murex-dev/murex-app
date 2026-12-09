@@ -25,6 +25,7 @@ class AuthService {
     required String displayName,
     String? accountType,
     String? specialty,
+    String? specialtyOther,
     String? businessKind,
     String? country,
     String? city,
@@ -39,6 +40,7 @@ class AuthService {
         'display_name': displayName,
         if (accountType != null) 'account_type': accountType,
         if (specialty != null) 'specialty': specialty,
+        if (specialtyOther != null) 'specialty_other': specialtyOther,
         // the business owner's kind of work lives in its own column; work_kind
         // on the profile is the employment someone is looking for
         if (businessKind != null) 'business_kind': businessKind,

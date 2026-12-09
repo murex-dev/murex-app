@@ -9,6 +9,8 @@ import '../../shared/widgets/auth_scaffold.dart';
 import '../../shared/widgets/language_switch.dart';
 import 'location_fields.dart';
 import 'places.dart';
+import 'specialties.dart';
+import 'specialty_field.dart';
 import '../../shared/widgets/gradient_button.dart';
 
 /// Sign-up screen (spec §9): username, display name, email, password,
@@ -34,6 +36,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _country;
   String? _city;
   String? _specialty;
+  String? _specialtyOther;
   String? _workKind;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -122,8 +125,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_accountType == 'skill' && _specialty == null ||
-        _accountType == 'business' && _workKind == null) {
+    final specialtyMissing = _accountType == 'skill' &&
+        (_specialty == null ||
+            (_specialty == kOtherSpecialty &&
+                validateSpecialtyOther(_specialtyOther) != null));
+    if (specialtyMissing || _accountType == 'business' && _workKind == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context).t('chooseRoleFirst')),
@@ -144,6 +150,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           // a session, so the branch picked here has to travel in the metadata
           accountType: _accountType,
           specialty: _accountType == 'skill' ? _specialty : null,
+          specialtyOther: _accountType == 'skill' ? _specialtyOther : null,
           businessKind: _accountType == 'business' ? _workKind : null,
           country: _country,
           city: _city,
@@ -211,13 +218,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               _AccountTypePicker(
                 type: _accountType,
                 specialty: _specialty,
+                specialtyOther: _specialtyOther,
                 workKind: _workKind,
                 onType: (value) => setState(() {
                   _accountType = value;
                   _specialty = null;
+                  _specialtyOther = null;
                   _workKind = null;
                 }),
-                onSpecialty: (value) => setState(() => _specialty = value),
+                onSpecialty: (slug, other) => setState(() {
+                  _specialty = slug;
+                  _specialtyOther = other;
+                }),
                 onWorkKind: (value) => setState(() => _workKind = value),
               ),
               LocationFields(
@@ -282,6 +294,7 @@ class _AccountTypePicker extends StatelessWidget {
   const _AccountTypePicker({
     required this.type,
     required this.specialty,
+    required this.specialtyOther,
     required this.workKind,
     required this.onType,
     required this.onSpecialty,
@@ -290,28 +303,21 @@ class _AccountTypePicker extends StatelessWidget {
 
   final String type;
   final String? specialty;
+  final String? specialtyOther;
   final String? workKind;
   final ValueChanged<String> onType;
-  final ValueChanged<String> onSpecialty;
+  final void Function(String slug, String? other) onSpecialty;
   final ValueChanged<String> onWorkKind;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isSkill = type == 'skill';
-    final options = isSkill
-        ? const [
-            ('developer', 'roleDeveloper'),
-            ('designer', 'roleDesigner'),
-            ('marketing', 'roleMarketing'),
-            ('content', 'roleContent'),
-          ]
-        : const [
-            ('company', 'workCompany'),
-            ('project', 'workProject'),
-            ('hiring', 'workHiring'),
-          ];
-    final selected = isSkill ? specialty : workKind;
+    const workKinds = [
+      ('company', 'workCompany'),
+      ('project', 'workProject'),
+      ('hiring', 'workHiring'),
+    ];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -351,41 +357,48 @@ class _AccountTypePicker extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(
-                isSkill ? l10n.t('specialtyLabel') : l10n.t('workKindLabel'),
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF5B6478),
+          if (isSkill)
+            SpecialtyField(
+              slug: specialty,
+              other: specialtyOther,
+              onChanged: onSpecialty,
+            )
+          else ...[
+            Row(
+              children: [
+                Text(
+                  l10n.t('workKindLabel'),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF5B6478),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                l10n.t('requiredHint'),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.lightAccent,
+                const SizedBox(width: 6),
+                Text(
+                  l10n.t('requiredHint'),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.lightAccent,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in options)
-                _ChoicePill(
-                  label: l10n.t(option.$2),
-                  selected: selected == option.$1,
-                  onTap: () =>
-                      isSkill ? onSpecialty(option.$1) : onWorkKind(option.$1),
-                ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in workKinds)
+                  _ChoicePill(
+                    label: l10n.t(option.$2),
+                    selected: workKind == option.$1,
+                    onTap: () => onWorkKind(option.$1),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

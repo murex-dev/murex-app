@@ -11,6 +11,7 @@ import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/storage_urls.dart';
+import '../auth/specialties.dart';
 import '../shell/murex_top_bar.dart';
 
 /// The person behind a conversation, as a page rather than a header: who they
@@ -350,15 +351,13 @@ class _ConversationPersonScreenState
   String _specialtyLabel() {
     final specialty = _text('specialty');
     if (specialty.isEmpty) return _t('مش محدد', 'Not set');
-    // Some profiles carry the field of work as a free label ("Flutter"), so an
-    // unknown value is shown as it was written rather than blanked out.
-    return switch (specialty) {
-      'developer' => _t('مبرمج', 'Developer'),
-      'designer' => _t('مصمم', 'Designer'),
-      'marketing' => _t('تسويق', 'Marketing'),
-      'content' => _t('محتوى', 'Content'),
-      _ => specialty,
-    };
+    // an unknown value is shown as it was written rather than blanked out
+    final label = specialtyOtherLabel(
+      specialty,
+      _text('specialty_other'),
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
+    return label.isEmpty ? _t('مش محدد', 'Not set') : label;
   }
 
   String _yearsLabel() {

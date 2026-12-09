@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/auth/specialties.dart';
 import 'feature_page.dart';
 
 /// The role badge. Every person in the network is a developer, a designer or
@@ -21,6 +22,8 @@ class RoleBadge extends StatelessWidget {
   final bool compact;
 
   static const _labels = <String, (String, String)>{
+    'skill': ('بشتغل', 'Does the work'),
+    'business': ('بشغّل', 'Needs work done'),
     'developer': ('مطوّر', 'Developer'),
     'designer': ('مصمم', 'Designer'),
     'both': ('مطوّر ومصمم', 'Dev + Design'),
@@ -35,8 +38,12 @@ class RoleBadge extends StatelessWidget {
             ? null
             : (accountType!, accountType!));
     if (role == null) return const SizedBox.shrink();
-    final label = specialty != null && specialty!.isNotEmpty
-        ? '${tr(context, role.$1, role.$2)} · $specialty'
+    final specialtyName = specialtyLabel(
+      specialty,
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
+    final label = specialtyName.isNotEmpty
+        ? '${tr(context, role.$1, role.$2)} · $specialtyName'
         : tr(context, role.$1, role.$2);
     return Row(
       mainAxisSize: MainAxisSize.min,

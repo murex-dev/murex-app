@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/errors/failure_text.dart';
 import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
+import '../auth/specialties.dart';
+import '../auth/specialty_field.dart';
 import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -48,6 +50,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   String _accountType = 'skill';
   String? _specialty;
+  String? _specialtyOther;
   String? _workKind;
   bool _phoneVisible = false;
   String _existingAvatarPath = '';
@@ -127,6 +130,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _specialty = text(profile['specialty']).isEmpty
           ? null
           : text(profile['specialty']);
+      _specialtyOther = text(profile['specialty_other']).isEmpty
+          ? null
+          : text(profile['specialty_other']);
       _workKind = text(profile['business_kind']).isEmpty
           ? null
           : text(profile['business_kind']);
@@ -213,6 +219,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'account_type': _accountType,
         // one branch only, the same rule the sign-up trigger applies
         'specialty': _accountType == 'skill' ? _specialty : null,
+        'specialty_other': _accountType == 'skill' &&
+                _specialty == kOtherSpecialty
+            ? _specialtyOther
+            : null,
         'business_kind': _accountType == 'business' ? _workKind : null,
         'years_experience': _accountType == 'skill' ? years : null,
         'github_url': _github.text.trim().isEmpty ? null : _github.text.trim(),
@@ -324,26 +334,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ),
                       const SizedBox(height: 12),
                       if (_accountType == 'skill') ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: _specialty,
-                          decoration: InputDecoration(
-                            labelText: _t('التخصص', 'Specialty'),
-                            border: const OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final entry in const {
-                              'developer': ('مبرمج', 'Developer'),
-                              'designer': ('مصمم', 'Designer'),
-                              'marketing': ('تسويق', 'Marketing'),
-                              'content': ('محتوى', 'Content'),
-                            }.entries)
-                              DropdownMenuItem(
-                                value: entry.key,
-                                child: Text(_t(entry.value.$1, entry.value.$2)),
-                              ),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _specialty = value),
+                        SpecialtyField(
+                          slug: _specialty,
+                          other: _specialtyOther,
+                          onChanged: (slug, other) => setState(() {
+                            _specialty = slug;
+                            _specialtyOther = other;
+                          }),
                         ),
                         const SizedBox(height: 12),
                         _field(_years, _t('سنين الخبرة', 'Years of experience'),
