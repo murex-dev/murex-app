@@ -350,7 +350,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                         Flexible(
                                           child: Text(
                                             displayName,
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
                                               fontSize: 24,

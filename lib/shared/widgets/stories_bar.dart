@@ -84,7 +84,8 @@ class StoriesBar extends StatelessWidget {
           final username = (profileMap['username'] as String?)?.trim() ?? '';
           final displayName =
               (profileMap['display_name'] as String?)?.trim() ?? '';
-          final label = displayName.isNotEmpty ? displayName : username;
+          final label =
+              shortName(displayName.isNotEmpty ? displayName : username);
           final avatarUrl =
               (avatarPublicUrl(profileMap['avatar_path'] as String?))?.trim() ??
                   '';
@@ -153,7 +154,7 @@ class _StoryTile extends StatelessWidget {
                 width: 62,
                 child: Text(
                   label,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -168,4 +169,15 @@ class _StoryTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Two words at most: a tile label is not the place for a whole name, and a
+/// fragment of a long Arabic name reads like somebody else's.
+String shortName(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  return parts.take(2).join(' ');
 }

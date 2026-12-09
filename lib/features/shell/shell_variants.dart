@@ -224,10 +224,7 @@ class LargeHeaderShell extends ConsumerWidget {
     final username = (profile?['username'] as String?)?.trim() ?? '';
     // a display name is what the person chose to be called; a bare username is
     // a handle, and a handle is not a greeting
-    // a greeting uses the first name: the whole display name runs to two lines
-    // on a narrow phone and gets cut
-    final fullName = rawName.isNotEmpty && rawName != username ? rawName : '';
-    final name = fullName.split(RegExp(r'\s+')).first;
+    final name = rawName.isNotEmpty && rawName != username ? rawName : '';
     final greeting = name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
     // the tall header has to grow with the phone's text size, or the greeting
     // climbs into the toolbar row and the two print on top of each other
@@ -240,7 +237,7 @@ class LargeHeaderShell extends ConsumerWidget {
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 132 + (scale - 1.0) * 90,
+            expandedHeight: 132 + (scale - 1.0) * 72,
             elevation: 0,
             // the header is the page's own colour, so it reads as the top of
             // the page rather than a band laid over it; the only separation is
@@ -292,31 +289,33 @@ class LargeHeaderShell extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            greeting,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: _ink(context),
-                            ),
-                          ),
-                          if (name.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                      // one line at every text scale: the greeting and the
+                      // name share a single paragraph that ends in an ellipsis,
+                      // so it can never wrap into the toolbar row
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: greeting,
+                              style: TextStyle(
                                 fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.brandViolet,
+                                fontWeight: FontWeight.w800,
+                                color: _ink(context),
                               ),
                             ),
+                            if (name.isNotEmpty)
+                              TextSpan(
+                                text: ' $name',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.brandViolet,
+                                ),
+                              ),
                           ],
-                        ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 22),
                     ],
