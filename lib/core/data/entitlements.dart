@@ -3,35 +3,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'plan_tiers.dart';
+
 /// What the current plan actually allows. Every row on the plans screen has to
 /// be answered by something in here, or the screen is selling a promise the
 /// app does not keep.
 class Entitlements {
   const Entitlements({
-    required this.isPro,
+    required this.spec,
     required this.proposalsThisMonth,
     required this.requested,
   });
 
-  final bool isPro;
+  /// Null means the free account.
+  final PlanSpec? spec;
   final int proposalsThisMonth;
   final bool requested;
 
-  /// Free sends five proposals a month, Pro sends twenty. Both are real
-  /// numbers, checked before the sheet opens rather than after it closes.
-  int get proposalCap => isPro ? 20 : 5;
+  bool get isPro => spec != null;
 
-  int get proposalsLeft => (proposalCap - proposalsThisMonth).clamp(0, 99);
+  PlanTier get tier => spec?.tier ?? PlanTier.free;
+
+  /// The allowance comes from the tier that is actually active, and it is
+  /// checked before the sheet opens rather than after it closes.
+  int get proposalCap => spec?.proposals ?? kFreeProposals;
+
+  int get proposalsLeft =>
+      proposalCap >= 999 ? 999 : (proposalCap - proposalsThisMonth).clamp(0, 999);
 
   bool get canSendProposal => proposalsLeft > 0;
 
-  /// The verification badge and priority in results are Pro only.
-  bool get showsVerifiedBadge => isPro;
+  /// The verification badge and priority in results are paid tiers only.
+  bool get showsVerifiedBadge => spec?.badge ?? false;
 
-  /// A free account sees three side opportunities; Pro sees the rest.
-  int get opportunityPreview => isPro ? 100 : 3;
+  /// A free account sees a taste of the side opportunities; a paid one sees
+  /// the number its tier names.
+  int get opportunityPreview => spec?.featured ?? kFreePreview;
 
-  double get rankingBoost => isPro ? 0.8 : 0;
+  double get rankingBoost => spec?.ranking ?? 0;
 
   static const monthKey = 'plan.proposals_month';
   static const countKey = 'plan.proposals_count';
@@ -44,7 +53,7 @@ class Entitlements {
 }
 
 final entitlementsProvider = FutureProvider<Entitlements>((ref) async {
-  var isPro = false;
+  PlanTier tier = PlanTier.free;
   try {
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
@@ -54,11 +63,11 @@ final entitlementsProvider = FutureProvider<Entitlements>((ref) async {
           .select('is_pro')
           .eq('id', user.id)
           .maybeSingle();
-      isPro = (row?['is_pro'] as bool?) ?? false;
+      if ((row?['is_pro'] as bool?) ?? false) tier = PlanTier.pro;
     }
   } catch (_) {
     // no backend, or the column has not been applied yet: free stands
-    isPro = false;
+    tier = PlanTier.free;
   }
 
   var count = 0;
@@ -73,8 +82,13 @@ final entitlementsProvider = FutureProvider<Entitlements>((ref) async {
     // no store: the counter starts at zero for this visit
   }
 
+  PlanSpec? spec;
+  for (final plan in kPlanTiers) {
+    if (plan.tier == tier) spec = plan;
+  }
+
   return Entitlements(
-    isPro: isPro,
+    spec: spec,
     proposalsThisMonth: count,
     requested: requested,
   );

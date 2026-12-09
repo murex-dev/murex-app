@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/data/pilot_seed.dart';
+import '../../core/data/boost_store.dart';
 import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
 import '../../core/theme/app_theme.dart';
@@ -134,12 +135,26 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
     }
   }
 
+  /// A boosted opportunity is at the top of the list the programmer reads,
+  /// which is the only place the feature means anything.
+  List<PilotOpportunity> _ordered(
+      List<PilotOpportunity> items, BoostState boosts) {
+    final copy = [...items];
+    copy.sort((a, b) {
+      final ab = boosts.has(a.id) ? 1 : 0;
+      final bb = boosts.has(b.id) ? 1 : 0;
+      return bb - ab;
+    });
+    return copy;
+  }
+
   @override
   Widget build(BuildContext context) {
     final available = ref.watch(availabilityProvider);
     // a free account sees a taste of the opportunities and a way to the rest
     final preview =
         ref.watch(entitlementsProvider).valueOrNull?.opportunityPreview ?? 3;
+    final boosts = ref.watch(boostProvider);
     return RefreshIndicator(
       onRefresh: () async {
         final next = _load();
@@ -227,15 +242,19 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                       'New postings show up here as soon as a client posts one.'),
                 )
               else
-                for (var i = 0; i < opportunities.take(preview).length; i++)
+                for (var i = 0;
+                    i < _ordered(opportunities, boosts).take(preview).length;
+                    i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: FadeSlideIn(
                       index: i,
                       child: _OpportunityTile(
-                        opportunity: opportunities[i],
-                        sent: _bidOn.contains(opportunities[i].id),
-                        onBid: () => _bid(opportunities[i]),
+                        opportunity: _ordered(opportunities, boosts)[i],
+                        sent: _bidOn.contains(_ordered(opportunities, boosts)[i].id),
+                        boosted:
+                            boosts.has(_ordered(opportunities, boosts)[i].id),
+                        onBid: () => _bid(_ordered(opportunities, boosts)[i]),
                       ),
                     ),
                   ),
@@ -549,10 +568,12 @@ class _OpportunityTile extends StatelessWidget {
     required this.opportunity,
     required this.sent,
     required this.onBid,
+    this.boosted = false,
   });
 
   final PilotOpportunity opportunity;
   final bool sent;
+  final bool boosted;
   final VoidCallback onBid;
 
   @override
@@ -598,6 +619,24 @@ class _OpportunityTile extends StatelessWidget {
                         color: AppColors.brandViolet),
                   ),
                 ),
+              if (boosted) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightSuccess.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'معزّزة',
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.lightSuccess),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 6),

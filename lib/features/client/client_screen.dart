@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/pilot_seed.dart';
 import '../../core/data/local_jobs_store.dart';
+import '../../core/data/boost_store.dart';
+import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/providers/favourites_provider.dart';
@@ -639,13 +641,13 @@ class _RequestSheetState extends State<_RequestSheet> {
 
 /// A posting made from this phone: the same shape as the sample rows, with the
 /// numbers a client wants to see before anything else.
-class _PostedJobTile extends StatelessWidget {
+class _PostedJobTile extends ConsumerWidget {
   const _PostedJobTile({required this.job});
 
   final Map<String, dynamic> job;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
     final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
@@ -695,7 +697,121 @@ class _PostedJobTile extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          if (ref.watch(boostProvider).has('${job['id']}'))
+            const Row(
+              children: [
+                Icon(Icons.bolt_rounded,
+                    size: 15, color: AppColors.brandViolet),
+                SizedBox(width: 5),
+                Text(
+                  'معزّزة، في أول القايمة عند المبرمجين',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.brandViolet),
+                ),
+              ],
+            )
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () =>
+                    _boostOpportunity(context, ref, '${job['id']}'),
+                icon: const Icon(Icons.bolt_rounded, size: 15),
+                label: const Text('عزّزها في القايمة'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.brandViolet,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Spend one of the month's boosts on this posting, or say why there is none
+/// left and where the way past it is.
+Future<void> _boostOpportunity(
+    BuildContext context, WidgetRef ref, String id) async {
+  final ent = await ref.read(entitlementsProvider.future);
+  final used = ref.read(boostProvider).usedThisMonth;
+  final allowance = ent.spec?.boosts ?? 0;
+  if (used >= allowance) {
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _BoostLimitSheet(allowance: allowance),
+    );
+    return;
+  }
+  await ref.read(boostProvider.notifier).boost(id);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('الفرصة بقت في أول القايمة عند المبرمجين.'),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
+
+class _BoostLimitSheet extends StatelessWidget {
+  const _BoostLimitSheet({required this.allowance});
+
+  final int allowance;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
+    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF171C2C) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('مفيش تعزيزات فاضلة الشهر ده',
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w900, color: ink)),
+            const SizedBox(height: 8),
+            Text(
+              allowance == 0
+                  ? 'التعزيز بيبدأ مع برو: تعزيز واحد في الشهر، و3 مع برو بلس، وبلا حد مع أعمال.'
+                  : 'خطتك بتسمح بـ $allowance في الشهر، واستخدمتهم كلهم. برو بلس بيديك 3، وأعمال بلا حد.',
+              style: TextStyle(fontSize: 13, height: 1.6, color: muted),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: AppColors.brandViolet,
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.push('/plans');
+              },
+              child: const Text('شوف الخطط'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('رجّعني بعدين'),
+            ),
+          ],
+        ),
       ),
     );
   }

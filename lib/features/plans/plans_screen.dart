@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/entitlements.dart';
-import 'package:go_router/go_router.dart';
-
+import '../../core/data/plan_tiers.dart';
 import '../../core/theme/app_theme.dart';
 import '../shell/murex_top_bar.dart';
-import '../../shared/widgets/gradient_button.dart';
 
-/// Free and Pro, in the app rather than in the database: what each tier
-/// changes, where the person stands now, and a request that lands somewhere.
+/// The plans, priced and laid out to be chosen: monthly or yearly, three paid
+/// tiers on one ladder, the recommended one marked, and a comparison table
+/// under them for the detail.
 ///
-/// There is no payment provider wired yet, and the screen says that in plain
-/// words instead of showing a price button that would dead-end.
+/// No payment provider is wired, so nothing here charges. The request path
+/// stays, and it says plainly that activation is by request and review.
 class PlansScreen extends ConsumerStatefulWidget {
   const PlansScreen({super.key});
 
@@ -22,9 +22,11 @@ class PlansScreen extends ConsumerStatefulWidget {
 }
 
 class _PlansScreenState extends ConsumerState<PlansScreen> {
-  bool _requested = false;
+  bool _yearly = true;
+  String? _requestedTier;
 
   static const _requestKey = 'plan.pro_requested';
+  static const _requestTierKey = 'plan.requested_tier';
 
   @override
   void initState() {
@@ -32,32 +34,24 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     _restore();
   }
 
-  /// A request forgotten the moment the screen closes is a toast, not a
-  /// state. The screen opens on the answer it already gave.
   Future<void> _restore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
-      setState(() => _requested = prefs.getBool(_requestKey) ?? false);
+      setState(() {
+        _requestedTier = prefs.getString(_requestTierKey);
+      });
     } catch (_) {
       // no store: the screen still works for this visit
     }
   }
 
-  /// Every cell says something a person would say out loud: no yes/no pair
-  /// and no bare glyphs, so each row answers "what changes for me" in words.
-  static const _rows = <(String, String, String)>[
-    ('الترتيب في النتايج', 'عادي', 'أولوية'),
-    ('شارة التوثيق', 'مش متاحة', 'متاحة'),
-    ('عروض في الشهر', '5', '20'),
-    ('فرص مميزة', '0', '3'),
-  ];
-
-  Future<void> _request() async {
-    setState(() => _requested = true);
+  Future<void> _request(PlanSpec spec) async {
+    setState(() => _requestedTier = spec.tier.name);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_requestKey, true);
+      await prefs.setString(_requestTierKey, spec.tier.name);
     } catch (_) {
       // the screen already shows the answer; the store can catch up
     }
@@ -66,50 +60,15 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ent = ref.watch(entitlementsProvider).valueOrNull;
-    final isPro = ent?.isPro ?? false;
-    final pending = isPro ? false : ((ent?.requested ?? false) || _requested);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
     final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
     final card = isDark ? const Color(0xFF171C2C) : Colors.white;
     final line = isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder;
-
-    Widget row((String, String, String) r) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 4,
-                child: Text(
-                  r.$1,
-                  style: TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
-                ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  r.$2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  r.$3,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.brandViolet,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
+    final ent = ref.watch(entitlementsProvider).valueOrNull;
+    final active = ent?.spec;
+    final activeName = active?.name ??
+        (_requestedTier != null ? 'طلب مرفوع' : 'مجاني');
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
@@ -125,105 +84,425 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         title: const Text('الخطة والاشتراك'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
         children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('خطتك دلوقتي', style: TextStyle(fontSize: 12, color: muted)),
-              const SizedBox(height: 4),
-              // a Wrap, not a Row: at a large text size the pill would be
-              // pushed off the edge of a 320-wide phone
-              Text(
-                isPro ? 'برو مفعّل' : (pending ? 'برو (طلب مرفوع)' : 'مجاني'),
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: ink,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-          decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: line),
-          ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text('إيه اللي بيتغير',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: muted)),
-                    ),
-                    const Expanded(
-                      flex: 3,
-                      child: Text('مجاني',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w800)),
-                    ),
-                    const Expanded(
-                      flex: 3,
-                      child: Text('برو',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.brandViolet)),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              for (final r in _rows) row(r),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (!_requested)
-          GradientButton(
-            pill: true,
-            onPressed: _request,
-            child: const Text('اطلب تفعيل برو'),
-          )
-        else
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             decoration: BoxDecoration(
-              color: AppColors.lightTint,
-              borderRadius: BorderRadius.circular(16),
+              color: card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: line),
             ),
-            child: Text(
-              'طلبك مرفوع ومستني المراجعة، وهيفضل مسجل هنا. مفيش دفع بيتم من التطبيق.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: muted),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('خطتك دلوقتي',
+                          style: TextStyle(fontSize: 12, color: muted)),
+                      const SizedBox(height: 4),
+                      Text(
+                        activeName,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (active != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandViolet.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'مفعّلة',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.brandViolet),
+                    ),
+                  ),
+              ],
             ),
           ),
-        const SizedBox(height: 10),
-        Text(
-          'الدفع مش موصول في النسخة دي، والتفعيل بيتم بطلب ومراجعة.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 11, color: muted),
+          const SizedBox(height: 16),
+          _BillingToggle(
+            yearly: _yearly,
+            onChanged: (v) => setState(() => _yearly = v),
+            muted: muted,
+            line: line,
+            card: card,
+          ),
+          const SizedBox(height: 16),
+          for (final spec in kPlanTiers) ...[
+            _TierCard(
+              spec: spec,
+              yearly: _yearly,
+              active: active?.tier == spec.tier,
+              requested: _requestedTier == spec.tier.name,
+              onRequest: () => _request(spec),
+            ),
+            const SizedBox(height: 14),
+          ],
+          const SizedBox(height: 6),
+          Text('كل اللي في الجدول ده شغال في التطبيق.',
+              style: TextStyle(fontSize: 11.5, color: muted)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: line),
+            ),
+            child: Column(
+              children: [
+                _CompareHead(muted: muted, ink: ink),
+                const Divider(height: 1),
+                _compareRow('الترتيب في النتايج', const ['عادي', 'أولوية', 'أعلى', 'الأعلى'],
+                    muted: muted, ink: ink),
+                _compareRow('شارة التوثيق', const ['مش متاحة', 'متاحة', 'متاحة', 'متاحة'],
+                    muted: muted, ink: ink),
+                _compareRow('عروض في الشهر', const ['5', '20', '50', 'بلا حد'],
+                    muted: muted, ink: ink),
+                _compareRow('فرص مميزة', const ['0', '3', '6', '12'],
+                    muted: muted, ink: ink),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'الدفع مش موصول في النسخة دي، والتفعيل بيتم بطلب ومراجعة.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _compareRow(String label, List<String> cells,
+      {required Color muted, required Color ink}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700, color: ink)),
+          ),
+          for (var i = 0; i < cells.length; i++)
+            Expanded(
+              flex: 3,
+              child: Text(
+                cells[i],
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: i == 0 ? FontWeight.w500 : FontWeight.w800,
+                  color: i == 0 ? muted : AppColors.brandViolet,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompareHead extends StatelessWidget {
+  const _CompareHead({required this.muted, required this.ink});
+
+  final Color muted;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    const names = ['مجاني', 'برو', 'بلس', 'أعمال'];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: Text('إيه اللي بيتغير',
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: ink)),
+          ),
+          for (final n in names)
+            Expanded(
+              flex: 3,
+              child: Text(
+                n,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: n == 'مجاني' ? muted : AppColors.brandViolet),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Monthly or yearly, with the yearly saving on the control itself.
+class _BillingToggle extends StatelessWidget {
+  const _BillingToggle({
+    required this.yearly,
+    required this.onChanged,
+    required this.muted,
+    required this.line,
+    required this.card,
+  });
+
+  final bool yearly;
+  final ValueChanged<bool> onChanged;
+  final Color muted;
+  final Color line;
+  final Color card;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(String label, bool value) {
+      final selected = yearly == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.brandViolet : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : muted,
+                ),
+              ),
+            ),
+          ),
         ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: line),
+      ),
+      child: Column(
+        children: [
+          Row(children: [option('شهري', false), option('سنوي', true)]),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.brandViolet.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'السنوي بيوفّر شهرين على كل خطة',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.brandViolet,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TierCard extends StatelessWidget {
+  const _TierCard({
+    required this.spec,
+    required this.yearly,
+    required this.active,
+    required this.requested,
+    required this.onRequest,
+  });
+
+  final PlanSpec spec;
+  final bool yearly;
+  final bool active;
+  final bool requested;
+  final VoidCallback onRequest;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
+    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
+    final card = isDark ? const Color(0xFF171C2C) : Colors.white;
+    final line = isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder;
+    final accent = spec.recommended ? AppColors.brandViolet : line;
+    final price = yearly ? spec.yearly : spec.monthly;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent, width: spec.recommended ? 1.6 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(spec.name,
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w900, color: ink)),
+              const SizedBox(width: 8),
+              if (spec.recommended)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.brandViolet,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('الأكثر اختيارًا',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                ),
+              const Spacer(),
+              if (active)
+                const Icon(Icons.check_circle_rounded,
+                    size: 18, color: AppColors.lightSuccess),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('$price',
+                  style: TextStyle(
+                      fontSize: 26,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      color: ink)),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(yearly ? 'ج.م / سنة' : 'ج.م / شهر',
+                    style: TextStyle(fontSize: 12, color: muted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (yearly)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('≈ ${spec.perMonthOnYearly} ج.م في الشهر',
+                    style: TextStyle(fontSize: 11.5, color: muted)),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightSuccess.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'وفّر شهرين',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.lightSuccess),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 12),
+          for (final feature in spec.features)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_rounded,
+                      size: 15, color: AppColors.brandViolet),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(feature,
+                        style: TextStyle(fontSize: 12.5, color: ink)),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (active)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.lightSuccess.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Text('خطتك الحالية',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.lightSuccess)),
+            )
+          else if (requested)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.lightTint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text('طلبك مرفوع ومستني المراجعة',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: muted)),
+            )
+          else
+            SizedBox(
+              height: 46,
+              child: FilledButton(
+                onPressed: onRequest,
+                style: FilledButton.styleFrom(
+                  backgroundColor: spec.recommended
+                      ? AppColors.brandViolet
+                      : AppColors.lightAccent,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text('اطلب ${spec.name}',
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w800)),
+              ),
+            ),
         ],
       ),
     );

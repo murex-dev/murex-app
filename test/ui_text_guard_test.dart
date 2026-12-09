@@ -114,6 +114,10 @@ void main() {
 
   testWidgets('the plans screen renders sentences, not keys or glyphs',
       (tester) async {
+    // the plans screen is a long page: give it a phone-shaped viewport so the
+    // button it taps is really on screen
+    await tester.binding.setSurfaceSize(const Size(430, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const ProviderScope(
         child: MaterialApp(
       locale: Locale('ar'),
@@ -144,9 +148,13 @@ void main() {
     }
 
     // the request must not dead-end: pressing it changes the screen
-    await tester.tap(find.text('اطلب تفعيل برو'));
+    final button = find.text('اطلب برو بلس');
+    await tester.scrollUntilVisible(button, 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.text('برو (طلب مرفوع)'), findsOneWidget);
-    expect(find.text('اطلب تفعيل برو'), findsNothing);
+    expect(find.text('طلب مرفوع'), findsWidgets);
+    expect(find.text('اطلب برو بلس'), findsNothing);
+    expect(find.text('طلبك مرفوع ومستني المراجعة'), findsOneWidget);
   });
 }
