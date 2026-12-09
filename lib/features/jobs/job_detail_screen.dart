@@ -289,7 +289,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   static const _statusLabel = <String, String>{
-    'sent': 'لسه مراجعة',
+    'sent': 'لسه بيتُراجع',
     'under_review': 'قيد المراجعة',
     'accepted': 'مقبول',
     'rejected': 'مرفوض',
