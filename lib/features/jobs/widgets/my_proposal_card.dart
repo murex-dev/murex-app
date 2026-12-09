@@ -15,7 +15,7 @@ class MyProposalCard extends StatelessWidget {
   final Future<void> Function()? onWithdraw;
 
   static const _labels = <String, String>{
-    'sent': 'لسه مراجعة',
+    'sent': 'لسه بيتُراجع',
     'under_review': 'قيد المراجعة',
     'accepted': 'مقبول',
     'rejected': 'مرفوض',
@@ -47,25 +47,25 @@ class MyProposalCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                withdrawn
-                    ? Icons.undo_rounded
-                    : Icons.check_circle_outline_rounded,
-                color: withdrawn ? const Color(0xFF6B7385) : const Color(0xFF16A34A),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  withdrawn
-                      ? 'سحبت عرضك. صاحب العمل مش هيشوفه تاني، ومش هينفع تبعته تاني على الوظيفة دي.'
-                      : 'وصل عرضك لصاحب العمل.',
-                  style: const TextStyle(fontSize: 13, height: 1.6),
+          if (withdrawn)
+            // no icon here: the return arrow belongs to the action that takes
+            // a proposal back, and next to a sentence it means nothing
+            const Text(
+              'سحبت عرضك. صاحب العمل مش هيشوفه تاني، ومش هينفع تبعته تاني على الوظيفة دي.',
+              style: TextStyle(fontSize: 13, height: 1.6),
+            )
+          else
+            const Row(
+              children: [
+                Icon(Icons.check_circle_outline_rounded,
+                    color: Color(0xFF16A34A)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('وصل عرضك لصاحب العمل.',
+                      style: TextStyle(fontSize: 13, height: 1.6)),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
