@@ -47,7 +47,8 @@ class MurexBottomBar extends StatelessWidget {
     final pageTint = isDark ? AppColors.darkTint : AppColors.lightTint;
     return Padding(
       // the bar floats: a margin under it and on both sides
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      padding: EdgeInsets.fromLTRB(
+          14, 0, 14, 12 + MediaQuery.viewPaddingOf(context).bottom),
       child: SizedBox(
         height: _barHeight + 34,
         child: Stack(

@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../core/data/talent_repository.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
@@ -33,9 +34,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<Map<String, dynamic>?>? _profileFuture;
   Future<List<Map<String, dynamic>>>? _postsFuture;
   Future<List<Map<String, dynamic>>>? _projectsFuture;
-  Future<List<Map<String, dynamic>>>? _achievementsFuture;
+  Future<Map<String, dynamic>>? _numbersFuture;
   Future<Map<String, dynamic>?>? _streakFuture;
-  Future<Set<String>>? _streakDaysFuture;
   int _followers = 0;
   int _following = 0;
 
@@ -51,9 +51,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _profileFuture = _loadProfile(userId);
       _postsFuture = _loadPosts(userId);
       _projectsFuture = _loadProjects(userId);
-      _achievementsFuture = _loadAchievements(userId);
+      _numbersFuture = const TalentRepository().loadMyNumbers(userId);
       _streakFuture = _loadStreak(userId);
-      _streakDaysFuture = _loadStreakDays(userId);
     });
     _loadCounts(userId);
   }
@@ -171,21 +170,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _loadAchievements(String? userId) async {
-    if (userId == null) return [];
-    try {
-      final rows = await SupabaseService.client
-          .from('user_achievements')
-          .select('awarded_at, achievements(title, description, icon_path)')
-          .eq('user_id', userId)
-          .order('awarded_at', ascending: false);
-      return (rows as List)
-          .map((row) => Map<String, dynamic>.from(row as Map))
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
 
   Future<Map<String, dynamic>?> _loadStreak(String? userId) async {
     if (userId == null) return null;
@@ -202,27 +186,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Future<Set<String>> _loadStreakDays(String? userId) async {
-    if (userId == null) return {};
-    try {
-      final since = DateTime.now()
-          .subtract(const Duration(days: 27))
-          .toIso8601String()
-          .split('T')
-          .first;
-      final rows = await SupabaseService.client
-          .from('streak_activities')
-          .select('activity_date')
-          .eq('user_id', userId)
-          .gte('activity_date', since);
-      return (rows as List)
-          .map((row) => (row as Map)['activity_date']?.toString() ?? '')
-          .where((d) => d.isNotEmpty)
-          .toSet();
-    } catch (_) {
-      return {};
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,11 +198,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         }
         final profile = snapshot.data ?? <String, dynamic>{};
         return DefaultTabController(
-          length: 4,
+          length: 3,
           child: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverToBoxAdapter(child: _header(profile, l10n)),
-              SliverToBoxAdapter(child: _recordStrip(context)),
+              SliverToBoxAdapter(child: _numbersStrip(l10n)),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabBarHeader(_tabBar(l10n)),
@@ -247,9 +210,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ],
             body: TabBarView(
               children: [
-                _postsTab(l10n),
                 _projectsTab(l10n),
-                _achievementsTab(l10n),
+                _postsTab(l10n),
                 _aboutTab(profile, l10n),
               ],
             ),
@@ -259,59 +221,41 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// The five screens that carry the idea, reachable from the profile: the
-  /// streak, the record, the challenges, the badges, and the network pulse.
-  Widget _recordStrip(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const items = <(IconData, String, String)>[
-      (Icons.local_fire_department_rounded, 'الستريك', '/streak'),
-      (Icons.workspace_premium_rounded, 'الخطة', '/plans'),
-      (Icons.timeline_rounded, 'السجل', '/timeline'),
-      (Icons.flag_rounded, 'التحديات', '/challenges'),
-      (Icons.emoji_events_rounded, 'الإنجازات', '/achievements'),
-    ];
-    return SizedBox(
-      height: 88,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return InkWell(
-            onTap: () => context.push(item.$3),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: 96,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(item.$1, size: 18, color: cs.primary),
-                  Flexible(
-                    child: Text(
-                      item.$2,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+  /// The four numbers that decide whether someone can be hired: how long they
+  /// have kept going, how they were rated, how much they have finished, and
+  /// what they have earned. Facts, not doors, so they stay on the page.
+  Widget _numbersStrip(AppLocalizations l10n) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _numbersFuture,
+      builder: (context, snapshot) {
+        final n = snapshot.data ?? const <String, dynamic>{};
+        final rating = (n['rating'] as num?)?.toDouble() ?? 0;
+        final completed = (n['completed'] as num?)?.toInt() ?? 0;
+        final streak = (n['streak'] as num?)?.toInt() ?? 0;
+        final earnings = (n['earnings'] as num?)?.toInt() ?? 0;
+        final tiles = <(IconData, String, String, Color)>[
+          (Icons.local_fire_department_rounded, '$streak',
+              l10n.t('daysInARow'), const Color(0xFFF97316)),
+          (Icons.star_rounded, rating > 0 ? rating.toStringAsFixed(1) : '\u2014',
+              l10n.t('ratingLabel'), const Color(0xFFF59E0B)),
+          (Icons.task_alt_rounded, '$completed', l10n.t('completedWorks'),
+              AppColors.brandViolet),
+          (Icons.account_balance_wallet_rounded,
+              earnings > 0 ? '$earnings' : '\u2014', l10n.t('earningsLabel'),
+              AppColors.lightSuccess),
+        ];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: Row(
+            children: [
+              for (var k = 0; k < tiles.length; k++) ...[
+                if (k > 0) const SizedBox(width: 8),
+                Expanded(child: _NumberTile(tile: tiles[k])),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -329,9 +273,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       unselectedLabelStyle:
           const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
       tabs: [
-        Tab(text: l10n.posts),
         Tab(text: l10n.projects),
-        Tab(text: l10n.achievements),
+        Tab(text: l10n.posts),
         Tab(text: l10n.t('aboutTab')),
       ],
     );
@@ -645,10 +588,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         }
         final projects = snapshot.data ?? [];
         if (projects.isEmpty) {
-          return EmptyState(
-            icon: Icons.folder_outlined,
-            title: l10n.t('noProjectsYet'),
-            subtitle: l10n.t('noProjectsYetDesc'),
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            children: [
+              EmptyState(
+                icon: Icons.folder_outlined,
+                title: l10n.t('noProjectsYet'),
+                subtitle: l10n.t('noProjectsYetDesc'),
+                actionLabel: l10n.t('addProjectAction'),
+                onAction: () => context.push('/projects'),
+              ),
+            ],
           );
         }
         final scale =
@@ -674,65 +624,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _achievementsTab(AppLocalizations l10n) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        FutureBuilder<Map<String, dynamic>?>(
-          future: _streakFuture,
-          builder: (context, streakSnapshot) {
-            final streak = streakSnapshot.data ?? const {};
-            return FutureBuilder<Set<String>>(
-              future: _streakDaysFuture,
-              builder: (context, daysSnapshot) {
-                return _StreakPanel(
-                  current: (streak['current_streak'] as num?)?.toInt() ?? 0,
-                  best: (streak['best_streak'] as num?)?.toInt() ?? 0,
-                  days: daysSnapshot.data ?? const {},
-                  l10n: l10n,
-                );
-              },
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        Text(
-          l10n.t('badges'),
-          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 10),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: _achievementsFuture,
-          builder: (context, snapshot) {
-            final achievements = snapshot.data ?? [];
-            if (achievements.isEmpty) {
-              return Container(
-                padding: const EdgeInsets.symmetric(vertical: 22),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.lightTint,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.lightTintBorder),
-                ),
-                child: Text(
-                  l10n.t('noAchievementsYet'),
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF8A93A8)),
-                ),
-              );
-            }
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final row in achievements) _Badge(row: row),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
 
   Widget _aboutTab(Map<String, dynamic> profile, AppLocalizations l10n) {
     final bio = (profile['bio'] as String?)?.trim() ?? '';
@@ -972,193 +863,7 @@ class _StreakChip extends StatelessWidget {
   }
 }
 
-class _StreakPanel extends StatelessWidget {
-  const _StreakPanel({
-    required this.current,
-    required this.best,
-    required this.days,
-    required this.l10n,
-  });
 
-  final int current;
-  final int best;
-  final Set<String> days;
-  final AppLocalizations l10n;
-
-  static const _weekday = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
-
-  String _key(DateTime date) =>
-      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.lightTintBorder),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.lightAccent.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '$current',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      l10n.t('days'),
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 9.5),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.t('streakTitle'),
-                      style: const TextStyle(
-                          fontSize: 13.5, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.t('streakBest').replaceAll('%s', '$best'),
-                      style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF5B6478)),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 13; i >= 0; i--)
-                Expanded(
-                  child: Builder(builder: (context) {
-                    final date = now.subtract(Duration(days: i));
-                    final active = days.contains(_key(date));
-                    return Padding(
-                      padding: const EdgeInsets.only(left: 3),
-                      child: Column(
-                        children: [
-                          Text(
-                            _weekday[date.weekday % 7],
-                            style: const TextStyle(
-                              fontSize: 8.5,
-                              color: Color(0xFF8A93A8),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Container(
-                            height: 28,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: active ? AppColors.brandGradient : null,
-                              color: active ? null : const Color(0xFFEFF2FC),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${date.day}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: active
-                                    ? Colors.white
-                                    : const Color(0xFF5B6478),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.row});
-
-  final Map<String, dynamic> row;
-
-  @override
-  Widget build(BuildContext context) {
-    final achievement = row['achievements'];
-    final map = achievement is Map
-        ? Map<String, dynamic>.from(achievement)
-        : <String, dynamic>{};
-    final title = (map['title'] as String?)?.trim() ?? '';
-    return Container(
-      width: 104,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.lightTintBorder),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              gradient: AppColors.brandGradient,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.workspace_premium,
-                size: 20, color: Colors.white),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                fontSize: 10.5, fontWeight: FontWeight.w700, height: 1.3),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _TabBarHeader extends SliverPersistentHeaderDelegate {
   _TabBarHeader(this.tabBar);
@@ -1188,4 +893,53 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_TabBarHeader oldDelegate) => false;
+}
+
+/// One number on the profile: an icon, the value, and what it counts.
+class _NumberTile extends StatelessWidget {
+  const _NumberTile({required this.tile});
+
+  final (IconData, String, String, Color) tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF171C2C) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color:
+                isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder),
+      ),
+      child: Column(
+        children: [
+          Icon(tile.$1, size: 15, color: tile.$4),
+          const SizedBox(height: 4),
+          Text(
+            tile.$2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color:
+                  isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130),
+            ),
+          ),
+          Text(
+            tile.$3,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              color:
+                  isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

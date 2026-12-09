@@ -41,9 +41,15 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
   static const double _topMargin = 8;
   static const double _bottomMargin = 6;
 
+  /// Room for the status bar. A preferred size cannot read the context, so
+  /// the bar reserves the tallest status bar a phone has and pads to the real
+  /// one inside build: the bar is never drawn under the clock, and it never
+  /// overflows its own box.
+  static const double _insetRoom = 48;
+
   @override
-  Size get preferredSize =>
-      const Size.fromHeight(barHeight + _topMargin + _bottomMargin);
+  Size get preferredSize => const Size.fromHeight(
+      barHeight + _topMargin + _bottomMargin + _insetRoom);
 
   @override
   Widget build(BuildContext context) {
@@ -52,12 +58,14 @@ class MurexTopBar extends StatelessWidget implements PreferredSizeWidget {
     final line = isDark ? const Color(0xFF2A3147) : const Color(0xFFE9EDFB);
     final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
 
+    final inset = MediaQuery.viewPaddingOf(context).top;
+    final top = inset > _insetRoom ? _insetRoom : inset;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         _sideMargin,
-        _topMargin,
+        _topMargin + top,
         _sideMargin,
-        _bottomMargin,
+        _bottomMargin + (_insetRoom - top),
       ),
       child: Container(
         height: barHeight,

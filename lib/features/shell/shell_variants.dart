@@ -267,10 +267,17 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
                 }
                 return false;
               },
-              child: Padding(
-                // the page starts below the open header; as the header folds
-                // away the page slides up under it, one pixel for one pixel
-                padding: EdgeInsets.only(top: tall),
+              child: ValueListenableBuilder<double>(
+                valueListenable: _scrolled,
+                builder: (context, offset, child) {
+                  // the page sits under the header, and it rises by exactly the
+                  // height the header gave up: one layout, one movement, so
+                  // nothing is left clipped in a gap the header used to fill
+                  return Padding(
+                    padding: EdgeInsets.only(top: tall - offset),
+                    child: child,
+                  );
+                },
                 child: widget.child,
               ),
             ),

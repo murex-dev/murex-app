@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_constants.dart';
 import '../services/supabase_client.dart';
+import '../data/local_profile_store.dart';
 
 /// All auth operations go through this class. Screens use
 /// [AuthController] (features/auth) which wraps these calls with loading
@@ -137,16 +138,22 @@ class AuthService {
   Future<Map<String, dynamic>?> fetchMyProfile() async {
     final id = currentUser?.id;
     if (id == null) return null;
+    Map<String, dynamic>? row;
     try {
-      final row = await _client
+      row = await _client
           .from('profiles')
           .select()
           .eq('id', id)
           .maybeSingle();
-      return row;
     } catch (_) {
-      return null;
+      row = null;
     }
+    // An edit that the database has not taken yet still shows: the pending
+    // patch is applied over the row, so the profile a person sees is the
+    // profile they just saved.
+    final pending = await const LocalProfileStore().pending();
+    if (pending.isEmpty) return row;
+    return <String, dynamic>{...?row, ...pending};
   }
 
   Future<bool> isProfileComplete() async {
