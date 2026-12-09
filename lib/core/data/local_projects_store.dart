@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'project_images.dart';
 
 /// The projects a person adds from the projects tab, kept on the device.
 ///
@@ -22,9 +25,20 @@ class LocalProjects extends StateNotifier<List<Map<String, dynamic>>> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      state = (prefs.getStringList(_key) ?? const <String>[])
+      final rows = (prefs.getStringList(_key) ?? const <String>[])
           .map((raw) => Map<String, dynamic>.from(jsonDecode(raw) as Map))
           .toList();
+      // the picture may have moved with a reinstall: find it again rather
+      // than drawing a project that lost its image
+      for (final row in rows) {
+        final path = '${row['image_path'] ?? ''}'.trim();
+        final name = '${row['image_name'] ?? ''}'.trim();
+        if (path.isNotEmpty && File(path).existsSync()) continue;
+        if (name.isEmpty) continue;
+        final found = await recoverProjectImage(name);
+        if (found != null) row['image_path'] = found;
+      }
+      state = rows;
     } catch (_) {
       state = const [];
     }
@@ -57,6 +71,15 @@ class LocalProjects extends StateNotifier<List<Map<String, dynamic>>> {
       'status': 'completed',
       'created_at': now.toIso8601String(),
     };
+    // the picker's file lives in the cache: copy it somewhere the app owns
+    // before the row is written, or the image is gone when the cache clears
+    if (imagePath.isNotEmpty) {
+      final stored = await storeProjectImage(imagePath, row['id'] as String);
+      if (stored != null) {
+        row['image_path'] = stored.path;
+        row['image_name'] = stored.name;
+      }
+    }
     final next = [row, ...state];
     state = next;
     await _persist(next);
