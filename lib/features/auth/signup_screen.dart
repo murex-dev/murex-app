@@ -163,9 +163,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t('accountCreated'))),
-    );
+    // the account exists and the next screen is the proof of it: a toast
+    // raised here would be cleared by the route change
     // confirmation off in the project: there is a session already, so the
     // only thing left is the profile
     if (mounted) {

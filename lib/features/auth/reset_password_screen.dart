@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/routing/app_router.dart';
 import 'auth_provider.dart';
+import 'widgets/password_updated_panel.dart';
 import '../../shared/widgets/gradient_button.dart';
 import '../../shared/widgets/auth_scaffold.dart';
 
@@ -29,6 +30,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _done = false;
 
   @override
   void dispose() {
@@ -67,9 +69,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.t('passwordUpdated'))),
-    );
+    // the confirmation stays on the screen: a toast raised here would be
+    // cleared the moment the route changed, so the person would land on the
+    // login screen with no idea whether it worked
+    setState(() => _done = true);
+  }
+
+  Future<void> _finish() async {
     // the recovery session is only for choosing a new password: sign out and
     // let the user log in with it, which also ends recovery mode
     await ref.read(authControllerProvider.notifier).signOut();
@@ -90,6 +96,15 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       showBack: true,
       onBack: () => context.pop(),
       children: [
+        if (_done) ...[
+          const PasswordUpdatedPanel(),
+          const SizedBox(height: 14),
+          GradientButton(
+            pill: true,
+            onPressed: _finish,
+            child: Text(l10n.t('login')),
+          ),
+        ] else
         Form(
           key: _formKey,
           child: Column(

@@ -157,9 +157,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       if (!mounted) return;
       ref.read(routerNotifierProvider).markProfileComplete();
       ref.invalidate(myProfileProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.t('profileSaved'))),
-      );
+      // the route changes right after this, so a toast here would be cleared
+      // before it could be read
       context.go('/home');
     } catch (e) {
       if (!mounted) return;
