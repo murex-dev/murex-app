@@ -74,12 +74,8 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
           imagePath: _imagePath,
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context).t('projectSaved')),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    // no toast here: this screen closes on save, and a toast does not outlive
+    // the screen that raised it. The project on the list is the confirmation.
     context.pop();
   }
 
@@ -251,7 +247,17 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
                   latin ? TextDirection.ltr : TextDirection.rtl,
               style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
+                // one field, one border: the box above draws it, and every
+                // state of the input is told to draw nothing
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                filled: false,
                 hintText: hint,
                 hintStyle: TextStyle(fontSize: 12.5, color: muted),
               ),

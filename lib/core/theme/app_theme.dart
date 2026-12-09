@@ -290,20 +290,29 @@ class AppTheme {
           ),
         ),
       ),
+      // The toast is part of the app, not a black bar over it: the same
+      // surface as a card, the same corner radius, a real margin, and the
+      // Arabic font (without it the text fell back to a Latin-only default
+      // and came out as empty boxes).
       snackBarTheme: SnackBarThemeData(
-        backgroundColor:
-            isDark ? AppColors.darkElevatedSurface : AppColors.lightPrimaryText,
-        // the family is not inherited here: without it the toast fell back to
-        // a Latin-only default and Arabic came out as empty boxes
+        backgroundColor: isDark ? AppColors.darkElevatedSurface : Colors.white,
         contentTextStyle: TextStyle(
           fontFamily: 'Cairo',
           fontSize: 13,
-          color: isDark ? AppColors.darkPrimaryText : Colors.white,
+          height: 1.5,
+          color: isDark ? AppColors.darkPrimaryText : AppColors.lightPrimaryText,
         ),
+        actionTextColor: AppColors.brandBlue,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.buttonRadius),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder,
+          ),
         ),
+        elevation: 8,
         behavior: SnackBarBehavior.floating,
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        dismissDirection: DismissDirection.down,
       ),
     );
   }
