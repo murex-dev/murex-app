@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/entitlements.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../core/theme/app_theme.dart';
+import '../shell/murex_top_bar.dart';
 import '../../shared/widgets/gradient_button.dart';
 
 /// Free and Pro, in the app rather than in the database: what each tier
@@ -108,9 +111,22 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           ),
         );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-      children: [
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.darkTint : AppColors.lightTint,
+      appBar: MurexTopBar(
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/profile');
+          }
+        },
+        title: const Text('الخطة والاشتراك'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+        children: [
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -125,36 +141,13 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
               const SizedBox(height: 4),
               // a Wrap, not a Row: at a large text size the pill would be
               // pushed off the edge of a 320-wide phone
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    isPro ? 'برو مفعّل' : (pending ? 'برو (طلب مرفوع)' : 'مجاني'),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: ink,
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.lightTint,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'مفيش دفع في النسخة دي',
-                      style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF5B6478)),
-                    ),
-                  ),
-                ],
+              Text(
+                isPro ? 'برو مفعّل' : (pending ? 'برو (طلب مرفوع)' : 'مجاني'),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: ink,
+                ),
               ),
             ],
           ),
@@ -231,7 +224,8 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: muted),
         ),
-      ],
+        ],
+      ),
     );
   }
 }
