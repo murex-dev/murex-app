@@ -129,6 +129,7 @@ const Map<String, String> arStrings = {
   'programmersWorkedHint': 'أول مبرمج تشتغل معاه',
   'completionLabel': 'نسبة الإتمام',
   'completionHint': 'من الشغل اللي اتقبل',
+  'ratingWord': 'تقييم',
   'ratingLabel': 'التقييم',
   'completedWorks': 'شغل مكتمل',
   'earningsLabel': 'الأرباح',

@@ -12,6 +12,7 @@ import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
 import '../../core/theme/app_theme.dart';
+import 'widgets/profile_numbers_strip.dart';
 import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -220,73 +221,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// The numbers a profile proves itself with. The two sides of the market
-  /// carry different ones: a programmer is rated, an owner rates and is rated
-  /// back, and neither gets a number that has no history behind it.
+  /// The numbers a profile proves itself with, per role. The widget owns the
+  /// layout so both roles and the renders share one definition.
   Widget _numbersStrip(AppLocalizations l10n) {
     final role = ref.watch(activeRoleProvider);
     final async = ref.watch(profileMetricsProvider);
-    final m = async.maybeWhen(
+    final metrics = async.maybeWhen(
       data: (value) => value,
       orElse: () => const ProfileMetrics(),
     );
-    final notYet = l10n.t('notYet');
-    final tiles = <(IconData, String, String, Color, String)>[];
-    if (role == ActiveRole.client) {
-      tiles.add((
-        Icons.work_outline_rounded,
-        m.projectsPosted > 0 ? '${m.projectsPosted}' : notYet,
-        l10n.t('projectsPostedLabel'),
-        AppColors.brandViolet,
-        l10n.t('projectsPostedHint'),
-      ));
-      tiles.add((
-        Icons.groups_rounded,
-        m.programmersWorkedWith > 0 ? '${m.programmersWorkedWith}' : notYet,
-        l10n.t('programmersWorkedLabel'),
-        AppColors.brandBlue,
-        l10n.t('programmersWorkedHint'),
-      ));
-      tiles.add((
-        Icons.check_circle_outline_rounded,
-        m.completionPercent == null ? notYet : '${m.completionPercent}%',
-        l10n.t('completionLabel'),
-        AppColors.lightSuccess,
-        l10n.t('completionHint'),
-      ));
-      tiles.add((
-        Icons.star_rounded,
-        m.hasRating ? m.rating!.toStringAsFixed(1) : l10n.t('ratingNew'),
-        l10n.t('ratingLabel'),
-        const Color(0xFFF59E0B),
-        l10n.t('ratingHint'),
-      ));
-    } else {
-      tiles.add((
-        Icons.star_rounded,
-        m.hasRating ? m.rating!.toStringAsFixed(1) : l10n.t('ratingNew'),
-        l10n.t('ratingLabel'),
-        const Color(0xFFF59E0B),
-        l10n.t('ratingHint'),
-      ));
-      tiles.add((
-        Icons.task_alt_rounded,
-        m.completedProjects > 0 ? '${m.completedProjects}' : notYet,
-        l10n.t('completedWorks'),
-        AppColors.brandViolet,
-        l10n.t('completedWorksHint'),
-      ));
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      child: Row(
-        children: [
-          for (var k = 0; k < tiles.length; k++) ...[
-            if (k > 0) const SizedBox(width: 8),
-            Expanded(child: _NumberTile(tile: tiles[k])),
-          ],
-        ],
-      ),
+    return ProfileNumbersStrip(
+      isOwner: role == ActiveRole.client,
+      metrics: metrics,
     );
   }
 
@@ -927,65 +873,3 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
 }
 
 /// One number on the profile: an icon, the value, and what it counts.
-class _NumberTile extends StatelessWidget {
-  const _NumberTile({required this.tile});
-
-  final (IconData, String, String, Color, String) tile;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF171C2C) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color:
-                isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder),
-      ),
-      child: Column(
-        children: [
-          Icon(tile.$1, size: 15, color: tile.$4),
-          const SizedBox(height: 4),
-          Text(
-            tile.$2,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color:
-                  isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130),
-            ),
-          ),
-          Text(
-            tile.$3,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              color:
-                  isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478),
-            ),
-          ),
-          const SizedBox(height: 2),
-          // what fills this number, shown under it while it is still empty
-          Text(
-            tile.$5,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 8.5,
-              height: 1.35,
-              color:
-                  isDark ? const Color(0xFF7C86A0) : const Color(0xFF8A93A8),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
