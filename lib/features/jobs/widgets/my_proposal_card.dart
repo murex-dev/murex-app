@@ -122,6 +122,8 @@ class MyProposalCard extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFB91C1C)),
             child: const Text('اسحب'),
           ),
         ],
