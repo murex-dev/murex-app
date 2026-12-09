@@ -366,7 +366,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 const SizedBox(width: 8),
                 _stat('مرفوض', rejected, const Color(0xFFB91C1C)),
                 const SizedBox(width: 8),
-                _stat('لسه مراجعة', waiting, const Color(0xFFB45309)),
+                _stat('مستنية مراجعة', waiting, const Color(0xFFB45309)),
               ],
             ),
             const SizedBox(height: 16),
