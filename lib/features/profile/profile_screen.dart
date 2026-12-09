@@ -264,6 +264,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final cs = Theme.of(context).colorScheme;
     const items = <(IconData, String, String)>[
       (Icons.local_fire_department_rounded, 'الستريك', '/streak'),
+      (Icons.workspace_premium_rounded, 'الخطة', '/plans'),
       (Icons.timeline_rounded, 'السجل', '/timeline'),
       (Icons.flag_rounded, 'التحديات', '/challenges'),
       (Icons.emoji_events_rounded, 'الإنجازات', '/achievements'),

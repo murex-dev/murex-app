@@ -392,23 +392,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               await _loadPeople();
             },
             child: ListView(
+              primary: true,
               // clear the bottom navigation
               padding: const EdgeInsets.only(bottom: 150),
               children: [
                 _SearchEntry(onTap: () => context.push('/search')),
-                _HomeStrip(
-                  streak: _streak,
-                  best: _bestStreak,
-                  loaded: _streakLoaded,
-                  days: _streakDays,
-                  activities: _activitiesByDay,
-                  onLog: () => context.push('/create'),
-                ),
-                StoriesBar(
-                  stories: _stories,
-                  onAddStory: () => context.push('/stories/create'),
-                  onViewStory: (id) => context.push('/stories/view/$id'),
-                ),
                 _SectionHeader(
                   title: l10n.t('latestPosts'),
                   onSeeAll: () => context.push('/explore'),

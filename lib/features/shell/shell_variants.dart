@@ -70,7 +70,7 @@ class NoBarShell extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: _tint(context),
-      extendBody: true,
+      extendBody: false,
       body: Stack(
         children: [
           // the actions float, so the page clears their band and keeps the
@@ -157,7 +157,7 @@ class SlimBarShell extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: _tint(context),
-      extendBody: true,
+      extendBody: false,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(46),
         child: Container(
@@ -206,7 +206,7 @@ class SlimBarShell extends StatelessWidget {
 /// person's name, and collapses to a slim row as the page scrolls, so the top
 /// of the screen is spent on the person while they are at the top and given
 /// back to the content the moment they move.
-class LargeHeaderShell extends ConsumerWidget {
+class LargeHeaderShell extends ConsumerStatefulWidget {
   const LargeHeaderShell({
     super.key,
     required this.child,
@@ -217,7 +217,24 @@ class LargeHeaderShell extends ConsumerWidget {
   final Widget bottomBar;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LargeHeaderShell> createState() => _LargeHeaderShellState();
+}
+
+/// C: a header that belongs to the page. It opens tall with the greeting and
+/// the mark, and collapses into a slim row as the page scrolls. The height is
+/// driven by the page's own scroll offset, so it works on every screen in the
+/// shell, whatever its scroll view is.
+class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
+  final _scrolled = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final profile = ref.watch(myProfileProvider).valueOrNull;
     final rawName = (profile?['display_name'] as String?)?.trim() ?? '';
@@ -226,108 +243,139 @@ class LargeHeaderShell extends ConsumerWidget {
     // a handle, and a handle is not a greeting
     final name = rawName.isNotEmpty && rawName != username ? rawName : '';
     final greeting = name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
-    // the tall header has to grow with the phone's text size, or the greeting
-    // climbs into the toolbar row and the two print on top of each other
     final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+    final safeTop = MediaQuery.viewPaddingOf(context).top;
+    final slim = kToolbarHeight + safeTop;
+    final tall = slim + 56 + (scale - 1) * 56;
+    final collapse = tall - slim;
 
     return Scaffold(
       backgroundColor: _tint(context),
-      extendBody: true,
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 132 + (scale - 1.0) * 72,
-            elevation: 0,
-            // the header is the page's own colour, so it reads as the top of
-            // the page rather than a band laid over it; the only separation is
-            // a soft shadow that appears once content scrolls underneath
-            scrolledUnderElevation: 2,
-            shadowColor: const Color(0xFF1B2130).withValues(alpha: 0.10),
-            backgroundColor: _tint(context),
-            surfaceTintColor: Colors.transparent,
-            titleSpacing: 18,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const AppLogo(size: 20),
-                const SizedBox(width: 7),
-                Text(
-                  'MuRex',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: _ink(context),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              const StreakChip(quiet: true),
-              _action(
-                context,
-                icon: Icons.chat_bubble_outline_rounded,
-                tooltip: l10n.messages,
-                onPressed: () => context.push('/messages'),
-              ),
-              _action(
-                context,
-                icon: Icons.notifications_outlined,
-                tooltip: l10n.notifications,
-                onPressed: () => context.push('/notifications'),
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              expandedTitleScale: 1,
-              titlePadding: EdgeInsets.zero,
-              title: const SizedBox.shrink(),
-              background: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 18, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      // one line at every text scale: the greeting and the
-                      // name share a single paragraph that ends in an ellipsis,
-                      // so it can never wrap into the toolbar row
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: greeting,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: _ink(context),
-                              ),
-                            ),
-                            if (name.isNotEmpty)
-                              TextSpan(
-                                text: ' $name',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.brandViolet,
-                                ),
-                              ),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 22),
-                    ],
-                  ),
-                ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification.metrics.axis == Axis.vertical) {
+                  _scrolled.value =
+                      notification.metrics.pixels.clamp(0.0, collapse);
+                }
+                return false;
+              },
+              child: Padding(
+                // the page starts below the open header; as the header folds
+                // away the page slides up under it, one pixel for one pixel
+                padding: EdgeInsets.only(top: tall),
+                child: widget.child,
               ),
             ),
           ),
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _scrolled,
+              builder: (context, offset, _) {
+                final height = tall - offset;
+                final open = (height - slim) / (collapse <= 0 ? 1 : collapse);
+                return Container(
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: _tint(context),
+                    boxShadow: offset <= 0
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x141B2130),
+                              blurRadius: 14,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                  ),
+                  child: Column(
+                    children: [
+                      SizedBox(height: safeTop),
+                      SizedBox(
+                        height: kToolbarHeight,
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 18),
+                            const AppLogo(size: 20),
+                            const SizedBox(width: 7),
+                            Text(
+                              'MuRex',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: _ink(context),
+                              ),
+                            ),
+                            const Spacer(),
+                            const StreakChip(quiet: true),
+                            _action(
+                              context,
+                              icon: Icons.chat_bubble_outline_rounded,
+                              tooltip: l10n.messages,
+                              onPressed: () => context.push('/messages'),
+                            ),
+                            _action(
+                              context,
+                              icon: Icons.notifications_outlined,
+                              tooltip: l10n.notifications,
+                              onPressed: () => context.push('/notifications'),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                        ),
+                      ),
+                      if (open > 0)
+                        Expanded(
+                          child: Opacity(
+                            opacity: open.clamp(0.0, 1.0),
+                            child: Align(
+                              alignment: AlignmentDirectional.bottomStart,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                    18, 0, 18, 14),
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: greeting,
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          color: _ink(context),
+                                        ),
+                                      ),
+                                      if (name.isNotEmpty)
+                                        TextSpan(
+                                          text: ' $name',
+                                          style: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w900,
+                                            color: AppColors.brandViolet,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
         ],
-        body: child,
       ),
-      bottomNavigationBar: bottomBar,
+      bottomNavigationBar: widget.bottomBar,
     );
   }
 }
