@@ -7,6 +7,7 @@ import '../../core/data/active_role.dart';
 import '../../core/routing/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../shell/murex_top_bar.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// The question the whole app hangs on, asked once, before anything else.
 /// There is no skip: an account that never chose a role gets the wrong
@@ -174,7 +175,7 @@ class _RoleCard extends StatelessWidget {
                     ),
                   ),
                   // the card opens forward, and forward in Arabic is left
-                  Icon(Icons.chevron_left_rounded, size: 20, color: accent),
+                  ForwardChevron(color: accent),
                 ],
               ),
               const SizedBox(height: 12),

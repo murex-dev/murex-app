@@ -11,6 +11,7 @@ import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../shell/murex_top_bar.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// The two counts on a profile are lists: this is one of them, opened by
 /// tapping the number. Followers and following are the same screen with the
@@ -180,9 +181,8 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen> {
                         color: Color(0xFF8A93A8),
                       ),
                     ),
-                    trailing: const Icon(
-                      Icons.chevron_left_rounded,
-                      size: 18,
+                    trailing: const ForwardChevron(
+                      size: 11,
                       color: Color(0xFFB6BFD4),
                     ),
                   ),

@@ -15,6 +15,7 @@ import '../../shared/widgets/gradient_button.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/talent_card.dart';
 import '../../shared/widgets/verified_badge.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// بشغّل: the surface for the person who needs work done.
 ///
@@ -524,8 +525,8 @@ class _MyOpportunityTile extends StatelessWidget {
                       fontSize: 11, fontWeight: FontWeight.w700, color: muted),
                 ),
                 const Spacer(),
-                const Icon(Icons.chevron_left_rounded,
-                    size: 18, color: Color(0xFFB6BECD)),
+                const ForwardChevron(
+                    size: 11, color: Color(0xFFB6BECD)),
               ],
             ),
           ],

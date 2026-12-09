@@ -14,6 +14,7 @@ import '../../shared/widgets/gradient_button.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/talent_card.dart';
 import '../auth/auth_provider.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// بشتغل: the surface for the person who does the work.
 ///
@@ -992,8 +993,7 @@ class _MoreInPro extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(Icons.arrow_back_ios_new_rounded,
-                  size: 12, color: AppColors.brandViolet),
+              const ForwardChevron(size: 9, color: AppColors.brandViolet),
             ],
           ),
         ),

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../shared/providers/theme_mode_provider.dart';
 import '../../shared/widgets/language_switch.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// Settings.
 ///
@@ -1032,11 +1033,7 @@ class _Row extends StatelessWidget {
               ),
             ),
             if (onTap != null)
-              Icon(
-                Icons.chevron_left_rounded,
-                size: 20,
-                color: cs.outlineVariant,
-              ),
+              ForwardChevron(color: cs.outlineVariant),
           ],
         ),
       ),

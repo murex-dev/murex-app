@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/widgets/feature_page.dart';
 import '../../shared/widgets/role_badge.dart';
+import '../../core/widgets/forward_chevron.dart';
 
 /// Search: people first, because the network is people. The role badge leads
 /// every person result so a designer and a developer never look the same.
@@ -317,11 +318,7 @@ class _PersonRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.chevron_left_rounded,
-              size: 20,
-              color: cs.outlineVariant,
-            ),
+            ForwardChevron(color: cs.outlineVariant),
           ],
         ),
       ),
