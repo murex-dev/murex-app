@@ -54,6 +54,7 @@ const Map<String, String> arStrings = {
   'nothingFound': 'مفيش نتيجة بالاسم ده.',
   'chooseLocationFirst': 'اختار الدولة والمدينة الأول.',
   'helloThere': 'أهلاً يا',
+  'helloNoName': 'أهلاً بيك',
   'specialtyLabel': 'التخصص',
   'specialtyHint': 'اختار تخصصك',
   'specialtyOtherTitle': 'تخصص آخر',

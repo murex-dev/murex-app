@@ -230,7 +230,10 @@ class ChipPill extends StatelessWidget {
       PillTone.muted => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
       PillTone.neutral => (cs.surfaceContainerHighest, cs.onSurface),
     };
-    return Container(
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 40),
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
@@ -243,15 +246,20 @@ class ChipPill extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: fg,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
             ),
           ),
         ],
+      ),
       ),
     );
   }

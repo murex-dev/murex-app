@@ -596,7 +596,9 @@ class _PostAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = active ? AppColors.lightAccent : const Color(0xFF5B6478);
     final text = label ?? (count == null ? '' : '$count');
-    return Material(
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.25,
+      child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -605,6 +607,7 @@ class _PostAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedScale(
                 scale: active && popOnActivate ? 1.14 : 1,
@@ -613,24 +616,28 @@ class _PostAction extends StatelessWidget {
                 child: glyph,
               ),
               if (text.isNotEmpty) ...[
-                const SizedBox(width: 6),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SizeTransition(
-                      sizeFactor: animation,
-                      axis: Axis.horizontal,
-                      child: child,
+                const SizedBox(width: 5),
+                Flexible(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SizeTransition(
+                        sizeFactor: animation,
+                        axis: Axis.horizontal,
+                        child: child,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    text,
-                    key: ValueKey<String>(text),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: fg,
+                    child: Text(
+                      text,
+                      key: ValueKey<String>(text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
                     ),
                   ),
                 ),
@@ -639,6 +646,7 @@ class _PostAction extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

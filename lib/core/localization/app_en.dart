@@ -53,6 +53,7 @@ const Map<String, String> enStrings = {
   'nothingFound': 'Nothing matches that name.',
   'chooseLocationFirst': 'Pick your country and city first.',
   'helloThere': 'Hello',
+  'helloNoName': 'Welcome back',
   'specialtyLabel': 'Specialty',
   'specialtyHint': 'Choose your specialty',
   'specialtyOtherTitle': 'Something else',

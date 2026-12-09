@@ -134,11 +134,16 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   sliver: SliverGrid(
                     gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
+                        SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 0.92,
+                      mainAxisExtent: 94 +
+                          (MediaQuery.textScalerOf(context)
+                                      .scale(1.0)
+                                      .clamp(1.0, 2.0) -
+                                  1.0) *
+                              45,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) => _BadgeTile(
@@ -250,16 +255,18 @@ class _BadgeTile extends StatelessWidget {
               color: earned ? cs.onPrimary : cs.onSurfaceVariant,
             ),
           ),
-          const Spacer(),
-          Text(
-            (achievement['title'] as String?) ?? '',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.3,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
+          const SizedBox(height: 8),
+          Flexible(
+            child: Text(
+              (achievement['title'] as String?) ?? '',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurface,
+              ),
             ),
           ),
         ],

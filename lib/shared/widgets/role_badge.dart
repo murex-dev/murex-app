@@ -45,10 +45,14 @@ class RoleBadge extends StatelessWidget {
     final label = specialtyName.isNotEmpty
         ? '${tr(context, role.$1, role.$2)} · $specialtyName'
         : tr(context, role.$1, role.$2);
-    return Row(
+    return ConstrainedBox(
+      constraints:
+          BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 40),
+      child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        Flexible(
+          child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 7 : 9,
             vertical: compact ? 3 : 4,
@@ -61,6 +65,8 @@ class RoleBadge extends StatelessWidget {
             years != null && years! > 0 && !compact
                 ? '$label · ${tr(context, '${years!} سنين', '${years!}y')}'
                 : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: compact ? 10.5 : 11.5,
               fontWeight: FontWeight.w700,
@@ -68,11 +74,13 @@ class RoleBadge extends StatelessWidget {
             ),
           ),
         ),
+        ),
         if (verified) ...[
           const SizedBox(width: 5),
           Icon(Icons.verified_rounded, size: compact ? 13 : 15, color: cs.primary),
         ],
       ],
+      ),
     );
   }
 }

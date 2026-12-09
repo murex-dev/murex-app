@@ -148,16 +148,18 @@ class _StoryTile extends StatelessWidget {
           children: [
             SizedBox(width: 58, height: 58, child: Center(child: child)),
             const SizedBox(height: 6),
-            SizedBox(
-              width: 62,
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 10,
-                  color: theme.colorScheme.onSurfaceVariant,
+            Flexible(
+              child: SizedBox(
+                width: 62,
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

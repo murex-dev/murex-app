@@ -21,7 +21,7 @@ class AppShell extends ConsumerStatefulWidget {
   /// built and looked at on the real screens.
   final String topBarVariant;
 
-  static const String defaultTopBarVariant = 'N';
+  static const String defaultTopBarVariant = 'L';
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();

@@ -220,7 +220,18 @@ class LargeHeaderShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final profile = ref.watch(myProfileProvider).valueOrNull;
-    final name = (profile?['display_name'] as String?)?.trim() ?? '';
+    final rawName = (profile?['display_name'] as String?)?.trim() ?? '';
+    final username = (profile?['username'] as String?)?.trim() ?? '';
+    // a display name is what the person chose to be called; a bare username is
+    // a handle, and a handle is not a greeting
+    // a greeting uses the first name: the whole display name runs to two lines
+    // on a narrow phone and gets cut
+    final fullName = rawName.isNotEmpty && rawName != username ? rawName : '';
+    final name = fullName.split(RegExp(r'\s+')).first;
+    final greeting = name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
+    // the tall header has to grow with the phone's text size, or the greeting
+    // climbs into the toolbar row and the two print on top of each other
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
 
     return Scaffold(
       backgroundColor: _tint(context),
@@ -229,10 +240,14 @@ class LargeHeaderShell extends ConsumerWidget {
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 132,
+            expandedHeight: 132 + (scale - 1.0) * 90,
             elevation: 0,
-            scrolledUnderElevation: 0,
-            backgroundColor: _surface(context),
+            // the header is the page's own colour, so it reads as the top of
+            // the page rather than a band laid over it; the only separation is
+            // a soft shadow that appears once content scrolls underneath
+            scrolledUnderElevation: 2,
+            shadowColor: const Color(0xFF1B2130).withValues(alpha: 0.10),
+            backgroundColor: _tint(context),
             surfaceTintColor: Colors.transparent,
             titleSpacing: 18,
             title: Row(
@@ -277,10 +292,11 @@ class LargeHeaderShell extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            l10n.t('helloThere'),
+                            greeting,
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -289,22 +305,20 @@ class LargeHeaderShell extends ConsumerWidget {
                           ),
                           if (name.isNotEmpty) ...[
                             const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.brandViolet,
-                                ),
+                            Text(
+                              name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.brandViolet,
                               ),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 34),
+                      const SizedBox(height: 22),
                     ],
                   ),
                 ),

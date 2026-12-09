@@ -67,7 +67,12 @@ class _AuthShellState extends State<AuthShell> {
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = widget.headerHeight < 200 ? 200.0 : widget.headerHeight;
+    // the header holds the mark and two lines of type: when the phone enlarges
+    // text it has to grow with it, or the subtitle is the first thing cut off
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+    final headerHeight =
+        (widget.headerHeight < 200 ? 200.0 : widget.headerHeight) +
+            (scale - 1.0) * 90;
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(

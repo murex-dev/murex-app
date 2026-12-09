@@ -843,11 +843,16 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 14, 6),
       child: Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          // the title takes the room the action leaves, so a phone with large
+          // text shortens the heading instead of pushing «الكل» off the edge
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
           ),
-          const Spacer(),
           if (onSeeAll != null)
             TextButton(
               onPressed: onSeeAll,

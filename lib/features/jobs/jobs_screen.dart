@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/fade_slide_in.dart';
 import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/job_card.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 
 /// Jobs and gigs: where a business owner's need meets a freelancer.
@@ -139,11 +140,12 @@ class _JobsScreenState extends State<JobsScreen> {
                 }
                 return FadeSlideIn(
                   index: index,
-                  child: _JobCard(
-                  job: rows[index],
-                  onTap: () => context.push('/jobs/${rows[index]['id']}').then(
-                      (_) => mounted ? setState(() => _future = _load()) : null),
-                ),
+                  child: JobCard(
+                    job: rows[index],
+                    onTap: () =>
+                        context.push('/jobs/${rows[index]['id']}').then((_) =>
+                            mounted ? setState(() => _future = _load()) : null),
+                  ),
                 );
               },
             );
@@ -155,116 +157,3 @@ class _JobsScreenState extends State<JobsScreen> {
 }
 
 /// One job as it is stored: what is needed, for how much, for how long.
-class _JobCard extends StatelessWidget {
-  const _JobCard({required this.job, required this.onTap});
-
-  final Map<String, dynamic> job;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = (job['title'] as String?)?.trim() ?? '';
-    final description = (job['description'] as String?)?.trim() ?? '';
-    final specialty = (job['specialty'] as String?)?.trim() ?? '';
-    final budget = int.tryParse('${job['budget'] ?? ''}');
-    final duration = int.tryParse('${job['duration'] ?? ''}');
-    final client = job['profiles'];
-    final clientName = client is Map
-        ? ((client['display_name'] ?? client['username'] ?? '').toString())
-        : '';
-    final city = client is Map ? (client['city']?.toString() ?? '') : '';
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.lightTintBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1B2130),
-              ),
-            ),
-            if (description.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF5B6478)),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              [
-                if (clientName.isNotEmpty) clientName,
-                if (city.isNotEmpty) city,
-                if (specialty.isNotEmpty) specialtyLabel(specialty),
-              ].join(' · '),
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A93A8)),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (budget != null)
-                  Text(
-                    moneyLabel(budget),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1B2130),
-                    ),
-                  ),
-                const Spacer(),
-                if (duration != null)
-                  Text(
-                    duration == 1 ? 'يوم واحد' : '$duration يوم',
-                    style: const TextStyle(
-                        fontSize: 11.5, color: Color(0xFF8A93A8)),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The specialty the database stores, said the way a person says it.
-String specialtyLabel(String key) {
-  switch (key) {
-    case 'developer':
-      return 'تطوير';
-    case 'designer':
-      return 'تصميم';
-    case 'marketing':
-      return 'تسويق';
-    case 'content':
-      return 'محتوى';
-    default:
-      return key;
-  }
-}
-
-/// 10000 -> 10,000 ج.م
-String moneyLabel(int? amount) {
-  if (amount == null) return '';
-  final digits = amount.toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
-    buffer.write(digits[i]);
-  }
-  return '${buffer.toString()} ج.م';
-}
