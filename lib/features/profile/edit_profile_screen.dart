@@ -669,7 +669,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           _t('فين ومبتعرف تعمل إيه', 'Where and what'), [
                         _lockedField(
                           _t('البلد', 'Country'),
-                          _country.text,
+                          _country.text.isEmpty
+                              ? _t('مصر', 'Egypt')
+                              : _country.text,
                           helper: _t(
                               'الدولة بتتحدد من اتصالك، ومش بتتعدل من هنا.',
                               'Set from your connection, not editable here.'),
@@ -696,17 +698,24 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           [
                             _phoneBlock(theme),
                             const SizedBox(height: 4),
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _phoneVisible,
-                              onChanged: (value) =>
-                                  setState(() => _phoneVisible = value),
-                              title: Text(_t('إظهار الرقم على الملف',
-                                  'Show the number on my profile')),
-                              subtitle: Text(
-                                _t('الرقم مخفي افتراضيًا ولا يشوفه غيرك.',
-                                    'Hidden by default; only you see it.'),
-                                style: theme.textTheme.bodySmall,
+                            // the switch paints its own ink, and the card
+                            // behind it is a decorated box: give it a
+                            // transparent Material of its own so the tap is
+                            // visible where the finger lands
+                            Material(
+                              type: MaterialType.transparency,
+                              child: SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _phoneVisible,
+                                onChanged: (value) =>
+                                    setState(() => _phoneVisible = value),
+                                title: Text(_t('إظهار الرقم على الملف',
+                                    'Show the number on my profile')),
+                                subtitle: Text(
+                                  _t('الرقم مخفي افتراضيًا ولا يشوفه غيرك.',
+                                      'Hidden by default; only you see it.'),
+                                  style: theme.textTheme.bodySmall,
+                                ),
                               ),
                             ),
                           ]),
@@ -1075,14 +1084,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     String? hint,
     String? Function(String value)? validator,
   }) {
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 2, bottom: 6),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: theme.brightness == Brightness.dark
+                    ? const Color(0xFF9AA3B7)
+                    : const Color(0xFF5B6478),
+              ),
+            ),
+          ),
+          TextFormField(
         controller: controller,
         maxLines: maxLines,
         keyboardType: number ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(
-          labelText: label,
+          hintText: hint,
           helperText: helper,
           border: const OutlineInputBorder(),
         ),
@@ -1099,6 +1125,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           }
           return null;
         },
+          ),
+        ],
       ),
     );
   }
