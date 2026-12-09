@@ -53,15 +53,28 @@ class _ChooseRoleScreenState extends ConsumerState<ChooseRoleScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
         children: [
-          Text(
-            'إنت هنا عشان إيه؟',
-            style: TextStyle(
-                fontSize: 24, fontWeight: FontWeight.w900, color: ink),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'اختار دورك، والتطبيق هيعرض لك الشغل اللي يخصك. الدور بيتحدد مرة واحدة، ومش بيتغير من التطبيق بعد كده.',
-            style: TextStyle(fontSize: 13, height: 1.7, color: muted),
+          // the header sits a touch inside the cards, and the title is sized to
+          // leave room for the question mark at a large text scale
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'إنت هنا عشان إيه؟',
+                  style: TextStyle(
+                      fontSize: 22,
+                      height: 1.4,
+                      fontWeight: FontWeight.w900,
+                      color: ink),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'اختار دورك، والتطبيق هيعرض لك الشغل اللي يخصك. الدور بيتحدد مرة واحدة، ومش بيتغير من التطبيق بعد كده.',
+                  style: TextStyle(fontSize: 13, height: 1.7, color: muted),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           _RoleCard(
