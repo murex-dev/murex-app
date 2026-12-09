@@ -40,6 +40,7 @@ Future<void> main() async {
 
   final onboardingDone =
       await SecureStorage.readBool(StorageKeys.onboardingDone);
+  final roleChosen = await SecureStorage.readBool('role_chosen');
   final themeRaw = await SecureStorage.read(StorageKeys.themeMode);
   final themeMode = ThemeMode.values.firstWhere(
     (mode) => mode.name == themeRaw,
@@ -54,7 +55,8 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         routerNotifierProvider.overrideWith(
-          (ref) => RouterNotifier(onboardingDone: onboardingDone),
+          (ref) => RouterNotifier(
+              onboardingDone: onboardingDone, roleChosen: roleChosen),
         ),
         themeModeProvider.overrideWith(
           (ref) => ThemeModeNotifier(initial: themeMode),

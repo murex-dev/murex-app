@@ -15,6 +15,7 @@ import '../constants/app_constants.dart';
 import '../services/auth_service.dart';
 import '../services/secure_storage.dart';
 import '../services/supabase_client.dart';
+import '../../features/auth/choose_role_screen.dart';
 import '../../features/auth/complete_profile_screen.dart';
 import '../../features/auth/email_verification_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
@@ -47,6 +48,7 @@ import '../../core/localization/app_localizations.dart';
 /// onboarding done?, signed in? Listens to Supabase auth changes.
 class RouterNotifier extends ChangeNotifier {
   bool _onboardingDone;
+  bool _roleChosen;
   bool _isSignedIn;
   bool _recoveringPassword = false;
   bool _profileComplete = true;
@@ -54,8 +56,9 @@ class RouterNotifier extends ChangeNotifier {
   StreamSubscription<AuthState>? _subscription;
   StreamSubscription<Uri>? _linkSubscription;
 
-  RouterNotifier({required bool onboardingDone})
+  RouterNotifier({required bool onboardingDone, bool roleChosen = false})
       : _onboardingDone = onboardingDone,
+        _roleChosen = roleChosen,
         _isSignedIn = SupabaseService.isSignedIn {
     if (SupabaseService.isInitialized) {
       _subscription =
@@ -129,6 +132,21 @@ class RouterNotifier extends ChangeNotifier {
   }
 
   bool get onboardingDone => _onboardingDone;
+
+  /// False until the person has answered بتشتغل ولا بتشغّل. Nothing else in
+  /// the app opens before that.
+  bool get roleChosen => _roleChosen;
+
+  Future<void> markRoleChosen() async {
+    if (_roleChosen) return;
+    _roleChosen = true;
+    notifyListeners();
+    try {
+      await SecureStorage.writeBool('role_chosen', true);
+    } catch (_) {
+      // the session keeps the answer even if the store cannot
+    }
+  }
   bool get isSignedIn => _isSignedIn;
 
   bool get isProfileComplete => _profileComplete;
@@ -225,6 +243,20 @@ String? _redirect(RouterNotifier notifier, GoRouterState state) {
     return '/complete-profile';
   }
 
+  // 2d. Signed in with a profile but no role yet: the question comes first,
+  // and there is no skip.
+  if (notifier.isSignedIn &&
+      notifier.isProfileComplete &&
+      !notifier.roleChosen &&
+      location != '/choose-role' &&
+      location != '/verify-email' &&
+      location != '/reset-password') {
+    return '/choose-role';
+  }
+  if (location == '/choose-role' && notifier.roleChosen) {
+    return '/provider';
+  }
+
   // 3. Signed out -> auth screens only.
   if (!notifier.isSignedIn) {
     if (_authRoutes.contains(location) || location == '/splash') return null;
@@ -289,6 +321,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/complete-profile',
         builder: (context, state) => const CompleteProfileScreen(),
+      ),
+      GoRoute(
+        path: '/choose-role',
+        builder: (context, state) => const ChooseRoleScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),

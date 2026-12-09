@@ -424,7 +424,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
       'city': _city.text.trim().isEmpty ? null : _city.text.trim(),
       'skills': _selectedSkills,
-      'account_type': _accountType,
       'specialty': _accountType == 'skill' ? _specialty : null,
       'specialty_other':
           _accountType == 'skill' && _specialty == kOtherSpecialty
@@ -615,25 +614,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       ]),
                       _card(theme, _t('نوع الحساب', 'Account type'),
                           _t('بشتغل ولا بشغّل', 'Work or hire'), [
-                        SegmentedButton<String>(
-                          segments: [
-                            // The two states of an account in his words, and
-                            // the shadda is what tells them apart.
-                            ButtonSegment(
-                              value: 'skill',
-                              label: Text(_t('بشتغل', 'Skill owner')),
-                              icon: const Icon(Icons.code_rounded, size: 18),
-                            ),
-                            ButtonSegment(
-                              value: 'business',
-                              label: Text(_t('بشغّل', 'Business owner')),
-                              icon: const Icon(Icons.business_center_outlined,
-                                  size: 18),
-                            ),
-                          ],
-                          selected: {_accountType},
-                          onSelectionChanged: (selection) =>
-                              setState(() => _accountType = selection.first),
+                        // the role is chosen once, on its own screen, and
+                        // the app does not offer to change it: support does
+                        _lockedField(
+                          _t('دورك', 'Your role'),
+                          _accountType == 'skill'
+                              ? _t('بشتغل', 'Work')
+                              : _t('بشغّل', 'Hire'),
+                          helper: _t(
+                              'الدور بيتحدد مرة واحدة، ومش بيتغير من التطبيق.',
+                              'Chosen once, and not changed from the app.'),
                         ),
                         const SizedBox(height: 14),
                         if (_accountType == 'skill') ...[
