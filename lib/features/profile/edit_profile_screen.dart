@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/errors/failure_text.dart';
-import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
 import '../auth/specialties.dart';
 import '../auth/specialty_field.dart';
@@ -457,7 +456,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   /// cleared, and when it does not the copy stays and is re-sent next time.
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final l10n = AppLocalizations.of(context);
     final uid = SupabaseService.client.auth.currentUser?.id;
     setState(() => _saving = true);
 
@@ -504,13 +502,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     if (!mounted) return;
     setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.t('profileSaved')),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    // no toast: this screen closes immediately, the observer clears anything
+    // it raised, and the profile underneath already shows what changed
     context.pop();
   }
 
