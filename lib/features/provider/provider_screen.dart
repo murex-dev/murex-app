@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/data/pilot_seed.dart';
+import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/providers/favourites_provider.dart';
@@ -65,6 +66,19 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
   }
 
   Future<void> _bid(PilotOpportunity opportunity) async {
+    final ent = await ref.read(entitlementsProvider.future);
+    if (!mounted) return;
+    if (!ent.canSendProposal) {
+      // the limit is explained and the way out is on the same sheet: a toast
+      // that only says no is the dead end he keeps finding
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _LimitSheet(cap: ent.proposalCap),
+      );
+      return;
+    }
     final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -72,6 +86,8 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
       builder: (_) => _ProposalSheet(opportunity: opportunity, say: _say),
     );
     if (sent == true) {
+      await countProposalSent();
+      ref.invalidate(entitlementsProvider);
       setState(() => _bidOn.add(opportunity.id));
       _say(_t('عرضك اتبعت لصاحب الفرصة.', 'Your proposal was sent.'));
     }
@@ -121,6 +137,9 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
   @override
   Widget build(BuildContext context) {
     final available = ref.watch(availabilityProvider);
+    // a free account sees a taste of the opportunities and a way to the rest
+    final preview =
+        ref.watch(entitlementsProvider).valueOrNull?.opportunityPreview ?? 3;
     return RefreshIndicator(
       onRefresh: () async {
         final next = _load();
@@ -208,7 +227,7 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                       'New postings show up here as soon as a client posts one.'),
                 )
               else
-                for (var i = 0; i < opportunities.take(4).length; i++)
+                for (var i = 0; i < opportunities.take(preview).length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: FadeSlideIn(
@@ -218,6 +237,14 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                         sent: _bidOn.contains(opportunities[i].id),
                         onBid: () => _bid(opportunities[i]),
                       ),
+                    ),
+                  ),
+                if (opportunities.length > preview)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _MoreInPro(
+                      remaining: opportunities.length - preview,
+                      onOpen: () => context.push('/plans'),
                     ),
                   ),
               const SizedBox(height: 6),
@@ -819,6 +846,117 @@ class _SheetShell extends StatelessWidget {
             const SizedBox(height: 10),
             child,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// The month's proposal allowance is used up. The sheet says what the limit is
+/// and puts the way past it on the same card, so the flow ends in a decision
+/// rather than in a toast.
+class _LimitSheet extends StatelessWidget {
+  const _LimitSheet({required this.cap});
+
+  final int cap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
+    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF171C2C) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('وصلت لحد العروض الشهر ده',
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w900, color: ink)),
+            const SizedBox(height: 8),
+            Text(
+              'الخطة المجانية بتسمح بـ $cap عروض في الشهر. برو بترفعها لـ 20، '
+              'وبتخليك تظهر قبل غيرك في نتايج البحث.',
+              style: TextStyle(fontSize: 13, height: 1.6, color: muted),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: AppColors.brandViolet,
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.push('/plans');
+              },
+              child: const Text('شوف برو'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('رجّعني بعدين'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// What a free account cannot see yet, and the way to it. Not a locked blur
+/// and not a dead row: the count, in Arabic, with one action.
+class _MoreInPro extends StatelessWidget {
+  const _MoreInPro({required this.remaining, required this.onOpen});
+
+  final int remaining;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isDark ? const Color(0xFF171C2C) : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onOpen,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: AppColors.brandViolet.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.workspace_premium_rounded,
+                  size: 18, color: AppColors.brandViolet),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'فيه $remaining فرص كمان مع برو',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFFF2F4FA)
+                        : const Color(0xFF1B2130),
+                  ),
+                ),
+              ),
+              const Icon(Icons.arrow_back_ios_new_rounded,
+                  size: 12, color: AppColors.brandViolet),
+            ],
+          ),
         ),
       ),
     );

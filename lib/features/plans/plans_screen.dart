@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/data/entitlements.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/gradient_button.dart';
 
@@ -9,14 +11,14 @@ import '../../shared/widgets/gradient_button.dart';
 ///
 /// There is no payment provider wired yet, and the screen says that in plain
 /// words instead of showing a price button that would dead-end.
-class PlansScreen extends StatefulWidget {
+class PlansScreen extends ConsumerStatefulWidget {
   const PlansScreen({super.key});
 
   @override
-  State<PlansScreen> createState() => _PlansScreenState();
+  ConsumerState<PlansScreen> createState() => _PlansScreenState();
 }
 
-class _PlansScreenState extends State<PlansScreen> {
+class _PlansScreenState extends ConsumerState<PlansScreen> {
   bool _requested = false;
 
   static const _requestKey = 'plan.pro_requested';
@@ -46,7 +48,6 @@ class _PlansScreenState extends State<PlansScreen> {
     ('شارة التوثيق', 'مش متاحة', 'متاحة'),
     ('عروض في الشهر', '5', '20'),
     ('فرص مميزة', '0', '3'),
-    ('تعزيز الفرصة', 'مش متاح', 'متاح'),
   ];
 
   Future<void> _request() async {
@@ -57,10 +58,14 @@ class _PlansScreenState extends State<PlansScreen> {
     } catch (_) {
       // the screen already shows the answer; the store can catch up
     }
+    ref.invalidate(entitlementsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    final ent = ref.watch(entitlementsProvider).valueOrNull;
+    final isPro = ent?.isPro ?? false;
+    final pending = isPro ? false : ((ent?.requested ?? false) || _requested);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
     final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
@@ -127,7 +132,7 @@ class _PlansScreenState extends State<PlansScreen> {
                 runSpacing: 6,
                 children: [
                   Text(
-                    _requested ? 'برو (طلب مرفوع)' : 'مجاني',
+                    isPro ? 'برو مفعّل' : (pending ? 'برو (طلب مرفوع)' : 'مجاني'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,

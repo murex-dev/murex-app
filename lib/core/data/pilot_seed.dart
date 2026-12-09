@@ -24,6 +24,7 @@ class PilotTalent {
     required this.verified,
     this.skills = const [],
     this.available = true,
+    this.isPro = false,
   });
 
   final String id;
@@ -38,6 +39,9 @@ class PilotTalent {
   final bool verified;
   final List<String> skills;
   final bool available;
+
+  /// Pro accounts rank above free ones in the provider list.
+  final bool isPro;
 
   /// True while the row came from [pilotTalents] rather than the database.
   bool get isSeed => id.startsWith('seed-');

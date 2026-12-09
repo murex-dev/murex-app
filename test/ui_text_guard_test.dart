@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:murex_app/core/localization/app_ar.dart';
 import 'package:murex_app/core/localization/app_en.dart';
@@ -113,7 +114,8 @@ void main() {
 
   testWidgets('the plans screen renders sentences, not keys or glyphs',
       (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(
       locale: Locale('ar'),
       supportedLocales: [Locale('ar'), Locale('en')],
       localizationsDelegates: [
@@ -123,7 +125,7 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: Scaffold(body: PlansScreen()),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     final texts = tester

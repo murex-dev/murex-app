@@ -20,11 +20,14 @@ class TalentRepository {
   static const double completedWeight = 0.4;
   static const double streakWeight = 0.3;
 
+  static const double proWeight = 0.8;
+
   static double score(PilotTalent t) {
     final rating = (t.rating / 5).clamp(0.0, 1.0);
     final completed = (t.completedWorks / 25).clamp(0.0, 1.0);
     final streak = (t.streakDays / 60).clamp(0.0, 1.0);
     return (t.verified ? verifiedWeight : 0) +
+        (t.isPro ? proWeight : 0) +
         rating * ratingWeight +
         completed * completedWeight +
         streak * streakWeight;

@@ -544,14 +544,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 color: Theme.of(context).brightness == Brightness.dark
                     ? const Color(0xFF171C2C)
                     : Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF1B2130)
-                        .withValues(alpha: 0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
               ),
               child: SafeArea(
                 top: false,
@@ -1129,7 +1121,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               // a Latin handle starts at the left, an Arabic name at the
               // right: a centred value reads as a placeholder either way, and
               // an empty field follows the script of its example
-              final sample = text.isNotEmpty ? text : (hint ?? '');
+              // the isolate marks are not text: they must not decide which
+              // side a field starts on
+              final sample = (text.isNotEmpty ? text : (hint ?? ''))
+                  .replaceAll(RegExp('[\u2066-\u2069\u200e\u200f]'), '');
               final latin = sample.isNotEmpty
                   ? RegExp(r'^[A-Za-z0-9]').hasMatch(sample)
                   : number || label == _t('اسم المستخدم', 'Username');
