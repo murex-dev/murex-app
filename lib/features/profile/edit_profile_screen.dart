@@ -591,8 +591,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   child: ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.fromLTRB(18, 16, 18,
-                        32 + MediaQuery.viewInsetsOf(context).bottom),
+                    padding: EdgeInsets.fromLTRB(
+                        18,
+                        16,
+                        18,
+                        // the save bar is pinned at the bottom: the last
+                        // section has to be able to scroll clear of it
+                        72 +
+                            MediaQuery.viewPaddingOf(context).bottom +
+                            32 +
+                            MediaQuery.viewInsetsOf(context).bottom),
                     children: [
                       Center(child: _avatarPicker(theme)),
                       const SizedBox(height: 18),
@@ -604,7 +612,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             required: true,
                             helper: _t('حروف إنجليزية صغيرة وأرقام و _',
                                 'lowercase letters, numbers and _')),
-                        _field(_bio, _t('نبذة عنك', 'Bio'), maxLines: 3),
+                        _field(_bio, _t('نبذة عنك', 'Bio'),
+                            maxLines: 3,
+                            hint: _t('مبرمج فلاتر بخبرة 3 سنين',
+                                'Flutter developer, three years')),
                       ]),
                       _card(theme, _t('نوع الحساب', 'Account type'),
                           _t('بشتغل ولا بشغّل', 'Work or hire'), [
@@ -706,6 +717,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               type: MaterialType.transparency,
                               child: SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
+                                activeThumbColor: AppColors.lightAccent,
+                                activeTrackColor:
+                                    AppColors.lightAccent.withValues(alpha: 0.5),
+                                inactiveThumbColor: const Color(0xFF5B6478),
+                                inactiveTrackColor: const Color(0xFFD7DCEA),
                                 value: _phoneVisible,
                                 onChanged: (value) =>
                                     setState(() => _phoneVisible = value),
@@ -721,21 +737,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           ]),
                       _card(theme, _t('اللينكات', 'Links'),
                           _t('شغلك على النت', 'Your work online'), [
-                        _field(_github, _t('جيت هب', 'GitHub'),
-                            hint: ltr(_t('github.com/اسمك', 'github.com/you')),
+                        _field(_github, _t('جيت هاب', 'GitHub'),
+                            hint: ltr('github.com/abdo707'),
                             validator: _urlError),
                         _field(_portfolio, _t('بورتفوليو', 'Portfolio'),
-                            hint: _t('رابط شغلك', 'a link to your work'),
+                            hint: ltr('behance.net/abdo707'),
                             validator: _urlError),
                         _field(_linkedin, _t('لينكد إن', 'LinkedIn'),
-                            hint: ltr(_t('linkedin.com/in/اسمك',
-                                    'linkedin.com/in/you')),
+                            hint: ltr('linkedin.com/in/abdo707'),
                             validator: _urlError),
                         _field(_website, _t('موقعك', 'Website'),
-                            hint: _t('موقعك الشخصي', 'your own site'),
+                            hint: ltr('yourname.com'),
                             validator: _urlError),
                         _field(_x, _t('إكس', 'X'),
-                            hint: ltr(_t('x.com/اسمك', 'x.com/you')),
+                            hint: ltr('x.com/abdo707'),
                             validator: _urlError),
                       ]),
                     ],
@@ -782,7 +797,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         const SizedBox(height: 8),
         TextButton(
           onPressed: _pickAvatar,
-          child: Text(_t('تغيير الصورة', 'Change photo')),
+          child: Text(_t('غيّر صورتك', 'Change photo')),
         ),
       ],
     );
