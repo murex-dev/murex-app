@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../auth/auth_provider.dart';
 import 'murex_bottom_bar.dart';
 import 'shell_variants.dart';
+import '../../core/data/active_role.dart';
 
 /// Main shell (spec §7): the header, the page, and the floating bar.
 ///
@@ -58,25 +58,23 @@ class _AppShellState extends ConsumerState<AppShell> {
         path.startsWith('/edit-profile') ||
         path.startsWith('/settings') ||
         path.startsWith('/plans') ||
-        path.startsWith('/achievements') ||
+
         path.startsWith('/streak')) {
       return 4;
     }
     return 0;
   }
 
-  /// The middle slot is an action, not a page: a client publishes an
-  /// opportunity, a talent goes to the opportunities they can bid on.
+  /// The middle slot is an action, not a page, and it belongs to one role
+  /// only: an owner publishes an opportunity, a programmer adds work to their
+  /// own portfolio. A programmer never sees a posting action here.
   Future<void> _create() async {
-    var business = false;
-    try {
-      final profile = await ref.read(myProfileProvider.future);
-      business = (profile?['account_type'] as String?) == 'business';
-    } catch (_) {
-      business = false;
+    final role = ref.read(activeRoleProvider);
+    if (role == ActiveRole.client) {
+      context.push('/jobs/new');
+      return;
     }
-    if (!mounted) return;
-    context.push(business ? '/jobs/new' : '/jobs');
+    context.go('/provider');
   }
 
   @override
@@ -89,6 +87,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           _create();
           return;
         }
+        // the two halves of the bar are the two roles, so choosing one is
+        // also choosing who the app is talking to
+        if (index == 0) ref.read(activeRoleProvider.notifier).set(ActiveRole.provider);
+        if (index == 1) ref.read(activeRoleProvider.notifier).set(ActiveRole.client);
         context.go(_routes[index]);
       },
     );

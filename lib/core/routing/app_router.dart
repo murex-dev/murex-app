@@ -8,6 +8,7 @@ import '../../features/plans/plans_screen.dart';
 import '../../features/provider/provider_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../data/active_role.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_constants.dart';
@@ -336,7 +337,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/jobs/new',
-        builder: (context, state) => const NewJobScreen(),
+        builder: (context, state) => const ClientRoleOnly(child: const NewJobScreen()),
       ),
       GoRoute(
         path: '/jobs/:id',
@@ -418,5 +419,25 @@ class _NotFoundScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Posting an opportunity is the owner's action. A programmer who lands here
+/// from an old link is sent to their own surface instead of being handed a
+/// form that is not theirs.
+class ClientRoleOnly extends ConsumerWidget {
+  const ClientRoleOnly({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(activeRoleProvider);
+    if (role == ActiveRole.client) return child;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) context.go('/provider');
+    });
+    return const SizedBox.shrink();
   }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/bidi.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../auth/auth_provider.dart';
 import '../streak/streak_chip.dart';
@@ -248,10 +249,32 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
     final name = rawName.isNotEmpty && rawName != username ? rawName : '';
     final greeting =
         name.isEmpty ? l10n.t('helloNoName') : l10n.t('helloThere');
-    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+    final textScaler = MediaQuery.textScalerOf(context);
     final safeTop = MediaQuery.viewPaddingOf(context).top;
     final slim = kToolbarHeight + safeTop;
-    final tall = slim + 56 + (scale - 1) * 56;
+    // The header is as tall as the words inside it, measured at the font scale
+    // the phone is using right now. A guessed height is what sliced the
+    // greeting: the box was shorter than the line it had to hold.
+    final greetingPainter = TextPainter(
+      text: TextSpan(
+        children: [
+          TextSpan(
+            text: greeting,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          if (name.isNotEmpty)
+            TextSpan(
+              text: ' ${ltr(name)}',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+            ),
+        ],
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler,
+      maxLines: 2,
+    )..layout(maxWidth: MediaQuery.sizeOf(context).width - 36);
+    final greetingBox = greetingPainter.height + 30;
+    final tall = slim + (greetingBox < 48 ? 48 : greetingBox);
     final collapse = tall - slim;
 
     return Scaffold(
@@ -363,7 +386,7 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
                                       ),
                                       if (name.isNotEmpty)
                                         TextSpan(
-                                          text: ' $name',
+                                          text: ' ${ltr(name)}',
                                           style: const TextStyle(
                                             fontSize: 20,
                                             fontWeight: FontWeight.w900,
@@ -372,7 +395,7 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
                                         ),
                                     ],
                                   ),
-                                  maxLines: 1,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
