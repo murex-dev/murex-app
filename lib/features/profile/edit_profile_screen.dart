@@ -234,8 +234,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             caseSensitive: false)
         .hasMatch(trimmed);
     if (!looksLikeLink) {
-      return _t('اكتب لينك صح، مثال: github.com/اسمك',
-          'That is not a link. For example: github.com/you');
+      return _t('اكتب لينك صح، مثال: ', 'That is not a link. For example: ') +
+          ltr('github.com/you');
     }
     return null;
   }
@@ -722,20 +722,20 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       _card(theme, _t('اللينكات', 'Links'),
                           _t('شغلك على النت', 'Your work online'), [
                         _field(_github, _t('جيت هب', 'GitHub'),
-                            hint: _t('github.com/اسمك', 'github.com/you'),
+                            hint: ltr(_t('github.com/اسمك', 'github.com/you')),
                             validator: _urlError),
                         _field(_portfolio, _t('بورتفوليو', 'Portfolio'),
                             hint: _t('رابط شغلك', 'a link to your work'),
                             validator: _urlError),
                         _field(_linkedin, _t('لينكد إن', 'LinkedIn'),
-                            hint: _t(
-                                'linkedin.com/in/اسمك', 'linkedin.com/in/you'),
+                            hint: ltr(_t('linkedin.com/in/اسمك',
+                                    'linkedin.com/in/you')),
                             validator: _urlError),
                         _field(_website, _t('موقعك', 'Website'),
                             hint: _t('موقعك الشخصي', 'your own site'),
                             validator: _urlError),
                         _field(_x, _t('إكس', 'X'),
-                            hint: _t('x.com/اسمك', 'x.com/you'),
+                            hint: ltr(_t('x.com/اسمك', 'x.com/you')),
                             validator: _urlError),
                       ]),
                     ],
