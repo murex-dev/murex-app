@@ -16,6 +16,7 @@ import '../auth/specialty_field.dart';
 import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/utils/storage_urls.dart';
 import '../shell/murex_top_bar.dart';
 import '../../core/data/local_profile_store.dart';
@@ -1113,11 +1114,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               // an empty field follows the script of its example
               // the isolate marks are not text: they must not decide which
               // side a field starts on
-              final sample = (text.isNotEmpty ? text : (hint ?? ''))
-                  .replaceAll(RegExp('[\u2066-\u2069\u200e\u200f]'), '');
-              final latin = sample.isNotEmpty
-                  ? RegExp(r'^[A-Za-z0-9]').hasMatch(sample)
-                  : number || label == _t('اسم المستخدم', 'Username');
+              final latin = fieldStartsLatin(
+                text.isNotEmpty ? text : null,
+                hint,
+                number: number || label == _t('اسم المستخدم', 'Username'),
+              );
               return TextFormField(
         controller: controller,
         maxLines: maxLines,

@@ -309,7 +309,10 @@ class AppTheme {
             color: isDark ? AppColors.darkTintBorder : AppColors.lightTintBorder,
           ),
         ),
-        elevation: 8,
+        // No shadow: the hairline edge separates it from the page, and a
+        // raised toast over a list reads as a floating card, not a system
+        // bubble. It also keeps the toast identical in renders and on device.
+        elevation: 0,
         behavior: SnackBarBehavior.floating,
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         dismissDirection: DismissDirection.down,
