@@ -29,22 +29,28 @@ class ProfileNumbersStrip extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final notYet = l10n.t('notYet');
     final tiles = <(IconData, String, String, Color, String)>[];
+    // A line under a number either describes that number or, on a tile with
+    // nothing in it yet, says what fills it. The fill-in line never sits under
+    // a number: telling someone with nine published opportunities to publish
+    // their first one is not a caption.
+    String fill(bool empty, String line) => empty ? line : '';
+
     if (isOwner) {
+      final postedEmpty = metrics.projectsPosted == 0;
+      final partnersEmpty = metrics.programmersWorkedWith == 0;
       tiles.add((
         Icons.work_outline_rounded,
-        metrics.projectsPosted > 0 ? '${metrics.projectsPosted}' : notYet,
+        postedEmpty ? notYet : '${metrics.projectsPosted}',
         l10n.t('projectsPostedLabel'),
         AppColors.brandViolet,
-        l10n.t('projectsPostedHint'),
+        fill(postedEmpty, l10n.t('projectsPostedHint')),
       ));
       tiles.add((
         Icons.groups_rounded,
-        metrics.programmersWorkedWith > 0
-            ? '${metrics.programmersWorkedWith}'
-            : notYet,
+        partnersEmpty ? notYet : '${metrics.programmersWorkedWith}',
         l10n.t('programmersWorkedLabel'),
         AppColors.brandBlue,
-        l10n.t('programmersWorkedHint'),
+        fill(partnersEmpty, l10n.t('programmersWorkedHint')),
       ));
       tiles.add((
         Icons.check_circle_outline_rounded,
@@ -53,6 +59,7 @@ class ProfileNumbersStrip extends StatelessWidget {
             : '${metrics.completionPercent}%',
         l10n.t('completionLabel'),
         AppColors.lightSuccess,
+        // this one describes the number, so it stays under both states
         l10n.t('completionHint'),
       ));
       tiles.add((
@@ -78,25 +85,29 @@ class ProfileNumbersStrip extends StatelessWidget {
             ? '${metrics.ratingCount} ${l10n.t('ratingWord')}'
             : l10n.t('ratingHint'),
       ));
+      final worksEmpty = metrics.completedProjects == 0;
       tiles.add((
-        Icons.task_alt_rounded,
-        metrics.completedProjects > 0
-            ? '${metrics.completedProjects}'
-            : notYet,
+        Icons.check_circle_outline_rounded,
+        worksEmpty ? notYet : '${metrics.completedProjects}',
         l10n.t('completedWorks'),
-        AppColors.brandViolet,
-        l10n.t('completedWorksHint'),
+        AppColors.lightSuccess,
+        fill(worksEmpty, l10n.t('completedWorksHint')),
       ));
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      child: Row(
-        children: [
-          for (var k = 0; k < tiles.length; k++) ...[
-            if (k > 0) const SizedBox(width: 8),
-            Expanded(child: _NumberTile(tile: tiles[k])),
+      // the tiles share one height: a two-line caption on one of them must not
+      // leave its neighbours at a different size
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var k = 0; k < tiles.length; k++) ...[
+              if (k > 0) const SizedBox(width: 8),
+              Expanded(child: _NumberTile(tile: tiles[k])),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
