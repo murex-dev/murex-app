@@ -160,8 +160,8 @@ class _RoleCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(Icons.arrow_back_ios_new_rounded,
-                      size: 13, color: accent),
+                  // the card opens forward, and forward in Arabic is left
+                  Icon(Icons.chevron_left_rounded, size: 20, color: accent),
                 ],
               ),
               const SizedBox(height: 12),
