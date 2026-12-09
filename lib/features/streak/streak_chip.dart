@@ -37,8 +37,10 @@ class StreakChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(currentStreakProvider);
-    final loading = async.isLoading;
     final count = async.valueOrNull ?? 0;
+    // a fresh account has no streak, and a pill that reads zero is not a
+    // number, it is a third icon in a row that already has two
+    if (count <= 0) return const SizedBox.shrink();
 
     return Material(
       color: Colors.transparent,
@@ -62,7 +64,7 @@ class StreakChip extends ConsumerWidget {
               ),
               const SizedBox(width: 3),
               Text(
-                loading ? '·' : '$count',
+                '$count',
                 style: TextStyle(
                   color: quiet ? const Color(0xFFB45309) : Colors.white,
                   fontSize: 12,
