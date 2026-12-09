@@ -293,7 +293,11 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor:
             isDark ? AppColors.darkElevatedSurface : AppColors.lightPrimaryText,
+        // the family is not inherited here: without it the toast fell back to
+        // a Latin-only default and Arabic came out as empty boxes
         contentTextStyle: TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 13,
           color: isDark ? AppColors.darkPrimaryText : Colors.white,
         ),
         shape: RoundedRectangleBorder(

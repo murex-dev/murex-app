@@ -43,6 +43,7 @@ import '../../features/shell/app_shell.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/streak/streak_screen.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../features/projects/new_project_screen.dart';
 
 /// Owns the navigation state the router redirects on:
 /// onboarding done?, signed in? Listens to Supabase auth changes.
@@ -363,8 +364,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/projects',
-        builder: (context, state) => const ProjectsScreen(),
-      ),
+            builder: (context, state) => const ProjectsScreen(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, state) => const NewProjectScreen(),
+              ),
+            ],
+          ),
       GoRoute(
         path: '/plans',
             builder: (context, state) => const PlansScreen(),
