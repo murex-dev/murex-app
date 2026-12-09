@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/auth_scaffold.dart';
 import '../../shared/widgets/language_switch.dart';
 import 'location_fields.dart';
+import 'places.dart';
 import '../../shared/widgets/gradient_button.dart';
 
 /// Sign-up screen (spec §9): username, display name, email, password,
@@ -36,6 +37,36 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _workKind;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _countryLocked = false;
+  bool _detectingCountry = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _detectCountry();
+  }
+
+  /// The server decides the country; this call only fetches it so the field
+  /// can show the locked value instead of an empty picker. A null answer means
+  /// detection is unavailable, and the picker stays usable rather than
+  /// blocking sign-up.
+  Future<void> _detectCountry() async {
+    String? code;
+    try {
+      code = await ref.read(authServiceProvider).detectCountry();
+    } catch (_) {
+      code = null;
+    }
+    if (!mounted) return;
+    final place = placeByCode(code);
+    setState(() {
+      _detectingCountry = false;
+      if (place != null) {
+        _country = place.name;
+        _countryLocked = true;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -191,9 +222,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ),
               LocationFields(
                 country: _country,
-                city: _city,
+                area: _city,
+                countryLocked: _countryLocked,
+                detecting: _detectingCountry,
                 onCountry: (value) => setState(() => _country = value),
-                onCity: (value) => setState(() => _city = value),
+                onArea: (value) => setState(() => _city = value),
               ),
               const SizedBox(height: 12),
               AuthField(

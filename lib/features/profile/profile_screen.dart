@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/places.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
@@ -333,7 +334,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final displayName = (profile['display_name'] as String?)?.trim() ?? '';
     final username = (profile['username'] as String?)?.trim() ?? '';
     final bio = (profile['bio'] as String?)?.trim() ?? '';
-    final country = (profile['country'] as String?)?.trim() ?? '';
+    final country = countryLabel(profile['country'] as String?);
     final avatarUrl = avatarPublicUrl(profile['avatar_path'] as String?);
     final coverUrl = coverPublicUrl(profile['cover_path'] as String?);
     return Column(
@@ -705,7 +706,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final learning = (profile['current_learning'] as String?)?.trim() ?? '';
     final github = (profile['github_url'] as String?)?.trim() ?? '';
     final portfolio = (profile['portfolio_url'] as String?)?.trim() ?? '';
-    final country = (profile['country'] as String?)?.trim() ?? '';
+    final country = countryLabel(profile['country'] as String?);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),

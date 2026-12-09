@@ -80,6 +80,21 @@ class AuthService {
     return _client.auth.resend(type: OtpType.signup, email: email);
   }
 
+  /// The country the server sees on this request, as an ISO code, or null
+  /// when detection is unavailable. The profile's country is set by a database
+  /// trigger from the same detection, so this value is for display only: a
+  /// client that lies here still cannot store a different country.
+  Future<String?> detectCountry() async {
+    try {
+      final result = await _client.rpc<dynamic>('detected_country');
+      final code = result?.toString().trim().toUpperCase() ?? '';
+      if (code.length != 2) return null;
+      return code;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// True when the signed-in address has been confirmed. A project with email
   /// confirmation switched off auto-confirms at sign-up, so this single check
   /// covers both settings: no session or an unconfirmed one both mean the

@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/errors/failure_text.dart';
 import '../../core/localization/app_localizations.dart';
+import '../auth/places.dart';
 import '../../core/services/profile_media.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
@@ -111,7 +112,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _displayName.text = text(profile['display_name']);
       _username.text = text(profile['username']);
       _bio.text = text(profile['bio']);
-      _country.text = text(profile['country']);
+      _country.text = countryLabel(profile['country'] as String?);
       _city.text = text(profile['city']);
       _skills.text = skills;
       _years.text = profile['years_experience']?.toString() ?? '';
@@ -207,7 +208,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'display_name': _displayName.text.trim(),
         'username': _username.text.trim().toLowerCase(),
         'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
-        'country': _country.text.trim().isEmpty ? null : _country.text.trim(),
         'city': _city.text.trim().isEmpty ? null : _city.text.trim(),
         'skills': _skillList(),
         'account_type': _accountType,
@@ -371,8 +371,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         ),
                       _section(
                           theme, _t('المكان والمهارات', 'Place and skills')),
-                      _field(_country, _t('البلد', 'Country')),
-                      _field(_city, _t('المدينة', 'City')),
+                      _lockedField(
+                        _t('البلد', 'Country'),
+                        _country.text,
+                        helper: _t(
+                            'الدولة بتتحدد من اتصالك، ومش بتتعدل من هنا.',
+                            'Set from your connection, not editable here.'),
+                      ),
+                      _field(_city, _t('المحافظة', 'Governorate')),
                       _field(_skills, _t('المهارات', 'Skills'),
                           helper:
                               _t('افصل بينهم بفاصلة', 'Separate with commas')),
@@ -506,6 +512,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           fontWeight: FontWeight.w800,
           color: theme.colorScheme.onSurface,
         ),
+      ),
+    );
+  }
+
+  /// A value the person cannot change here, shown the same way as the fields
+  /// around it so the form still reads as one list.
+  Widget _lockedField(String label, String value, {String? helper}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: helper,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+        ),
+        child: Text(value.isEmpty ? '—' : value),
       ),
     );
   }
