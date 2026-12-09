@@ -8,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/auth_service.dart';
-import '../../core/data/talent_repository.dart';
 import '../../core/services/supabase_client.dart';
 import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
@@ -20,6 +19,8 @@ import '../../shared/widgets/project_card.dart';
 import '../../shared/widgets/loading_skeleton.dart';
 import '../../shared/widgets/post_card.dart';
 import '../../shared/widgets/verified_badge.dart';
+import '../../core/data/profile_metrics.dart';
+import '../../core/data/active_role.dart';
 
 /// My profile: cover behind the avatar, bio, streak, and four tabs
 /// (posts, projects, achievements, about) reading real tables.
@@ -34,7 +35,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<Map<String, dynamic>?>? _profileFuture;
   Future<List<Map<String, dynamic>>>? _postsFuture;
   Future<List<Map<String, dynamic>>>? _projectsFuture;
-  Future<Map<String, dynamic>>? _numbersFuture;
   Future<Map<String, dynamic>?>? _streakFuture;
   int _followers = 0;
   int _following = 0;
@@ -51,7 +51,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _profileFuture = _loadProfile(userId);
       _postsFuture = _loadPosts(userId);
       _projectsFuture = _loadProjects(userId);
-      _numbersFuture = const TalentRepository().loadMyNumbers(userId);
       _streakFuture = _loadStreak(userId);
     });
     _loadCounts(userId);
@@ -221,41 +220,73 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// The four numbers that decide whether someone can be hired: how long they
-  /// have kept going, how they were rated, how much they have finished, and
-  /// what they have earned. Facts, not doors, so they stay on the page.
+  /// The numbers a profile proves itself with. The two sides of the market
+  /// carry different ones: a programmer is rated, an owner rates and is rated
+  /// back, and neither gets a number that has no history behind it.
   Widget _numbersStrip(AppLocalizations l10n) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _numbersFuture,
-      builder: (context, snapshot) {
-        final n = snapshot.data ?? const <String, dynamic>{};
-        final rating = (n['rating'] as num?)?.toDouble() ?? 0;
-        final completed = (n['completed'] as num?)?.toInt() ?? 0;
-        final streak = (n['streak'] as num?)?.toInt() ?? 0;
-        final earnings = (n['earnings'] as num?)?.toInt() ?? 0;
-        final tiles = <(IconData, String, String, Color)>[
-          (Icons.local_fire_department_rounded, '$streak',
-              l10n.t('daysInARow'), const Color(0xFFF97316)),
-          (Icons.star_rounded, rating > 0 ? rating.toStringAsFixed(1) : '\u2014',
-              l10n.t('ratingLabel'), const Color(0xFFF59E0B)),
-          (Icons.task_alt_rounded, '$completed', l10n.t('completedWorks'),
-              AppColors.brandViolet),
-          (Icons.account_balance_wallet_rounded,
-              earnings > 0 ? '$earnings' : '\u2014', l10n.t('earningsLabel'),
-              AppColors.lightSuccess),
-        ];
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-          child: Row(
-            children: [
-              for (var k = 0; k < tiles.length; k++) ...[
-                if (k > 0) const SizedBox(width: 8),
-                Expanded(child: _NumberTile(tile: tiles[k])),
-              ],
-            ],
-          ),
-        );
-      },
+    final role = ref.watch(activeRoleProvider);
+    final async = ref.watch(profileMetricsProvider);
+    final m = async.maybeWhen(
+      data: (value) => value,
+      orElse: () => const ProfileMetrics(),
+    );
+    final notYet = l10n.t('notYet');
+    final tiles = <(IconData, String, String, Color, String)>[];
+    if (role == ActiveRole.client) {
+      tiles.add((
+        Icons.work_outline_rounded,
+        m.projectsPosted > 0 ? '${m.projectsPosted}' : notYet,
+        l10n.t('projectsPostedLabel'),
+        AppColors.brandViolet,
+        l10n.t('projectsPostedHint'),
+      ));
+      tiles.add((
+        Icons.groups_rounded,
+        m.programmersWorkedWith > 0 ? '${m.programmersWorkedWith}' : notYet,
+        l10n.t('programmersWorkedLabel'),
+        AppColors.brandBlue,
+        l10n.t('programmersWorkedHint'),
+      ));
+      tiles.add((
+        Icons.check_circle_outline_rounded,
+        m.completionPercent == null ? notYet : '${m.completionPercent}%',
+        l10n.t('completionLabel'),
+        AppColors.lightSuccess,
+        l10n.t('completionHint'),
+      ));
+      tiles.add((
+        Icons.star_rounded,
+        m.hasRating ? m.rating!.toStringAsFixed(1) : l10n.t('ratingNew'),
+        l10n.t('ratingLabel'),
+        const Color(0xFFF59E0B),
+        l10n.t('ratingHint'),
+      ));
+    } else {
+      tiles.add((
+        Icons.star_rounded,
+        m.hasRating ? m.rating!.toStringAsFixed(1) : l10n.t('ratingNew'),
+        l10n.t('ratingLabel'),
+        const Color(0xFFF59E0B),
+        l10n.t('ratingHint'),
+      ));
+      tiles.add((
+        Icons.task_alt_rounded,
+        m.completedProjects > 0 ? '${m.completedProjects}' : notYet,
+        l10n.t('completedWorks'),
+        AppColors.brandViolet,
+        l10n.t('completedWorksHint'),
+      ));
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+      child: Row(
+        children: [
+          for (var k = 0; k < tiles.length; k++) ...[
+            if (k > 0) const SizedBox(width: 8),
+            Expanded(child: _NumberTile(tile: tiles[k])),
+          ],
+        ],
+      ),
     );
   }
 
@@ -899,7 +930,7 @@ class _TabBarHeader extends SliverPersistentHeaderDelegate {
 class _NumberTile extends StatelessWidget {
   const _NumberTile({required this.tile});
 
-  final (IconData, String, String, Color) tile;
+  final (IconData, String, String, Color, String) tile;
 
   @override
   Widget build(BuildContext context) {
@@ -934,8 +965,23 @@ class _NumberTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 9.5,
+              fontWeight: FontWeight.w700,
               color:
                   isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478),
+            ),
+          ),
+          const SizedBox(height: 2),
+          // what fills this number, shown under it while it is still empty
+          Text(
+            tile.$5,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 8.5,
+              height: 1.35,
+              color:
+                  isDark ? const Color(0xFF7C86A0) : const Color(0xFF8A93A8),
             ),
           ),
         ],

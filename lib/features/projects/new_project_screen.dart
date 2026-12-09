@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/data/local_projects_store.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../shell/murex_top_bar.dart';
 
 /// The form behind the projects tab.
@@ -74,12 +75,8 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
           imagePath: _imagePath,
         );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context).t('projectSaved')),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    // no toast here: this screen closes on save, and a toast does not outlive
+    // the screen that raised it. The project on the list is the confirmation.
     context.pop();
   }
 
@@ -117,7 +114,6 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
             label: l10n.t('projectLink'),
             controller: _link,
             hint: 'github.com/yourname/project',
-            latin: true,
           ),
           const SizedBox(height: 4),
           Padding(
@@ -209,13 +205,10 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
     String? hint,
     String? error,
     int lines = 1,
-    bool latin = false,
     ValueChanged<String>? onChanged,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
-    final line =
-        isDark ? const Color(0xFF2A3147) : AppColors.lightTintBorder;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -230,43 +223,14 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF171C2C) : Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                  color: error != null
-                      ? Theme.of(context).colorScheme.error
-                      : line),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextField(
-              controller: controller,
-              minLines: lines,
-              maxLines: lines,
-              onChanged: onChanged,
-              textAlign:
-                  latin ? TextAlign.start : TextAlign.start,
-              textDirection:
-                  latin ? TextDirection.ltr : TextDirection.rtl,
-              style: const TextStyle(fontSize: 13.5),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: hint,
-                hintStyle: TextStyle(fontSize: 12.5, color: muted),
-              ),
-            ),
+          AppTextField(
+            controller: controller,
+            hint: hint,
+            error: error,
+            minLines: lines,
+            maxLines: lines,
+            onChanged: onChanged,
           ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, right: 4, left: 4),
-              child: Text(
-                error,
-                style: TextStyle(
-                    fontSize: 11.5,
-                    color: Theme.of(context).colorScheme.error),
-              ),
-            ),
         ],
       ),
     );

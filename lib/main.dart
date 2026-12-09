@@ -11,6 +11,7 @@ import 'core/theme/app_theme.dart';
 import 'shared/providers/theme_mode_provider.dart';
 import 'core/localization/app_localizations.dart';
 import 'shared/providers/locale_provider.dart';
+import 'core/ui/snack.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,6 +88,7 @@ class MuRexApp extends ConsumerWidget {
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: rootMessengerKey,
       routerConfig: router,
       builder: (context, child) {
         final error = startupError;

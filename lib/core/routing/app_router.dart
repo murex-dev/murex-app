@@ -44,6 +44,7 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/streak/streak_screen.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../features/projects/new_project_screen.dart';
+import '../ui/snack.dart';
 
 /// Owns the navigation state the router redirects on:
 /// onboarding done?, signed in? Listens to Supabase auth changes.
@@ -283,6 +284,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final notifier = ref.watch(routerNotifierProvider);
   return GoRouter(
     initialLocation: '/splash',
+    // a toast leaves with the screen that raised it
+    observers: [SnackClearObserver()],
     refreshListenable: notifier,
     redirect: (context, state) => _redirect(notifier, state),
     errorBuilder: (context, state) => const _NotFoundScreen(),

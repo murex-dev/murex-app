@@ -71,7 +71,20 @@ class ProjectsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.t('deleteProject')),
+        // the title was drawn against the top edge and its first letter lost
+        // its top stroke
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 6),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+        title: Text(
+          l10n.t('deleteProject'),
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            height: 1.6,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
         content: Text(l10n.t('deleteProjectConfirm')),
         actions: [
           TextButton(
