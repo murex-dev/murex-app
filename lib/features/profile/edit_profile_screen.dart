@@ -537,21 +537,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       bottomNavigationBar: _loading || _loadError != null
           ? null
           : Container(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+              // the bar reaches the screen edge with an opaque background, so
+              // the page is hidden cleanly at its edge instead of showing
+              // through a gap in half a line
               decoration: BoxDecoration(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? const Color(0xFF171C2C)
                     : Colors.white,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF2A3147)
-                        : AppColors.lightTintBorder,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1B2130)
+                        .withValues(alpha: 0.06),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
                   ),
-                ),
+                ],
               ),
               child: SafeArea(
                 top: false,
+                minimum: const EdgeInsets.fromLTRB(18, 12, 18, 12),
                 child: FilledButton(
                   onPressed: _saving ? null : _save,
                   style: FilledButton.styleFrom(
@@ -1118,9 +1122,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             ),
           ),
-          TextFormField(
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) {
+              final text = value.text.trimLeft();
+              // a Latin handle starts at the left, an Arabic name at the
+              // right: a centred value reads as a placeholder either way, and
+              // an empty field follows the script of its example
+              final sample = text.isNotEmpty ? text : (hint ?? '');
+              final latin = sample.isNotEmpty
+                  ? RegExp(r'^[A-Za-z0-9]').hasMatch(sample)
+                  : number || label == _t('اسم المستخدم', 'Username');
+              return TextFormField(
         controller: controller,
         maxLines: maxLines,
+        textAlign: latin ? TextAlign.left : TextAlign.right,
         keyboardType: number ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(
           hintText: hint,
@@ -1140,6 +1156,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           }
           return null;
         },
+              );
+            },
           ),
         ],
       ),
