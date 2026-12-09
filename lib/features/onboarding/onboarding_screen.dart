@@ -502,7 +502,7 @@ class _ConversationPreview extends StatelessWidget {
                 // direction the app is read
                 const Directionality(
                   textDirection: TextDirection.ltr,
-                  child: const Icon(Icons.send_rounded,
+                  child: Icon(Icons.send_rounded,
                       size: 18, color: Color(0xFF6C4CF1)),
                 ),
               ],
