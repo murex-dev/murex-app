@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/gradient_button.dart';
@@ -18,6 +19,26 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   bool _requested = false;
 
+  static const _requestKey = 'plan.pro_requested';
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  /// A request forgotten the moment the screen closes is a toast, not a
+  /// state. The screen opens on the answer it already gave.
+  Future<void> _restore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() => _requested = prefs.getBool(_requestKey) ?? false);
+    } catch (_) {
+      // no store: the screen still works for this visit
+    }
+  }
+
   /// Every cell says something a person would say out loud: no yes/no pair
   /// and no bare glyphs, so each row answers "what changes for me" in words.
   static const _rows = <(String, String, String)>[
@@ -28,14 +49,14 @@ class _PlansScreenState extends State<PlansScreen> {
     ('تعزيز الفرصة', 'مش متاح', 'متاح'),
   ];
 
-  void _request() {
+  Future<void> _request() async {
     setState(() => _requested = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('طلبك اتسجل. هنراجعه ونفعّل برو عليك.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_requestKey, true);
+    } catch (_) {
+      // the screen already shows the answer; the store can catch up
+    }
   }
 
   @override
@@ -194,7 +215,7 @@ class _PlansScreenState extends State<PlansScreen> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'طلبك مرفوع ومستني المراجعة. مفيش دفع بيتم من التطبيق.',
+              'طلبك مرفوع ومستني المراجعة، وهيفضل مسجل هنا. مفيش دفع بيتم من التطبيق.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: muted),
             ),
