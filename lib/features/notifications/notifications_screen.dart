@@ -41,9 +41,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         },
         title: Text(l10n.notifications),
         actions: [
-          TextButton(
+          // the label was long enough to squeeze the screen's own name into
+          // "الإشعار..."; the action keeps its meaning in the tooltip
+          IconButton(
             onPressed: () => _notificationsKey.currentState?.markAllRead(),
-            child: Text(l10n.t('markAllRead')),
+            tooltip: l10n.t('markAllRead'),
+            icon: const Icon(Icons.done_all_rounded),
+            iconSize: 20,
+            visualDensity: VisualDensity.compact,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),

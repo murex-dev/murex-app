@@ -10,6 +10,9 @@ const Map<String, String> enStrings = {
   'explore': 'Explore',
   'create': 'Create',
   'circles': 'Circles',
+  'accountProfile': 'Profile',
+  'profileUnavailable': 'This profile is not available right now',
+  'profileUnavailableHint': 'It may be closed, or its owner may have turned off visibility.',
   'profile': 'Profile',
 
   // Home / feed

@@ -19,10 +19,12 @@ class ProjectsScreen extends StatelessWidget {
           ? AppColors.darkTint
           : AppColors.lightTint,
       appBar: MurexTopBar(showBack: true, title: Text(l10n.myProjects)),
+      // no roadmap promises on a screen the user opened looking for their
+      // own work: it says what will be here and why it matters
       body: EmptyState(
         icon: Icons.folder_outlined,
-        title: l10n.myProjects,
-        subtitle: l10n.t('comingPhase4'),
+        title: l10n.t('noProjectsYet'),
+        subtitle: l10n.t('noProjectsYetDesc'),
       ),
     );
   }

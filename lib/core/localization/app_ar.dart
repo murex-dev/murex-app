@@ -12,6 +12,9 @@ const Map<String, String> arStrings = {
   'explore': 'استكشف',
   'create': 'إنشاء',
   'circles': 'الدوائر',
+  'accountProfile': 'البروفايل',
+  'profileUnavailable': 'البروفايل ده مش متاح للعرض دلوقتي',
+  'profileUnavailableHint': 'ممكن يكون اتقفل، أو صاحبه قافل ظهوره.',
   'profile': 'حسابي',
 
   // Home / feed

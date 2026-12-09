@@ -13,7 +13,12 @@ import '../data/local_profile_store.dart';
 class AuthService {
   SupabaseClient get _client => SupabaseService.client;
 
-  User? get currentUser => _client.auth.currentUser;
+  /// Null until the backend is up. A build made without the backend
+  /// configured has no session, and asking the client for one throws; the
+  /// screens then read "no user" and draw their empty state instead of a raw
+  /// exception page.
+  User? get currentUser =>
+      SupabaseService.isInitialized ? _client.auth.currentUser : null;
 
   bool get isSignedIn => currentUser != null;
 

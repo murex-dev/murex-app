@@ -100,11 +100,11 @@ class _SearchScreenState extends State<SearchScreen> {
     return FeaturePage(
       onBack: () => context.pop(),
       kicker: tr(context, 'البحث', 'Search'),
-      title: tr(context, 'دوّر في الشبكة', 'Search the network'),
+      title: tr(context, 'دوّر على حد', 'Find someone'),
       subtitle: tr(
         context,
-        'بالاسم أو اليوزر أو المهارة. الناس الأول، بعدين اللي كتبوه.',
-        'By name, username or skill. People first, then what they wrote.',
+        'بالاسم أو اليوزر أو المهارة، والنتيجة بتوريك دوره جنب اسمه.',
+        'By name, username or skill. Each result shows the role next to the name.',
       ),
       slivers: [
         SliverToBoxAdapter(

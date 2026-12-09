@@ -15,6 +15,7 @@ import '../../shared/widgets/post_card.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/gradient_button.dart';
 import '../../core/errors/failure_text.dart';
+import '../shell/murex_top_bar.dart';
 
 /// Another developer's profile (spec §16): real profile row + their
 /// real posts, with a working Follow toggle and a Message button.
@@ -291,11 +292,25 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           }
           final profile = snapshot.data;
           if (profile == null) {
-            return EmptyState(
-              icon: Icons.person_off_outlined,
-              title: l10n.t('noResultsFound'),
-              actionLabel: l10n.retry,
-              onAction: _reload,
+            // a person's page that cannot be read is not a search that found
+            // nothing: it says so, and it keeps a way back out of the screen
+            return Column(
+              children: [
+                MurexTopBar(
+                  title: Text(l10n.t('accountProfile')),
+                  showBack: true,
+                  onBack: () => context.pop(),
+                ),
+                Expanded(
+                  child: EmptyState(
+                    icon: Icons.person_off_outlined,
+                    title: l10n.t('profileUnavailable'),
+                    subtitle: l10n.t('profileUnavailableHint'),
+                    actionLabel: l10n.retry,
+                    onAction: _reload,
+                  ),
+                ),
+              ],
             );
           }
           final displayName =
