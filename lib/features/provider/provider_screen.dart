@@ -8,6 +8,7 @@ import '../../core/data/local_projects_store.dart';
 import '../../core/data/marketplace_repository.dart';
 import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
+import '../plans/widgets/plan_badge.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/providers/favourites_provider.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -376,7 +377,7 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                     ),
                   ),
               const SizedBox(height: 6),
-              _ProCard(onOpen: () => context.push('/plans')),
+              const PlanUpgradeCard(),
             ],
           );
         },
@@ -812,77 +813,6 @@ class _OpportunityTile extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProCard extends StatelessWidget {
-  const _ProCard({required this.onOpen});
-
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          colors: [
-            AppColors.brandViolet.withValues(alpha: 0.10),
-            AppColors.brandBlue.withValues(alpha: 0.06),
-          ],
-        ),
-        border:
-            Border.all(color: AppColors.brandViolet.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.workspace_premium_rounded,
-              size: 20, color: AppColors.brandViolet),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'خطة pro',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFFF2F4FA)
-                        : const Color(0xFF1B2130),
-                  ),
-                ),
-                Text(
-                  'ترتيب أولوية وشارة توثيق',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF9AA3B7)
-                        : const Color(0xFF5B6478),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: onOpen,
-            child: const Text(
-              'اعرف أكتر',
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.brandViolet),
-            ),
           ),
         ],
       ),

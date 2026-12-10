@@ -13,6 +13,7 @@ import '../../core/localization/app_localizations.dart';
 import '../auth/places.dart';
 import '../../core/theme/app_theme.dart';
 import 'widgets/profile_numbers_strip.dart';
+import '../plans/widgets/plan_badge.dart';
 import '../../core/utils/avatar_palette.dart';
 import '../../core/utils/storage_urls.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -613,6 +614,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
+        const PlanUpgradeCard(),
+        const SizedBox(height: 14),
         if (bio.isNotEmpty) ...[
           Text(
             bio,

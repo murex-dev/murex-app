@@ -8,6 +8,7 @@ import '../../core/utils/bidi.dart';
 import '../../shared/widgets/app_logo.dart';
 import '../auth/auth_provider.dart';
 import '../streak/streak_chip.dart';
+import '../plans/widgets/plan_badge.dart';
 
 /// Three directions for the top of the app, built as real screens rather than
 /// mockups, so the choice can be made on the thing itself.
@@ -347,6 +348,7 @@ class _LargeHeaderShellState extends ConsumerState<LargeHeaderShell> {
                               ),
                             ),
                             const Spacer(),
+                            const PlanBadge(),
                             const StreakChip(quiet: true),
                             _action(
                               context,
