@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -19,7 +17,6 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/utils/storage_urls.dart';
 import '../shell/murex_top_bar.dart';
 import '../../core/data/local_profile_store.dart';
-import '../../core/data/phone_verification.dart';
 import '../../core/utils/bidi.dart';
 import '../../shared/widgets/phone_field.dart';
 import '../../shared/widgets/skills_picker.dart';
@@ -66,14 +63,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   // the phone is a country and a national number, never one free-text box
   PhoneCountry _phoneCountry = kPhoneCountries.first;
   String? _phoneError;
-  bool _phoneVerified = false;
-  bool _codeSent = false;
-  String? _codeForDisplay;
-  String? _codeError;
-  bool _verifying = false;
-  int _resendIn = 0;
-  Timer? _resendTimer;
-  final _code = TextEditingController();
   String _existingAvatarPath = '';
   String _avatarUrl = '';
   File? _avatarFile;
@@ -92,8 +81,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   void dispose() {
-    _resendTimer?.cancel();
-    _code.dispose();
     for (final controller in [
       _displayName,
       _username,
@@ -199,7 +186,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       } else {
         _phone.text = stored;
       }
-      _phoneVerified = await const PhoneVerification().isVerified(stored);
     }
 
     if (!mounted) return;
@@ -708,7 +694,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 title: Text(_t('إظهار الرقم على الملف',
                                     'Show the number on my profile')),
                                 subtitle: Text(
-                                  _t('الرقم مخفي افتراضيًا ولا يشوفه غيرك.',
+                                  _t('الرقم مخفي افتراضيًا ومحدش يشوفه غيرك.',
                                       'Hidden by default; only you see it.'),
                                   style: theme.textTheme.bodySmall,
                                 ),
@@ -783,87 +769,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
   }
 
-  bool _phoneComplete() {
-    final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
-    return digits.length == _phoneCountry.length;
-  }
-
-  Future<void> _sendCode() async {
-    if (!_phoneComplete()) {
-      setState(() => _phoneError = _t(
-          'الرقم لازم يكون ${_phoneCountry.length} رقم بعد كود الدولة.',
-          'The number needs ${_phoneCountry.length} digits after the code.'));
-      return;
-    }
-    setState(() {
-      _phoneError = null;
-      _codeError = null;
-      _verifying = true;
-    });
-    final e164 = toE164(_phoneCountry, _phone.text);
-    final challenge = await const PhoneVerification().send(e164);
-    if (!mounted) return;
-    if (!challenge.ok) {
-      setState(() {
-        _verifying = false;
-        _codeError = challenge.error;
-      });
-      return;
-    }
-    setState(() {
-      _verifying = false;
-      _codeSent = true;
-      _codeForDisplay = challenge.codeForDisplay;
-      _resendIn = 30;
-    });
-    _resendTimer?.cancel();
-    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_resendIn <= 1) {
-        timer.cancel();
-        setState(() => _resendIn = 0);
-        return;
-      }
-      setState(() => _resendIn -= 1);
-    });
-  }
-
-  Future<void> _confirmCode() async {
-    final e164 = toE164(_phoneCountry, _phone.text);
-    setState(() {
-      _verifying = true;
-      _codeError = null;
-    });
-    final ok = await const PhoneVerification().confirm(e164, _code.text);
-    if (!mounted) return;
-    if (!ok) {
-      setState(() {
-        _verifying = false;
-        _codeError = _t('الكود مش صح أو انتهت صلاحيته.',
-            'That code is wrong or has expired.');
-      });
-      return;
-    }
-    final uid = SupabaseService.client.auth.currentUser?.id ?? '';
-    await const PhoneVerification().remember(uid, e164);
-    if (!mounted) return;
-    setState(() {
-      _verifying = false;
-      _phoneVerified = true;
-      _codeSent = false;
-      _codeForDisplay = null;
-      _code.clear();
-    });
-  }
-
-  /// The number, its country, and the verification under it.
+  /// The number and its country. Verification is not offered here: the only
+  /// provider the app has is the pilot one that shows the code on screen, and
+  /// a badge anyone can give themselves is worse than no badge. It comes back
+  /// when an SMS provider is paid for and the database sends the code.
   Widget _phoneBlock(ThemeData theme) {
-    final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
-    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -872,143 +782,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           onCountryChanged: (country) => setState(() {
             _phoneCountry = country;
             _phoneError = null;
-            _phoneVerified = false;
-            _codeSent = false;
-            _codeForDisplay = null;
           }),
           controller: _phone,
-          onChanged: (_) => setState(() {
-            _phoneError = null;
-            _codeSent = false;
-            _codeForDisplay = null;
-          }),
+          onChanged: (_) => setState(() => _phoneError = null),
           error: _phoneError,
         ),
-        const SizedBox(height: 10),
-        if (_phoneVerified)
-          Row(
-            children: [
-              const Icon(Icons.verified_rounded,
-                  size: 17, color: Color(0xFF1D9BF0)),
-              const SizedBox(width: 5),
-              Text(
-                _t('الرقم متأكد', 'Number verified'),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1D9BF0),
-                ),
-              ),
-            ],
-          )
-        else
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: _verifying ? null : _sendCode,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  minimumSize: const Size(0, 34),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: const Icon(Icons.sms_outlined, size: 16),
-                label: Text(
-                  _codeSent
-                      ? _t('ابعت كود تاني', 'Send another code')
-                      : _t('أكّد الرقم', 'Verify the number'),
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-              ),
-              if (_resendIn > 0) ...[
-                const SizedBox(width: 6),
-                Text(
-                  _t('تعيد المحاولة بعد $_resendIn ثانية',
-                      'Try again in $_resendIn s'),
-                  style: TextStyle(fontSize: 10.5, color: muted),
-                ),
-              ],
-            ],
-          ),
-        if (_codeForDisplay != null)
-          Container(
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.lightWarning.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline_rounded,
-                    size: 14, color: AppColors.lightWarning),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    _t('كود التجربة: ${ltr(_codeForDisplay!)} — بيظهر هنا لحد ما SMS يتوصل.',
-                        'Pilot code: ${ltr(_codeForDisplay!)} — shown here until SMS is wired.'),
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? const Color(0xFFF2F4FA)
-                            : const Color(0xFF1B2130)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (_codeSent) ...[
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _code,
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  style: TextStyle(fontSize: 15, letterSpacing: 3, color: ink),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: _t('الكود', 'Code'),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _verifying ? null : _confirmCode,
-                  child: Text(_t('تأكيد', 'Confirm')),
-                ),
-              ),
-            ],
-          ),
-        ],
-        if (_codeError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline_rounded,
-                    size: 13, color: AppColors.lightError),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    _codeError!,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.lightError),
-                  ),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }

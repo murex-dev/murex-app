@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/data/local_projects_store.dart';
+import '../../core/data/marketplace_repository.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_text_field.dart';
@@ -68,12 +69,27 @@ class _NewProjectScreenState extends ConsumerState<NewProjectScreen> {
       return;
     }
     setState(() => _saving = true);
-    await ref.read(localProjectsProvider.notifier).add(
+    final row = await ref.read(localProjectsProvider.notifier).add(
           title: title,
           description: _description.text.trim(),
           link: _link.text.trim(),
           imagePath: _imagePath,
         );
+    if (!mounted) return;
+    // the device copy is already saved; the database copy is what turns a
+    // project into part of a portfolio that survives a new phone
+    try {
+      final remote = await const MarketplaceRepository().addProject(
+        name: title,
+        description: _description.text.trim(),
+        link: _link.text.trim(),
+      );
+      await ref
+          .read(localProjectsProvider.notifier)
+          .markSynced('${row['id']}', '${remote['id']}');
+    } on MarketplaceError {
+      // it stays on this phone, and the portfolio rail shows it from there
+    }
     if (!mounted) return;
     // no toast here: this screen closes on save, and a toast does not outlive
     // the screen that raised it. The project on the list is the confirmation.
