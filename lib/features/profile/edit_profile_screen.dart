@@ -694,7 +694,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 title: Text(_t('إظهار الرقم على الملف',
                                     'Show the number on my profile')),
                                 subtitle: Text(
-                                  _t('الرقم مخفي افتراضيًا ولا يشوفه غيرك.',
+                                  _t('الرقم مخفي افتراضيًا ومحدش يشوفه غيرك.',
                                       'Hidden by default; only you see it.'),
                                   style: theme.textTheme.bodySmall,
                                 ),

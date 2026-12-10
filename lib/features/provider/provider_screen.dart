@@ -805,8 +805,11 @@ class _OpportunityTile extends StatelessWidget {
                 : GradientButton(
                     height: 36,
                     onPressed: onBid,
-                    child: const Text('إبعت عرضك',
-                        style: TextStyle(
+                    // a sample row cannot take a proposal, so its button does
+                    // not offer to send one: the word matches what the tap does
+                    child: Text(
+                        opportunity.isSeed ? 'شوف التفاصيل' : 'إبعت عرضك',
+                        style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
           ),
