@@ -101,7 +101,7 @@ class PlanUpgradeCard extends ConsumerWidget {
 
     final locked = <(IconData, String, PlanTier)>[
       if (_unlockedBy((p) => p.proposals > kFreeProposals) case final tier?)
-        (Icons.send_rounded, 'عروض أكتر في الشهر', tier),
+        (Icons.inventory_2_outlined, 'عروض أكتر في الشهر', tier),
       if (_unlockedBy((p) => p.featured > kFreePreview) case final tier?)
         (Icons.star_border_rounded, 'الفرص المميزة', tier),
       if (_unlockedBy((p) => p.boosts > 0) case final tier?)
@@ -109,6 +109,11 @@ class PlanUpgradeCard extends ConsumerWidget {
       if (_unlockedBy((p) => p.badge) case final tier?)
         (Icons.verified_outlined, 'شارة التوثيق', tier),
     ];
+    // a price list reads down, so it only climbs: the cheapest tier that opens
+    // a feature comes first, and rows inside one tier keep their order
+    final order = {for (final plan in kPlanTiers) plan.tier: plan.tier.index};
+    final ranked = [...locked]
+      ..sort((a, b) => (order[a.$3] ?? 0).compareTo(order[b.$3] ?? 0));
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -145,6 +150,10 @@ class PlanUpgradeCard extends ConsumerWidget {
           ),
           if (!compact) ...[
             const SizedBox(height: 8),
+            // the bar is what is left, not what is used: it starts full on the
+            // first of the month and drains with every proposal sent, and the
+            // caption below says so, because a full bar under the word فاضل
+            // reads as "used up" to anyone who does not stop to parse it
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
               child: LinearProgressIndicator(
@@ -158,8 +167,16 @@ class PlanUpgradeCard extends ConsumerWidget {
                     const AlwaysStoppedAnimation<Color>(AppColors.brandViolet),
               ),
             ),
+            if (ent.proposalCap < 999)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text(
+                  'الشريط بيفضى كل ما تبعت عرض',
+                  style: TextStyle(fontSize: 10, color: muted),
+                ),
+              ),
             const SizedBox(height: 12),
-            for (final row in locked)
+            for (final row in ranked)
               Padding(
                 padding: const EdgeInsets.only(bottom: 7),
                 child: Row(
