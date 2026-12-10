@@ -52,12 +52,14 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
     }
     final id = profile?['id'] as String?;
     final numbers = await _repo.loadMyNumbers(id);
-    final opportunities = await _repo.loadOpportunities();
+    final loaded = await _repo.loadOpportunities();
+    final opportunities = loaded.rows;
     final works = await _market.projectsOf(id ?? '');
     return _ProviderData(
       numbers: numbers,
       opportunities: opportunities,
       works: works,
+      opportunitiesFailed: loaded.failed,
     );
   }
 
@@ -342,7 +344,20 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                 onAction: () => context.push('/jobs'),
               ),
               const SizedBox(height: 10),
-              if (opportunities.isEmpty)
+              if (data?.opportunitiesFailed == true)
+                EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: _t('معرفناش نجيب الفرص دلوقتي',
+                      'Could not load the opportunities'),
+                  subtitle: _t('اتأكد من النت وجرب تاني، الفرص اللي تحتاجها لسه مكانها.',
+                      'Check your connection and try again.'),
+                  actionLabel: _t('جرب تاني', 'Try again'),
+                  onAction: () {
+                    final next = _load();
+                    setState(() => _future = next);
+                  },
+                )
+              else if (opportunities.isEmpty)
                 EmptyState(
                   icon: Icons.work_outline_rounded,
                   title:
@@ -390,11 +405,16 @@ class _ProviderData {
     required this.numbers,
     required this.opportunities,
     this.works = const [],
+    this.opportunitiesFailed = false,
   });
 
   final Map<String, dynamic> numbers;
   final List<PilotOpportunity> opportunities;
   final List<Map<String, dynamic>> works;
+
+  /// The read failed, which is not the same as an empty market: the list says
+  /// so and offers a retry instead of standing pilot rows in for the truth.
+  final bool opportunitiesFailed;
 }
 
 class _AvailabilityCard extends StatelessWidget {

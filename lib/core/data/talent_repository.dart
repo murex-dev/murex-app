@@ -2,6 +2,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'pilot_seed.dart';
 
+/// The opportunity list and whether the read behind it failed.
+class OpportunitiesLoad {
+  const OpportunitiesLoad(this.rows, {this.failed = false});
+
+  final List<PilotOpportunity> rows;
+  final bool failed;
+}
+
 /// One place that answers "who is on the network, and in what order".
 ///
 /// It reads the database first. When a table or a column is not there yet the
@@ -79,7 +87,27 @@ class TalentRepository {
     return ranked(pilotTalents);
   }
 
-  Future<List<PilotOpportunity>> loadOpportunities() async {
+  /// What the list shows, decided in one place.
+  ///
+  /// Three cases, and they are not the same thing:
+  ///  * the database answered with real rows: those rows, and never a sample
+  ///    beside them, so a real client's post cannot sit under a demo;
+  ///  * the database answered with nothing: the pilot rows stand in, marked as
+  ///    samples on the card, because an empty market is what a new person sees;
+  ///  * the read failed: nothing. A phone with no internet gets a sentence and
+  ///    a retry, not demo rows dressed as the market.
+  static OpportunitiesLoad opportunitiesFor({
+    required List<PilotOpportunity> fromDatabase,
+    required bool failed,
+  }) {
+    if (failed) return const OpportunitiesLoad([], failed: true);
+    if (fromDatabase.isNotEmpty) {
+      return OpportunitiesLoad(fromDatabase);
+    }
+    return const OpportunitiesLoad(pilotOpportunities);
+  }
+
+  Future<OpportunitiesLoad> loadOpportunities() async {
     try {
       final rows = await Supabase.instance.client
           .from('opportunities')
@@ -109,11 +137,12 @@ class TalentRepository {
           featured: (map['is_featured'] as bool?) ?? false,
         ));
       }
-      if (list.isNotEmpty) return list;
+      return opportunitiesFor(fromDatabase: list, failed: false);
     } catch (_) {
-      // same as above: the pilot rows keep the screen shaped
+      // the read failed: this is not an empty market, and it must not be shown
+      // as one
+      return opportunitiesFor(fromDatabase: const [], failed: true);
     }
-    return pilotOpportunities;
   }
 
   /// The signed-in person's own numbers, for the strip on their surface.
