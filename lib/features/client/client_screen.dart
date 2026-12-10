@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/data/pilot_seed.dart';
 import '../../core/data/local_jobs_store.dart';
 import '../../core/data/boost_store.dart';
+import '../../core/data/marketplace_repository.dart';
 import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
 import '../../core/theme/app_theme.dart';
@@ -32,14 +33,32 @@ class ClientScreen extends ConsumerStatefulWidget {
 class _ClientScreenState extends ConsumerState<ClientScreen> {
   final _repo = const TalentRepository();
   Future<List<PilotTalent>>? _talentFuture;
+  Future<List<Map<String, dynamic>>>? _myPosts;
   int _segment = 0;
   bool _verifiedOnly = false;
   final Set<String> _requested = {};
+  final _market = const MarketplaceRepository();
 
   @override
   void initState() {
     super.initState();
     _talentFuture = _repo.loadTalent();
+    _myPosts = _market.myOpportunities();
+  }
+
+  /// Who applied to one of my opportunities. The database answers this one:
+  /// the policy shows an owner their own proposals and nothing else.
+  Future<void> _openProposals(Map<String, dynamic> opportunity) async {
+    final title = '${opportunity['title'] ?? ''}'.trim();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ProposalsSheet(
+        title: title,
+        future: _market.proposalsOn('${opportunity['id'] ?? ''}'),
+      ),
+    );
   }
 
   String _t(String ar, String en) =>
@@ -204,6 +223,31 @@ class _ClientScreenState extends ConsumerState<ClientScreen> {
                 ],
               ),
               const SizedBox(height: 8),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _myPosts,
+                builder: (context, snap) {
+                  final posts = snap.data ?? const <Map<String, dynamic>>[];
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: LoadingSkeleton(),
+                    );
+                  }
+                  if (posts.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    children: [
+                      for (final row in posts)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _LiveOpportunityTile(
+                            opportunity: row,
+                            onOpen: () => _openProposals(row),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
               for (var i = 0; i < myLocalJobs.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -552,6 +596,7 @@ class _RequestSheetState extends State<_RequestSheet> {
   final _title = TextEditingController();
   final _budget = TextEditingController();
   bool _sending = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -615,20 +660,52 @@ class _RequestSheetState extends State<_RequestSheet> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               GradientButton(
                 pill: true,
                 busy: _sending,
                 onPressed: () async {
-                  if (_title.text.trim().length < 4) {
-                    widget.say('اكتب اسم الشغل في سطر.');
+                  final title = _title.text.trim();
+                  if (title.length < 4) {
+                    setState(() => _error =
+                        'اكتب اسم الشغل في سطر، 4 حروف على الأقل.');
                     return;
                   }
-                  setState(() => _sending = true);
-                  await Future<void>.delayed(const Duration(milliseconds: 250));
-                  if (!mounted) return;
-                  if (!context.mounted) return;
-                  Navigator.of(context).pop(true);
+                  final budget = int.tryParse(
+                      _budget.text.replaceAll(RegExp(r'[^0-9]'), ''));
+                  setState(() {
+                    _sending = true;
+                    _error = null;
+                  });
+                  // the request is a row in work_requests: the sheet closes
+                  // with true only after the database took it
+                  try {
+                    await const MarketplaceRepository().requestWork(
+                      talentId: widget.talent.id,
+                      title: title,
+                      budget: budget == null || budget <= 0 ? null : budget,
+                    );
+                    if (!mounted || !context.mounted) return;
+                    Navigator.of(context).pop(true);
+                  } on MarketplaceError catch (e) {
+                    if (!mounted) return;
+                    setState(() {
+                      _sending = false;
+                      _error = e.message;
+                    });
+                  }
                 },
                 child: const Text('إبعت الطلب'),
               ),
@@ -810,6 +887,200 @@ class _BoostLimitSheet extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('رجّعني بعدين'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One opportunity the signed-in client posted, with the number the client
+/// actually cares about: how many people applied.
+class _LiveOpportunityTile extends StatelessWidget {
+  const _LiveOpportunityTile({required this.opportunity, required this.onOpen});
+
+  final Map<String, dynamic> opportunity;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
+    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
+    final title = '${opportunity['title'] ?? ''}'.trim();
+    final proposals = (opportunity['opportunity_proposals'] as List?)?.length ?? 0;
+    final min = (opportunity['budget_min'] as num?)?.toInt() ?? 0;
+    final max = (opportunity['budget_max'] as num?)?.toInt() ?? 0;
+    final budget = max > 0 && max != min
+        ? 'من $min لـ $max ج.م'
+        : (min > 0 ? '$min ج.م' : 'الميزانية مفتوحة');
+    final count = switch (proposals) {
+      0 => 'مفيش عروض لسه',
+      1 => 'عرض واحد',
+      2 => 'عرضين',
+      _ => '$proposals عروض',
+    };
+    return InkWell(
+      onTap: onOpen,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF171C2C) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+              color: isDark
+                  ? const Color(0xFF2A3147)
+                  : AppColors.lightTintBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: ink),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$budget · $count',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            ForwardChevron(color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The people who applied to one opportunity. An empty answer says so; it does
+/// not draw placeholder names.
+class _ProposalsSheet extends StatelessWidget {
+  const _ProposalsSheet({required this.title, required this.future});
+
+  final String title;
+  final Future<List<Map<String, dynamic>>> future;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? const Color(0xFFF2F4FA) : const Color(0xFF1B2130);
+    final muted = isDark ? const Color(0xFF9AA3B7) : const Color(0xFF5B6478);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF171C2C) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD5DAE6),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text(
+              'العروض على: $title',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w900, color: ink),
+            ),
+            const SizedBox(height: 10),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: future,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const SizedBox(
+                      height: 60, child: LoadingSkeleton());
+                }
+                final rows = snap.data ?? const <Map<String, dynamic>>[];
+                if (rows.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(
+                      'مفيش حد قدّم على الفرصة دي لسه. أول ما حد يقدّم هتلاقيه هنا.',
+                      style: TextStyle(fontSize: 12.5, height: 1.7, color: muted),
+                    ),
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      final profile = row['profiles'];
+                      final name = profile is Map
+                          ? '${profile['display_name'] ?? ''}'.trim()
+                          : '';
+                      final budget =
+                          (row['proposed_budget'] as num?)?.toInt() ?? 0;
+                      final note = '${row['cover_letter'] ?? ''}'.trim();
+                      return Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF2A3147)
+                                  : AppColors.lightTintBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name.isEmpty ? 'مستخدم' : name,
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: ink),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              budget > 0 ? 'بيطلب $budget ج.م' : 'محددش مبلغ',
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                            if (note.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                note,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11.5, height: 1.6, color: ink),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
           ],
         ),

@@ -18,6 +18,12 @@ class PhoneChallenge {
 
 /// Phone verification, with the provider behind one switch.
 ///
+/// NOT WIRED INTO ANY SCREEN right now. The pilot provider shows the code on
+/// the screen it was asked from, which means anyone could verify a number they
+/// do not own, so the profile editor stopped offering it. The flow below is
+/// kept whole because switching it back on is a paid SMS provider and a
+/// database that sends the code, not a rewrite.
+///
 /// The pilot cannot send SMS: that needs a provider account and a per-message
 /// price. What it can do is run the whole flow for real, so switching to SMS
 /// is configuration and not a rewrite:

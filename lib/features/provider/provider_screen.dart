@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/data/pilot_seed.dart';
 import '../../core/data/boost_store.dart';
+import '../../core/data/local_projects_store.dart';
+import '../../core/data/marketplace_repository.dart';
 import '../../core/data/entitlements.dart';
 import '../../core/data/talent_repository.dart';
 import '../../core/theme/app_theme.dart';
@@ -33,11 +35,7 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
   final _repo = const TalentRepository();
   Future<_ProviderData>? _future;
   final Set<String> _bidOn = {};
-  final List<(String, String)> _myWork = [
-    ('تطبيق كافيه', 'Flutter · 2026'),
-    ('متجر ملابس', 'Flutter · 2026'),
-    ('لاندينج لشركة', 'ويب · 2025'),
-  ];
+  final _market = const MarketplaceRepository();
 
   @override
   void initState() {
@@ -55,7 +53,12 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
     final id = profile?['id'] as String?;
     final numbers = await _repo.loadMyNumbers(id);
     final opportunities = await _repo.loadOpportunities();
-    return _ProviderData(numbers: numbers, opportunities: opportunities);
+    final works = await _market.projectsOf(id ?? '');
+    return _ProviderData(
+      numbers: numbers,
+      opportunities: opportunities,
+      works: works,
+    );
   }
 
   String _t(String ar, String en) =>
@@ -68,6 +71,40 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
   }
 
   Future<void> _bid(PilotOpportunity opportunity) async {
+    // a sample opportunity is not a row in the database: there is no client to
+    // receive a proposal, so the sheet says that instead of pretending to send
+    if (opportunity.isSeed) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _SheetShell(
+          title: _t('فرصة نموذج', 'Sample opportunity'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _t(
+                    'الفرصة دي معروضة كنموذج للتجربة، مفيش صاحب عمل حقيقي وراها، '
+                        'فمفيش حد هيستقبل العرض.',
+                    'This opportunity is a sample, with no real client behind '
+                        'it, so there is nobody to receive a proposal.'),
+                style: const TextStyle(fontSize: 12.5, height: 1.7),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _t('أول ما فرصة حقيقية تتنشر، هتقدر تبعت عرضك عليها هنا.',
+                    'As soon as a real opportunity is posted, you can bid on '
+                        'it here.'),
+                style: const TextStyle(fontSize: 12.5, height: 1.7),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
     final ent = await ref.read(entitlementsProvider.future);
     if (!mounted) return;
     if (!ent.canSendProposal) {
@@ -130,10 +167,65 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
         ),
       ),
     );
-    if (added != null && added.trim().isNotEmpty) {
-      setState(
-          () => _myWork.insert(0, (added.trim(), _t('مشروعي', 'My project'))));
+    if (added == null || added.trim().isEmpty) return;
+    final name = added.trim();
+    // the row lands on the device first, so the work appears on the rail the
+    // moment it is saved; the database copy follows and is what makes it a
+    // portfolio rather than a note on this phone
+    final local = await ref
+        .read(localProjectsProvider.notifier)
+        .add(title: name, description: '');
+    if (!mounted) return;
+    try {
+      final remote = await _market.addProject(name: name);
+      await ref
+          .read(localProjectsProvider.notifier)
+          .markSynced('${local['id']}', '${remote['id']}');
+      if (!mounted) return;
+      _say(_t('الشغل اتحفظ في البورتفوليو.', 'Saved to your portfolio.'));
+    } on MarketplaceError catch (e) {
+      if (!mounted) return;
+      // the row is on the device, so nothing is lost; saying it is only local
+      // is the honest version of "saved"
+      _say(e.message);
     }
+  }
+
+  /// What the portfolio rail shows: the rows saved on this phone first, so a
+  /// project added a second ago is already there, then the ones the database
+  /// holds that this phone does not.
+  List<(String, String)> _portfolio(List<Map<String, dynamic>> remote) {
+    final local = <Map<String, dynamic>>[];
+    try {
+      local.addAll(ref.watch(localProjectsProvider));
+    } catch (_) {
+      // no store: the database copy is the portfolio
+    }
+    final synced = <String>{
+      for (final row in local)
+        if (row['synced_id'] is String) row['synced_id'] as String
+    };
+    final rows = <(String, String)>[];
+    for (final row in local) {
+      final name = '${row['name'] ?? ''}'.trim();
+      if (name.isEmpty) continue;
+      rows.add((name, _workMeta(row)));
+    }
+    for (final row in remote) {
+      final name = '${row['name'] ?? ''}'.trim();
+      if (name.isEmpty) continue;
+      if (synced.contains('${row['id']}')) continue;
+      rows.add((name, _workMeta(row)));
+    }
+    return rows;
+  }
+
+  String _workMeta(Map<String, dynamic> row) {
+    final description = '${row['description'] ?? ''}'.trim();
+    if (description.isNotEmpty) return description;
+    final tech = (row['technologies'] as List?)?.cast<String>() ?? const [];
+    if (tech.isNotEmpty) return tech.take(2).join(' · ');
+    return _t('مشروعي', 'My project');
   }
 
   /// A boosted opportunity is at the top of the list the programmer reads,
@@ -172,6 +264,7 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
           final numbers = data?.numbers ?? const <String, dynamic>{};
           final opportunities =
               data?.opportunities ?? const <PilotOpportunity>[];
+          final works = _portfolio(data?.works ?? const []);
           return ListView(
             padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
             children: [
@@ -210,6 +303,21 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                 onAction: _addWork,
               ),
               const SizedBox(height: 10),
+              if (works.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: EmptyState(
+                    icon: Icons.folder_outlined,
+                    title: _t('البورتفوليو فاضي', 'Your portfolio is empty'),
+                    subtitle: _t(
+                        'ضيف أول شغل عملته، وهو اللي بيخلي صاحب العمل يثق فيك.',
+                        'Add the first piece of work you did; it is what makes '
+                            'a client trust you.'),
+                    actionLabel: _t('ضيف شغل', 'Add work'),
+                    onAction: _addWork,
+                  ),
+                )
+              else
               SizedBox(
                 // the rail is a fixed height in a horizontal list, so it has
                 // to grow with the text size or the labels clip at 1.5x
@@ -219,11 +327,11 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
                         56,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: _myWork.length,
+                  itemCount: works.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, index) => _WorkTile(
-                    title: _myWork[index].$1,
-                    meta: _myWork[index].$2,
+                    title: works[index].$1,
+                    meta: works[index].$2,
                   ),
                 ),
               ),
@@ -278,10 +386,15 @@ class _ProviderScreenState extends ConsumerState<ProviderScreen> {
 }
 
 class _ProviderData {
-  const _ProviderData({required this.numbers, required this.opportunities});
+  const _ProviderData({
+    required this.numbers,
+    required this.opportunities,
+    this.works = const [],
+  });
 
   final Map<String, dynamic> numbers;
   final List<PilotOpportunity> opportunities;
+  final List<Map<String, dynamic>> works;
 }
 
 class _AvailabilityCard extends StatelessWidget {
@@ -604,6 +717,24 @@ class _OpportunityTile extends StatelessWidget {
                       fontSize: 13.5, fontWeight: FontWeight.w800, color: ink),
                 ),
               ),
+              if (opportunity.isSeed) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF5B6478).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'نموذج',
+                    style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF5B6478)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               if (opportunity.featured)
                 Container(
                   padding:
@@ -773,6 +904,7 @@ class _ProposalSheetState extends State<_ProposalSheet> {
   final _note = TextEditingController();
   final _budget = TextEditingController();
   bool _sending = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -818,20 +950,50 @@ class _ProposalSheetState extends State<_ProposalSheet> {
                 border: OutlineInputBorder(),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             GradientButton(
               pill: true,
               busy: _sending,
               onPressed: () async {
-                if (_budget.text.trim().isEmpty) {
-                  widget.say('اكتب المبلغ اللي طالبه.');
+                final budget = int.tryParse(
+                    _budget.text.replaceAll(RegExp(r'[^0-9]'), ''));
+                if (budget == null || budget <= 0) {
+                  setState(() => _error = 'اكتب المبلغ اللي طالبه بالأرقام.');
                   return;
                 }
-                setState(() => _sending = true);
-                await Future<void>.delayed(const Duration(milliseconds: 250));
-                if (!mounted) return;
-                if (!context.mounted) return;
-                Navigator.of(context).pop(true);
+                setState(() {
+                  _sending = true;
+                  _error = null;
+                });
+                // the sheet only closes with true once a row exists: the
+                // "sent" line on the card is the database's answer, not ours
+                try {
+                  await const MarketplaceRepository().sendProposal(
+                    opportunityId: widget.opportunity.id,
+                    budget: budget,
+                    note: _note.text,
+                  );
+                  if (!mounted || !context.mounted) return;
+                  Navigator.of(context).pop(true);
+                } on MarketplaceError catch (e) {
+                  if (!mounted) return;
+                  setState(() {
+                    _sending = false;
+                    _error = e.message;
+                  });
+                }
               },
               child: const Text('إبعت العرض'),
             ),
